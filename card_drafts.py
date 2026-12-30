@@ -195,7 +195,7 @@ def routes(student,budget):
             return await save(db,*ids,draft_id,data)
 
     @router.delete("/{draft_id}")
-    async def remove(draft_id: UUID,request: Request,revision: int=Query(ge=1),who=Depends(student)):
+    async def remove(draft_id: UUID,request: Request,revision: int=Query(ge=1, le=2147483646),who=Depends(student)):
         await budget(request,who,"draft-write",60)
         async with request.app.state.pool.acquire() as db, db.transaction(isolation="read_committed"):
             ids = await _identity(db,request.app.state,who)

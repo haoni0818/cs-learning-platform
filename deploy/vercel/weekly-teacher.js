@@ -288,9 +288,9 @@ window.WeeklyTeacher=(()=>{
     const grid=add(host,'div','wk-grid');
     const now=new Date(Date.now()+28800000);
     const year=field(grid,'School year starts in','input',String(now.getUTCFullYear()-(now.getUTCMonth()<7?1:0)));
-    const weeks=all.filter(s=>s.year===Number(year.value));
-    const week=field(grid,'Week number','input',String(1+Math.max(1,...weeks.map(s=>s.week))));
+    const week=field(grid,'Week number','input');
     year.type=week.type='number';year.min=2025;year.max=2099;week.min=2;week.max=53;
+    const weekNote=status(host);
     const title=field(host,'Title','input',first?W.focuses[course][first]||C.get(course,first).title:example.title,90);
     const options=add(host,'div','wk-grid');
     const due=field(options,'Due date · 23:59 Shanghai (optional)','input');due.type='date';
@@ -397,7 +397,7 @@ window.WeeklyTeacher=(()=>{
       'The date labels late work. Use Close collection to stop submissions. Published questions cannot be edited.');
     const note=status(host);
     for(const el of [grid,title,options,area])el.oninput=()=>{dirty=true;};
-    action(host,'Publish to '+course.toUpperCase(),()=>{
+    const publish=action(host,'Publish to '+course.toUpperCase(),()=>{
       const s={course,year:Number(year.value),week:Number(week.value),title:title.value.trim(),due:due.value,
         open:true,policy:rules.value,maxima:rows.map(r=>Number(r.marks.value)),questions:rows.map(r=>r.q.value.trim())};
       const cards=rows.map(r=>r.prompts.value.trim());
@@ -413,6 +413,25 @@ window.WeeklyTeacher=(()=>{
       if(!window.confirm((repeat?repeat+'\n\n':'')+'Publish '+W.titleOf(s)+' to '+course.toUpperCase()+' for '+s.year+'?'))return;
       run(token,note,()=>api.publish(s,cards),()=>list(course));
     },true);
+    // A plan or teacher selection is explicit. Only move an automatic default.
+    let chosenWeek=!!plan;
+    function updateWeek(){
+      const used=new Set(all.filter(s=>s.year===Number(year.value)).map(s=>s.week));
+      let next=1+Math.max(1,...used);
+      if(next>53){
+        next=2;
+        while(used.has(next))next++;
+      }
+      const full=next>53;
+      if(!chosenWeek)week.value=full?'':String(next);
+      const taken=used.has(Number(week.value));
+      publish.disabled=full||taken;
+      weekNote(full?'All weeks from 2 to 53 are taken. Choose another school year.':
+        taken?'This week already exists. Choose another week.':'',full||taken);
+    }
+    week.oninput=()=>{chosenWeek=true;updateWeek();};
+    year.onchange=updateWeek;
+    updateWeek();
   }
 
   async function open(s,initialCode,review=false,state={}){

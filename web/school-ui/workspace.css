@@ -1,5 +1,6 @@
 /* Application tokens and layout over locally hosted Tabler Core. */
 :root {
+  color-scheme:light;
   --brand:#4355d8; --brand-dark:#3547c2; --brand-tint:#edf0ff;
   --ink:#1c273a; --muted:#627086; --line:#e0e5ee; --canvas:#f5f7fb;
   --tblr-font-sans-serif:Inter,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
@@ -119,6 +120,7 @@ summary{cursor:pointer;color:var(--brand);font-weight:550}
 .paper-body,#history-section,#editor{overflow:auto;scrollbar-width:thin;min-height:0}
 .paper-body{flex:1;padding:12px 9px;background:white;scrollbar-gutter:stable both-edges}
 #illustration{display:block;max-width:100%;width:100%;height:auto;cursor:zoom-in;margin:auto}
+#illustration:focus-visible,#bank-image:focus-visible{outline:3px solid #087bca;outline-offset:3px}
 #transcript{padding:12px 17px;font-size:16px}
 #image-message:not(:empty){padding:16px;color:var(--muted);text-align:center}
 .switch-tabs{align-self:stretch;align-items:stretch;gap:18px}
@@ -130,7 +132,7 @@ summary{cursor:pointer;color:var(--brand);font-weight:550}
 .answer-label{justify-content:space-between;gap:5px;font-weight:600;font-size:15px;margin-bottom:12px}
 #draft-label,#answer-count{color:var(--muted);font-size:12px;font-weight:400}
 #answer{font:15px/1.75 var(--tblr-font-sans-serif);min-height:160px;height:clamp(190px,30vh,410px);resize:vertical;padding:13px 15px;background:#fdfefe}
-#answer::placeholder,.form-control::placeholder{color:#8994a7}
+#answer::placeholder,.form-control::placeholder{color:#64707f}
 .answer-foot{justify-content:flex-end;font-size:12px;color:var(--muted);margin:7px 0 18px}
 .permission{display:flex;gap:10px;cursor:pointer;line-height:1.55;align-items:flex-start;margin-bottom:20px}
 .permission strong{display:block;font-size:14px;font-weight:550}
@@ -358,3 +360,5 @@ time{font-size:12px;color:var(--muted)}
   #question .mode-switch button{padding-inline:3px;font-size:11px}
   #question-flag{width:34px}
 }
+@media(pointer:coarse){#answer{font-size:16px}}
+@media(pointer:coarse){#navigator .form-control,#navigator .form-select{font-size:16px}}

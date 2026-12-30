@@ -31,8 +31,16 @@ def mode():
 
 def _source(url, root=ROOT):
     if url.startswith("/ui/"):
-        return root / "web" / "school-ui" / url[4:]
-    return root / "web" / url[1:]
+        base, relative = root / "web" / "school-ui", url[4:]
+    else:
+        base, relative = root / "web", url[1:]
+    candidate = base / relative
+    # A doubled slash ("//etc/x.css") makes `relative` absolute, which
+    # would discard `base` entirely; ".." segments escape the same way.
+    # Asset URLs must stay inside their base directory.
+    if not candidate.resolve().is_relative_to(base.resolve()):
+        raise ValueError(f"Asset URL escapes its directory: {url}")
+    return candidate
 
 
 def collect(html=None, root=ROOT):
@@ -98,6 +106,8 @@ def render(html=None):
         html = PAGE.read_text("utf8")
     if mode() == "direct":
         return html
+    if "</head>" not in html:
+        raise ValueError("school.html asset tags not found; review the page template")
     css_name, _ = bundle_cached("css")
     js_name, _ = bundle_cached("js")
     tags = (f'<link rel="stylesheet" href="/ui/{css_name}">\n'

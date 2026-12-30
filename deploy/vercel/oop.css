@@ -142,3 +142,4 @@ main:has(.oop-space){width:min(95%,1170px)}
  .oop-paths .oop-row{gap:9px;padding:14px 12px}
  .oop-row>span:nth-child(2){min-width:0;overflow-wrap:anywhere}
 }
+@media(pointer:coarse){.oop-input,.oop-mirror,.oop-lines{font-size:16px}}

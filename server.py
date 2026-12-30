@@ -1,5 +1,5 @@
 """Loopback HTTP service. Legacy demo or authenticated synthetic pilot; no public deployment."""
-import argparse,json
+import argparse,json,sqlite3
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
 from http.cookies import SimpleCookie
@@ -26,7 +26,7 @@ def handler(default_db, port, gateway=None, identity=None):
         def allowed(self):return self.headers.get('Host','').lower() in {f'127.0.0.1:{port}',f'localhost:{port}'}
         def respond(self,code,payload,ctype='application/json; charset=utf-8',extra=()):
             b=payload if isinstance(payload,bytes) else json.dumps(payload,ensure_ascii=False).encode()
-            self.send_response(code);self.send_header('Content-Type',ctype);self.send_header('Content-Length',str(len(b)));self.send_header('Cache-Control','no-store');self.send_header('X-Content-Type-Options','nosniff');self.send_header('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self'; frame-ancestors 'none'; base-uri 'none'")
+            self.send_response(code);self.send_header('Content-Type',ctype);self.send_header('Content-Length',str(len(b)));self.send_header('Cache-Control','no-store');self.send_header('X-Content-Type-Options','nosniff');self.send_header('Referrer-Policy','no-referrer');self.send_header('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self'; frame-ancestors 'none'; base-uri 'none'")
             for k,v in extra:self.send_header(k,v)
             self.end_headers();self.wfile.write(b)
         def cookie(self,name):
@@ -45,12 +45,22 @@ def handler(default_db, port, gateway=None, identity=None):
                 return role if role in ROLES else None
             except (KeyError,ValueError):return None
         def do_GET(self):
+            try:self._get()
+            except (OSError,sqlite3.Error,RecursionError):
+                try:self.respond(503,{'error':'Local service unavailable'})
+                except OSError:pass
+        def do_POST(self):
+            try:self._post()
+            except (OSError,sqlite3.Error,RecursionError):
+                try:self.respond(503,{'error':'Local service unavailable'})
+                except OSError:pass
+        def _get(self):
             if not self.allowed():return self.respond(403,{'error':'Local demo only'})
             path=urlsplit(self.path).path
             self.identify();db_path=self.db_path;locks=self.locks
             if not identity and path.startswith('/demo/') and path.split('/')[-1] in ROLES:
                 return self.respond(303,b'',extra=[('Location','/'),('Set-Cookie',f'demo_role={path.split("/")[-1]}; HttpOnly; SameSite=Strict; Path=/')])
-            assets={'/':('index.html','text/html; charset=utf-8'),'/app.js':('app.js','application/javascript; charset=utf-8'),'/workspace.js':('workspace.js','application/javascript; charset=utf-8'),'/knowledge.js':('knowledge.js','application/javascript; charset=utf-8'),'/editors.js':('editors.js','application/javascript; charset=utf-8'),'/live.js':('live.js','application/javascript; charset=utf-8'),'/style.css':('style.css','text/css; charset=utf-8')}
+            assets={'/':('index.html','text/html; charset=utf-8'),'/app.js':('app.js','application/javascript; charset=utf-8'),'/workspace.js':('workspace.js','application/javascript; charset=utf-8'),'/knowledge.js':('knowledge.js','application/javascript; charset=utf-8'),'/editors.js':('editors.js','application/javascript; charset=utf-8'),'/live.js':('live.js','application/javascript; charset=utf-8'),'/style.css':('style.css','text/css; charset=utf-8'),'/favicon.svg':('school-ui/bit-stack.svg','image/svg+xml')}
             if identity and path=='/':return self.respond(200,(ROOT/'web'/'pilot.html').read_bytes(),'text/html; charset=utf-8')
             if path=='/pilot.js':return self.respond(200,(ROOT/'web'/'pilot.js').read_bytes(),'application/javascript; charset=utf-8')
             if path in assets:
@@ -103,7 +113,7 @@ def handler(default_db, port, gateway=None, identity=None):
                     try:return self.respond(200,{'turns':question_history(db_path,self.role(),parse_qs(urlsplit(self.path).query).get('question_id',[''])[0]),'mode':'openai_synthetic_demo' if gateway else 'scripted_demo'})
                     except ValueError:return self.respond(404,{'error':'Question not available'})
                 self.respond(404,{'error':'Not found'})
-        def do_POST(self):
+        def _post(self):
             if not self.allowed() or self.headers.get('Origin') not in {f'http://127.0.0.1:{port}',f'http://localhost:{port}'}:return self.respond(403,{'error':'Local same-origin requests only'})
             if self.headers.get('Content-Type','').split(';')[0]!='application/json':return self.respond(415,{'error':'JSON required'})
             try:

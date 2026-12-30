@@ -20,9 +20,10 @@ window.TodayTask=(()=>{
     explore:{reason:'Nothing is due. Optional practice only.',eta:5,verify:'No verification is scheduled from exploring.',cta:'Explore'},
   };
   function plan(input={}){
+    if(!input||typeof input!=='object')input={};
     const context=input.context||{};
     const seen=new Set();
-    let rows=(input.candidates||[]).filter(c=>c&&PRIORITY[c.kind]&&c.title)
+    let rows=(Array.isArray(input.candidates)?input.candidates:[]).filter(c=>c&&PRIORITY[c.kind]&&c.title)
       .map((c,i)=>({...c,order:i,priority:PRIORITY[c.kind]}))
       .filter(c=>{const key=c.kind+':'+(c.id??c.title);if(seen.has(key))return false;seen.add(key);return true;})
       .sort((a,b)=>a.priority-b.priority||a.order-b.order);
@@ -70,6 +71,7 @@ window.TodayTask=(()=>{
   // means the Daily side is fully settled (caller also checks other
   // candidate kinds before declaring the day done).
   function dailyState(input={}){
+    if(!input||typeof input!=='object')input={};
     const size=input.sessionSize||input.planSize||0;
     const name=size&&size<3?'Daily practice':'Daily three';
     if(!input.done){
@@ -102,8 +104,10 @@ window.TodayTask=(()=>{
   // privacy review enables collection.
   const METRIC_TASK={homework:'homework',followup:'correction',
     verification:'delayed_check',daily:'daily',cards:'flashcards',explore:'other'};
-  function render(host,result,onOpen){
-    window.CSMetrics?.todayView();
+  function render(host,result,onOpen,options={}){
+    // A re-plan of the same Today view (async homework arriving) is
+    // not a new view for metrics.
+    if(!options.skipViewMetric)window.CSMetrics?.todayView();
     const doc=host.ownerDocument;
     const add=(p,tag,cls='',txt)=>{const n=doc.createElement(tag);n.className=cls;
       if(txt!=null)n.textContent=txt;p.append(n);return n;};

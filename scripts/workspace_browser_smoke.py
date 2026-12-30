@@ -39,10 +39,10 @@ with tempfile.TemporaryDirectory() as tmp:
                     if preview_live and path=='/api/view' and r['status']==200:r['data']['live_available']=True
                     return r
                 page.expose_function('fixtureFetch',fetch_fixture)
-                html=(ROOT/'web/index.html').read_text();html=re.sub(r'<script\b[^>]*>.*?</script>','',html);html=re.sub(r'<link\b[^>]*>','',html);page.set_content(html)
-                page.add_style_tag(content=(ROOT/'web/style.css').read_text())
+                html=(ROOT/'web/index.html').read_text(encoding='utf-8');html=re.sub(r'<script\b[^>]*>.*?</script>','',html);html=re.sub(r'<link\b[^>]*>','',html);page.set_content(html)
+                page.add_style_tag(content=(ROOT/'web/style.css').read_text(encoding='utf-8'))
                 page.add_script_tag(content="window.fetch=async(path,opts={})=>{const r=await fixtureFetch(path,opts.method||'GET',opts.body??null);return {status:r.status,ok:r.status>=200&&r.status<300,json:async()=>r.data};};")
-                for js in ('live.js','editors.js','workspace.js','knowledge.js','app.js'):page.add_script_tag(content=(ROOT/'web'/js).read_text())
+                for js in ('live.js','editors.js','workspace.js','knowledge.js','app.js'):page.add_script_tag(content=(ROOT/'web'/js).read_text(encoding='utf-8'))
                 return page
             def snap(page,name):
                 if args.screenshots:
@@ -94,5 +94,5 @@ with tempfile.TemporaryDirectory() as tmp:
             assert not errors,errors;record('no uncaught browser JavaScript errors');browser.close()
     finally:proc.terminate();proc.wait(timeout=5)
 report={'scope':'real Chromium DOM and layout, synthetic local HTTP fixture bridge; not direct browser HTTP/CSP/voice','checks':checks,'passed':len(checks),'screenshots':screens,'limitations':['No real student data','No real model calls','No microphone or browser-origin transport tests']}
-if args.report:args.report.write_text(json.dumps(report,indent=2)+'\n')
+if args.report:args.report.write_text(json.dumps(report,indent=2)+'\n',encoding='utf-8')
 print(json.dumps(report,indent=2))

@@ -43,6 +43,15 @@ window.StudyDesk=(()=>{
         try{
           raw=localStorage.getItem(key);records=JSON.parse(raw||'[]');
           if(!Array.isArray(records))throw Error();
+          // One damaged record must not lock every note away: drop
+          // non-objects and fill missing text fields with ''.
+          records=records.filter(note=>note&&typeof note==='object'&&!Array.isArray(note));
+          for(const note of records){
+            if(typeof note.id!=='string'||!note.id)
+              note.id=Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
+            for(const field of ['title','text','category','source'])
+              if(typeof note[field]!=='string')note[field]='';
+          }
           const legacy={'\u77e5\u8bc6\u70b9':'Concepts','\u9519\u9898':'Mistakes','\u7591\u95ee':'Questions','\u5176\u4ed6':'Other','\u539f\u5377\u4f5c\u4e1a':'Original past papers'};
           for(const note of records){
             if(Object.hasOwn(legacy,note.category))note.category=legacy[note.category];
@@ -224,7 +233,7 @@ window.StudyDesk=(()=>{
           if(e.target!==layer||area.disabled||area.readOnly||layout.boxes.length>=32)return;
           const rect=layer.getBoundingClientRect(),x=Math.max(0,Math.min(880,(e.clientX-rect.left)*1000/rect.width));
           const y=Math.max(0,Math.min(height-40,(e.clientY-rect.top)*height/rect.height-20));
-          if(layout.boxes.length===1&&area.value&&(!area.value.trim()||!replace(area,'[1] '+area.value)))return;
+          if(layout.boxes.length===1&&area.value.trim()&&!replace(area,'[1] '+area.value))return;
           layout.boxes.push({x,y,w:Math.min(320,995-x),h:40});keep();render();layer.lastChild.focus();
         };
         button(text,'Remove last box',()=>{

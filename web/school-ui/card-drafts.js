@@ -33,7 +33,7 @@ window.CardDrafts=(()=>{
       const slot=node(list,'article','df-item');
       const info=box(slot,'df-info');
       node(info,'strong','',d.title.trim()||'Untitled card');
-      node(info,'small','',(d.parent_id?'Revision · ':'')+window.CardStudio.label(d.topic)+' · '+fmt.format(new Date(d.updated_at)));
+      node(info,'small','',(d.parent_id?'Revision · ':'')+window.CardStudio.label(d.topic)+' · '+(Number.isNaN(Date.parse(d.updated_at))?'—':fmt.format(new Date(d.updated_at))));
       const row=box(slot,'df-row');
       const url=base+'/'+d.id;
       async function run(fn){

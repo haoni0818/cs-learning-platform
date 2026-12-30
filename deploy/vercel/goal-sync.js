@@ -60,10 +60,18 @@ window.GoalSync=(()=>{
     // Coalesce intermediate counts. A slow 1/3 report must not delay the
     // final goal receipt or the next account save.
     async function flushStep(){
-      if(!active()||stepBusy||!step)return;
+      if(!active()||!step)return;
       rollover();
-      const d=stamp,sent=step,ready=stepOf(confirmed(),d);
-      if(!sent||ready?.answered!==sent.answered||ready.total!==sent.total)return;
+      if(!step)return;
+      const d=stamp,sent=step,saved=confirmed(),ready=stepOf(saved,d);
+      // Another device may have advanced while this tab was offline. Retire
+      // only the superseded count. Never infer a goal receipt or report the
+      // other device's work. A snapshot behind this tab still needs to catch up.
+      if(saved?.days?.includes(d)||(ready?.total===sent.total&&ready.answered>sent.answered)){
+        clearTimeout(stepTimer);step=undefined;stepFailures=0;persist();
+        updated(!failures);return;
+      }
+      if(stepBusy||ready?.answered!==sent.answered||ready.total!==sent.total)return;
       stepBusy=true;clearTimeout(stepTimer);
       let ok=false;
       try{await api.writeSteps(d,sent.answered,sent.total);ok=true;}

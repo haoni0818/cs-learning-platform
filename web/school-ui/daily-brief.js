@@ -46,7 +46,7 @@ window.DailyBrief=(()=>{
     return pending;
   }
   function words(value){
-    return value.toLowerCase().replace(/[’']/g,'').replace(/\b(?:ch|chapter)\.?\s*0*1\b/g,'chapter1')
+    return String(value).normalize('NFKC').toLowerCase().replace(/[’']/g,'').replace(/\b(?:ch|chapter)\.?\s*0*1\b/g,'chapter1')
       .replace(/[^a-z0-9]+/g,' ').trim().split(' ').map(w=>w.length>3?w.replace(/s$/,''):w);
   }
   function matches(s,terms){
@@ -198,7 +198,7 @@ window.DailyBrief=(()=>{
     const line=add(panel,'label','dbf-search');
     icon(line,'search');
     const input=add(line,'input');
-    input.type='search';input.autocomplete='off';input.spellcheck=false;
+    input.type='search';input.autocomplete='off';input.spellcheck=false;input.autocapitalize='none';input.enterKeyHint='search';
     input.placeholder='Search a skill or topic';input.setAttribute('aria-label',input.placeholder);
     input.value=query;input.dataset.focus='search';
     const count=add(line,'span');count.setAttribute('role','status');

@@ -63,7 +63,7 @@ window.PaperFilter = (() => {
 
   function sectionsFor(ch) {
     if (!ch || !DATA.chapters[ch]) return [];
-    return DATA.chapters[ch].sections.map(s => ({ value: s.code, label: s.code + ' · ' + DATA.section_names[s.code] || s.name }));
+    return DATA.chapters[ch].sections.map(s => ({ value: s.code, label: s.code + ' · ' + (DATA.section_names[s.code] || s.name) }));
   }
 
   function fillSelect(sel, items, allLabel) {
@@ -120,6 +120,7 @@ window.PaperFilter = (() => {
             { headers: window.SchoolSession?.headers?.() || {}, cache: 'no-store' });
           if (!r.ok) throw new Error('unavailable');
           qimg.src = URL.createObjectURL(await r.blob());
+          viewBtn.firstChild.textContent = 'View question';
         } catch {
           viewBtn.firstChild.textContent = 'Question image unavailable — open it from Past papers';
           viewBtn.disabled = false;
@@ -145,6 +146,17 @@ window.PaperFilter = (() => {
     return card;
   }
 
+  // Keyword folding shared by query and haystack: double spaces,
+  // "ch13", "chapter 013", "13.01" and "q01" mean the same as their
+  // plain forms, like the other search surfaces.
+  const normKw = s => String(s ?? '').normalize('NFKC').toLowerCase()
+    .replace(/\s+/g, ' ')
+    .replace(/\bch(?:apter)?\.?\s*0*(\d+)/g, 'chapter $1')
+    .replace(/第\s*0*(\d+)\s*章/g, 'chapter $1')
+    .replace(/(\d+)\.0+(\d+)/g, (_, a, b) => Number(a) + '.' + Number(b))
+    .replace(/\bq0+(\d+)\b/g, 'q$1')
+    .trim();
+
   function matches(g, f) {
     if (f.chapter && g.chapter !== Number(f.chapter)) return false;
     if (f.section && g.section !== f.section) return false;
@@ -153,8 +165,8 @@ window.PaperFilter = (() => {
     if (f.kw) {
       const hay = [g.gid, g.section, g.secondary, (DATA.section_names[g.section] || ''),
         g.fine_codes.join(' '), g.sources.map(s => s.label).join(' '),
-        'Chapter ' + g.chapter, DATA.chapters[g.chapter].name].join(' ').toLowerCase();
-      if (!hay.includes(f.kw.toLowerCase())) return false;
+        'Chapter ' + g.chapter, DATA.chapters[g.chapter].name].join(' ');
+      if (!normKw(hay).includes(normKw(f.kw))) return false;
     }
     return true;
   }
@@ -213,8 +225,21 @@ window.PaperFilter = (() => {
   }
 
   /* ---- show / hide within the existing single-page shell ---- */
-  function show() {
+  // Optional preset (e.g. from a notes section): preselect that chapter
+  // and, when it is a known Paper 3 section, that section too. Other
+  // filters are cleared so a stale keyword cannot hide the preset.
+  function show(chapter, section) {
     if (!rendered) { render(); rendered = true; }
+    if (chapter != null && DATA.chapters[chapter]) {
+      $('pf-f-chapter').value = String(chapter);
+      fillSelect($('pf-f-section'), sectionsFor(String(chapter)), 'All sections');
+      $('pf-f-section').value =
+        sectionsFor(String(chapter)).some(s => s.value === section) ? section : '';
+      $('pf-f-year').value = '';
+      $('pf-f-season').value = '';
+      $('pf-f-kw').value = '';
+      runList();
+    }
     window.Community?.hide?.();
     window.Materials?.hide?.();
     window.Insights?.hide?.();
