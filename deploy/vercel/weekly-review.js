@@ -46,7 +46,7 @@ window.WeeklyReview=(()=>{
   // no matching success. Keep that distinction out of scores and the queue.
   function unmatchedFocus(course,v,stage,source){
     const {now,day2}=v.checks,target=v.checks[source],last=v.checks[stage];
-    if(stage===source||target?.outcome!=='support'||V.matched(v,stage,source))return;
+    if(stage===source||target?.outcome!=='support'||window.VerificationPriority.matchedTarget(v,stage,source))return;
     if(source==='now'&&day2?.outcome==='shown'&&V.comparable(v,'day2'))return;
     const title=W.focusOK(course,target.focus)?W.focuses[course][target.focus]:'Written prompt';
     const reason=last.question!==target.question?'covered Q'+(last.question+1):
