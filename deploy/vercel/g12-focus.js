@@ -2,10 +2,25 @@
 // Each library question covers more than one step. A mark identifies a topic
 // for another example. It does not identify a particular student error.
 window.G12Focus=(()=>{
-  const related=new Map([
-    ['book',[84,85]],['log',[86]],['clauses',[88]],['rules',[89,90]],
-    ['trace',[93,92]],['program',[94]]
+  // [skill, ...permitted variants]. A skill alone covers the whole set.
+  // The first skill also supplies variant zero for the teacher's example.
+  const targets=new Map([
+    ['book',[[84,0,1,2],[85,0,1,3]]], // No object aliasing or name mangling.
+    ['log',[[86]]],
+    ['clauses',[[88,0,1,2],[89,0,1]]], // Facts, predicates and clause counts.
+    ['rules',[[90],[89,2,3]]], // Goals, matching and composing a rule.
+    ['trace',[[93,0,1,3],[92,2,3]]], // Indexed loads, comparison and running total.
+    ['program',[[94]]]
   ]);
+  const related=key=>(targets.get(key)||[]).map(([id])=>id);
+  const count=id=>window.GuestNetworks?.variantCount?.(id)??4;
+  function accept(number,id,index){
+    if(!Number.isInteger(number)||!Number.isInteger(index)||index<0||index>=count(id))return false;
+    const row=targets.get(window.G12Week.items[number-1]?.id)?.find(([skill])=>skill===id);
+    return !!row&&(row.length===1||row.includes(index,1));
+  }
+  const evidence=(state,record,today,number,id)=>window.PaperFocus.recall(
+    state,id,record.returnedDay,today,undefined,index=>accept(number,id,index));
   const topic=id=>Math.floor(id/4);
   const legacy=id=>id>=60&&id<96;
   // The Week 1 targets are stable, but a G12 round also contains appended
@@ -24,27 +39,34 @@ window.G12Focus=(()=>{
   function pick(record,state,today,ids,due=[]){
     if(!eligible(record,today)||state.chapter!==3||state.days.includes(today)||
         state.sessions.daily?.day===today||!validRound(ids))return null;
-    const {marks,returnedDay}=record;
+    const {marks}=record;
     const free=id=>enabled(id)&&!due.includes(id)&&state.reviews?.[id]?.due==null;
     const cardSkill=window.GuestNetworks?.links?.get(state.goalCards?.[today]);
     const choices=[];
     for(const [i,q] of window.G12Week.items.entries()){
       if(marks[q.id]===q.marks)continue;
-      for(const id of related.get(q.id)||[]){
-        if(!free(id)||id===cardSkill||window.GuestRecall.mastered?.(state,id))continue;
-        const prior=window.PaperFocus.recall(state,id,returnedDay,today);
+      for(const [id,...indices] of targets.get(q.id)||[]){
+        if(!free(id)||id===cardSkill)continue;
+        // Three passes across a mixed skill can still leave one of the
+        // operations in this question untested.
+        const recall=window.GuestRecall;
+        if(recall.mastered?.(state,id)){
+          const wins=recall.wins(state,id);
+          if(!indices.length||indices.every(index=>wins.includes(index)))continue;
+        }
+        const prior=evidence(state,record,today,i+1,id);
         if(!prior||prior.status==='retained')continue;
         // A same-day study log has no time. It may predate the teacher's
         // return, but still counts when avoiding back-to-back repetition.
         if(state.logs?.[today-1]?.some(r=>r?.id===id))continue;
         if(prior.status==='independent'&&today-prior.day<3)continue;
-        choices.push({id,number:i+1,mark:marks[q.id],last:prior.day||0,tries:state.tries?.[id]||0});
+        choices.push({id,number:i+1,narrow:indices.length>0,mark:marks[q.id],last:prior.day||0,tries:state.tries?.[id]||0});
       }
     }
     // Start with an unvisited concept and the largest gap. Leave scheduled
     // items intact. When replacing one item keep a Paper 3 question too.
     choices.sort((a,b)=>a.last-b.last||a.mark-b.mark||a.tries-b.tries);
-    for(const {id,number} of choices){
+    for(const {id,number,narrow} of choices){
       let slot=ids.indexOf(id);
       if(slot<0){
         const sameTopic=other=>topic(other)===topic(id);
@@ -59,7 +81,9 @@ window.G12Focus=(()=>{
           slot=ids.findIndex(other=>programming(other)&&free(other));
         if(slot<0)continue;
       }
-      return {id,slot,number};
+      if(!narrow&&!window.GuestRecall.chapterHolds?.(state,id,today)?.size)return {id,slot,number};
+      const index=window.PaperFocus.example(state,id,today,count(id),undefined,i=>accept(number,id,i));
+      if(accept(number,id,index))return {id,slot,number,index};
     }
     return null;
   }
@@ -71,19 +95,20 @@ window.G12Focus=(()=>{
        !round.variants||typeof round.variants!=='object'||Array.isArray(round.variants))return null;
     for(const [i,q] of window.G12Week.items.entries()){
       if(record.marks[q.id]===q.marks)continue;
-      const id=related.get(q.id)?.find(id=>round.ids.includes(id)&&!round.scheduled?.includes(id)&&
-        Object.hasOwn(round.variants,id)&&Number.isInteger(round.variants[id])&&round.variants[id]>=0&&
-        round.variants[id]<(window.GuestNetworks?.variantCount?.(id)??4));
+      const id=related(q.id).find(id=>round.ids.includes(id)&&!round.scheduled?.includes(id)&&
+        Object.hasOwn(round.variants,id)&&accept(i+1,id,round.variants[id])&&
+        (round.ids[round.pos]!==id||round.item===undefined||round.item===round.variants[id]));
       if(id!=null)return {id,number:i+1,returnedDay:record.returnedDay};
     }
     return null;
   }
   function recent(record,q,state,today){
     if(!eligible(record,today)||record.marks[q.id]>=q.marks)return null;
-    return (related.get(q.id)||[]).map(id=>({id,report:window.PaperFocus.recall(state,id,record.returnedDay,today)}))
+    const number=window.G12Week.items.findIndex(item=>item.id===q.id)+1;
+    return related(q.id).map(id=>({id,report:evidence(state,record,today,number,id)}))
       .filter(row=>row.report?.day).sort((a,b)=>b.report.day-a.report.day)[0]?.id??null;
   }
   // Both the public example link and private practice use these stable IDs.
   // The teacher bundle needs only the mapping, never a learner profile.
-  return Object.freeze({pick,resume,recent,related:id=>[...(related.get(id)||[])]});
+  return Object.freeze({pick,resume,recent,related,accept});
 })();

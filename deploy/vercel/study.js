@@ -1281,11 +1281,12 @@
   }
   // Keep lesson evidence separate from the grade. A dated attempt can only
   // describe this skill, never the student's performance on a whole paper.
-  function paperCheck(host,skill,returnedDay,place,paper){
+  function paperCheck(host,skill,returnedDay,place,paper,number){
     const programming=window.ClassCloud?.g12&&skill>=84&&skill<96;
     const name=programming?skillFor(skill)?.name:window.PaperFocus.label(paper,skill);
     if(!profiles.cloud||!name)return;
-    const today=day(),report=window.PaperFocus.recall(state,skill,returnedDay,today,paper);
+    const accept=programming&&number?index=>window.G12Focus.accept(number,skill,index):undefined;
+    const today=day(),report=window.PaperFocus.recall(state,skill,returnedDay,today,paper,accept);
     if(!report||(!report.day&&(place!=='paper'||today!==returnedDay))||place==='finish'&&report.day!==today)return;
     const {status}=report;
     // The dated report checks the operation and allows one row per skill.
@@ -1337,7 +1338,8 @@
         practice:(row,data,q)=>{
           offerExample(row,q,{refresh:refreshQuick,review:()=>openG12({id:q.id,version:data.version,book:true})});
           const skill=window.G12Focus.recent(data,q,state,day());
-          if(skill!==null)paperCheck(row,skill,data.returnedDay,'book');
+          if(skill!==null)paperCheck(row,skill,data.returnedDay,'book',undefined,
+            window.G12Week.items.findIndex(item=>item.id===q.id)+1);
         }});
       window.P3Round?.mount(wrap,{state,save,today:day,report:report('round')});
       const reportCards=report('cards');
@@ -2207,7 +2209,7 @@
       if(ids.length===3)break;
       if(!ids.includes(id)){ids.push(id);due.push(id);}
     }
-    let pick=null,number,paper;
+    let pick=null,number,paper,index;
     if(!extra&&profiles.cloud&&!scope.chapter&&homePaper?.summary?.gaps?.length&&!guideStep()){
       const blocked=new Set(followRows().filter(row=>row.status!=='kept').map(row=>row.skill));
       const planner=window.PaperFocus;
@@ -2222,14 +2224,14 @@
     }
     if(!extra&&profiles.cloud&&state.chapter===3&&window.ClassCloud?.g12&&homePaper?.summary){
       const follow=window.G12Focus.pick(homePaper.summary,state,today,ids,due);
-      if(follow){ids[follow.slot]=pick=follow.id;number=follow.number;}
+      if(follow){ids[follow.slot]=pick=follow.id;number=follow.number;index=follow.index;}
     }
     // Both the preview and the live round reserve teacher feedback and
     // scheduled checks before selecting a weak skill from this chapter.
     const quick=extra?undefined:window.PersonalReview?.personalise({state:scope,today,ids,due,pool,pick,skip:work?.skill,topics,planned});
     const focus=extra||pick!==null||work?null:window.PersonalReview?.focus(scope,today,ids);
     const lesson=planned&&ids.some(id=>planned.ids.includes(id))?planned.label:'';
-    return {ids,due,pick,number,focus,lesson,quick,paper};
+    return {ids,due,pick,number,focus,lesson,quick,paper,index};
   }
   function pinDailyItem(){
     if(slot!=='daily'||session.pos>=session.ids.length)return;
@@ -2310,7 +2312,7 @@
       plan.focus={id:target.id,reason:target.reason};
     }
     const variants=target?{[target.id]:target.index}:pick===null?undefined:
-      {[pick]:window.PaperFocus.example(state,pick,today,skillFor(pick).items.length,plan.paper)};
+      {[pick]:plan.index??window.PaperFocus.example(state,pick,today,skillFor(pick).items.length,plan.paper)};
     rebuildSession('daily',ids,'Daily three',due,false,false,variants,plan);
   }
   function start(key,i,fromToday=false){
@@ -2989,7 +2991,7 @@
     add(end,'p','',ids.length-missed.length+' of '+ids.length+' correct'+
       (slot==='daily'||slot.startsWith('skills-')&&!session.optional?' on the first try':session.optional?' · Schedule unchanged':''));
     const pick=teacherPicks.get(session);
-    if(slot==='daily'&&pick&&results[ids.indexOf(pick.id)])paperCheck(end,pick.id,pick.returnedDay,'finish',pick.paper);
+    if(slot==='daily'&&pick&&results[ids.indexOf(pick.id)])paperCheck(end,pick.id,pick.returnedDay,'finish',pick.paper,pick.number);
     if(slot==='daily'&&!pick){
       const focus=dailyFocus();
       const item=session.history?.find(row=>row?.correct&&Number.isInteger(row.id)&&(focus?row.id===focus.id:row.scheduled));
