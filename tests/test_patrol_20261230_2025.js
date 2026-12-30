@@ -28,13 +28,32 @@ test('teacher skill search folds full-width queries instead of matching everythi
 
 test('missed-answer guard folds rewrites the server would judge identically', () => {
   const src = school('chapter-run.js');
-  const fold = eval(extract(src, 'const fold=v=>{', 'return s;};') + ';fold');
-  for (const [a, b] of [['FF', 'ff'], ['FF', 'ＦＦ'], ['0xFF', 'ff'], ['1010', '0b10 10'],
-                        ['42', '+042'], ['42', '42.0'], ['-7', '−07'], ['0', '-0'], ['1,000', '1000']])
-    assert.equal(fold(a), fold(b), a + ' vs ' + b);
-  assert.notEqual(fold('FF'), fold('FE'));
-  assert.match(src, /fold\(answer\.value\)===missed/);
-  assert.match(src, /missed=fold\(value\)/);
+  const key = eval(extract(src, 'function retryKey(value,q){', '\n  }') + ';retryKey');
+  for (const [format, a, b, unit_label] of [
+    ['hex', 'FF', 'ff'], ['hex', 'FF', 'ＦＦ'], ['hex', '0xFF', 'ff'], ['hex', '0B', '０ｘ０ｂ'],
+    ['binary', '00001010', '0b0000 1010'], ['letter', 'b', 'ｂ'], ['letter', 'B', 'Ｂ'],
+    ['denary', '42', '+042'], ['denary', '42', '42.0'], ['denary', '-7', '−07'],
+    ['denary', '0', '-0'], ['denary', '1,000', '1000'], ['denary', '1 000', '1000'],
+    ['denary', '25', '＋０２５.０ ％', '%']
+  ]) {
+    const q = {format, unit_label};
+    assert.equal(key(a, q), key(b, q), a + ' vs ' + b);
+  }
+  assert.notEqual(key('FF', {format:'hex'}), key('FE', {format:'hex'}));
+  assert.notEqual(key('25%', {format:'denary'}), key('25', {format:'denary'}));
+  assert.notEqual(key('²', {format:'denary'}), key('2', {format:'denary'}));
+  assert.match(src, /retryKey\(answer\.value,q\)===missed/);
+  assert.match(src, /missed=retryKey\(value,q\)/);
+});
+
+test('Chapter 1 keeps the correct letter case and the hexadecimal answer 0B available', () => {
+  const src = school('chapter-run.js');
+  const key = eval(extract(src, 'function retryKey(value,q){', '\n  }') + ';retryKey');
+  assert.equal(key('0B', {format:'hex'}), '0B');
+  for (const letter of 'abcdefghijklmnopqrstuvwxyz') {
+    const q = {format:'letter'};
+    assert.notEqual(key(letter.toUpperCase(), q), key(letter, q));
+  }
 });
 
 test('progress date label survives missing or malformed next_on', () => {
