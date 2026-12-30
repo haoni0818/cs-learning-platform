@@ -120,6 +120,7 @@ class RequestLimits:
         """Reject duplicate object keys: json.loads silently keeps the last
         value, so {"score":0,"score":5} or a repeated consent flag would be
         ambiguous. Unparseable bodies pass through to the usual error path."""
+        import json as _json
         class DuplicateKey(ValueError):
             pass
         def unique(pairs):
@@ -128,7 +129,7 @@ class RequestLimits:
                 raise DuplicateKey
             return dict(pairs)
         try:
-            json.loads(data, object_pairs_hook=unique)
+            _json.loads(data, object_pairs_hook=unique)
         except DuplicateKey:
             return False
         except (ValueError, RecursionError):
