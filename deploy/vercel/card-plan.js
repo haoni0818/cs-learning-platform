@@ -20,16 +20,16 @@
 
   // The same prompt can be rated from Today, Saved or Mistakes while a
   // scheduled round is paused. Retain the answered prefix for the summary.
-  function resume(state, today, topics, ready) {
+  function resume(state, today, topics, ready, eligible = id => inTrack(state,Math.floor(id/10))) {
     const round = state.sessions?.cardReview;
     if (!round || round.day !== today || round.cards !== true) return null;
     const {ids,pos,results} = round;
-    if (!Array.isArray(ids) || !Number.isInteger(pos) || pos < 0 || pos >= ids.length ||
+    if (!Array.isArray(ids) || ids.length > 4 || !Number.isInteger(pos) || pos < 0 || pos >= ids.length ||
         !Array.isArray(results) || results.length !== pos || !results.every(r => typeof r === 'boolean') ||
         new Set(ids).size !== ids.length || !ids.every(id => {
           if (!Number.isInteger(id) || id < 0) return false;
           const i = Math.floor(id / 10);
-          return inTrack(state,i) && topics[i]?.cards?.[id % 10];
+          return topics[i]?.cards?.[id % 10] && eligible(id);
         })) return null;
     // An explicitly requested second pass on Again cards is allowed today,
     // even though those cards have already been scheduled for tomorrow.
