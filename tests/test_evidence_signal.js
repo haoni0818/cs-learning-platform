@@ -37,6 +37,18 @@ test('existing vocabularies map onto the four signals',()=>{
   assert.deepEqual(Object.keys(STATES),['completed','corrected','independent','delayed']);
 });
 const {dailyBadges}=window.EvidenceSignal;
+test('Today reports the actual Daily length and hints without inferring fresh independent wins',()=>{
+  const hinted={correct:true,hintUsed:true},right={correct:true,hintUsed:false};
+  const short=dailyBadges({attempts:[hinted,right]});
+  assert.deepEqual(Array.from(short,r=>r.label),['Daily practice · 2/2 correct','1 correct with a hint']);
+  assert.deepEqual(Array.from(short,r=>r.state),['completed','corrected']);
+  const three=dailyBadges({attempts:[{correct:true},right,{correct:false,hintUsed:true}],corrected:1});
+  assert.deepEqual(Array.from(three,r=>r.label),['Daily three · 2/3 correct','1 corrected — new question later']);
+  assert.equal(dailyBadges({attempts:[right]})[0].label,'Daily practice · 1/1 correct');
+  for(const attempts of [undefined,null,[],[null],Array(3)]){
+    assert.deepEqual(Array.from(dailyBadges({attempts}),r=>r.label),['Daily practice done']);
+  }
+});
 test('daily summary badges: finishing is Completed, counts add signals',()=>{
   assert.deepEqual(Array.from(dailyBadges({firstTry:1,corrected:0}),r=>r.state),
     ['completed','independent']);

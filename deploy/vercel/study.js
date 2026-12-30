@@ -1523,7 +1523,7 @@
       b.setAttribute('aria-label',(size<3?'Daily practice':'Daily three')+', complete. '+label);
       if(window.EvidenceSignal){
         window.EvidenceSignal.dailySummary(box,{
-          firstTry:rows?rows.filter(r=>r.correct).length:0,
+          attempts:rows?.map(({correct,hintUsed})=>({correct,hintUsed})),
           corrected:rows?rows.filter(r=>!r.correct&&corrected(r)).length:0});
       }
     }
@@ -1534,7 +1534,7 @@
       b.setAttribute('aria-label','One flashcard, complete. View card');
     }
     if(count===2){
-      const dailyText=left?'Retry '+left+' missed questions':'Complete';
+      const dailyText=left?'Retry '+left+' missed question'+(left===1?'':'s'):'Complete';
       dailyReview=left||paused?()=>({label:paused?pausedLabel:'Retry today’s mistakes',
         note:(size<3?'Daily practice':'Daily three')+' · '+dailyText,
         go:()=>today===day()?dailyGo():home()})
