@@ -4,6 +4,12 @@ const http = require('node:http');
 const https = require('node:https');
 const {readFile} = require('node:fs/promises');
 const {extname, join} = require('node:path');
+const {createHash} = require('node:crypto');
+const {promisify} = require('node:util');
+const zlib = require('node:zlib');
+const {selectEncoding} = require('./encoding.cjs');
+const brotli = promisify(zlib.brotliCompress);
+const gzip = promisify(zlib.gzip);
 
 const project = 'cs9618-feedback-7i6ef1';
 const docs = 'projects/' + project + '/databases/(default)/documents';
@@ -93,7 +99,7 @@ async function route(req, config) {
     check(method === 'GET' || method === 'HEAD',405);
     const name = path === '/' ? 'index.html' : path.slice(1);
     check(path.startsWith('/') && /^[\w-]+\.[a-z]+$/.test(name) && config.assets.includes(name),404);
-    return {asset:name};
+    return {asset:name,query};
   }
   check(!h['sec-fetch-site'] || h['sec-fetch-site'] === 'same-origin',403);
   check(method === 'GET' || method === 'POST',405);
@@ -157,7 +163,32 @@ function upstream({hostname,method,headers,body,path}) {
     request.end(body);
   });
 }
-function handler(config,send=upstream) {
+// Prepare shared bytes once per public file. Do not key the map on a URL,
+// cookie, user or request header. The gateway never stores an API response.
+function publicFiles(load=name=>readFile(join(__dirname,'public',name))) {
+  const pending = new Map();
+  async function prepare(name) {
+    const body = await load(name);
+    const version = createHash('sha256').update(body).digest('hex').slice(0,12);
+    const formats = new Map();
+    if (body.length >= 1024 && /\.(html|js|css|json|svg|txt)$/.test(name)) {
+      const [br,gz] = await Promise.all([
+        brotli(body,{params:{[zlib.constants.BROTLI_PARAM_QUALITY]:5}}), gzip(body,{level:6})
+      ]);
+      if (br.length < body.length) formats.set('br',br);
+      if (gz.length < body.length) formats.set('gzip',gz);
+    }
+    formats.set('identity',body);
+    return {version,formats};
+  }
+  return name=>{
+    if (!pending.has(name)) {
+      pending.set(name,prepare(name).catch(err=>{pending.delete(name);throw err;}));
+    }
+    return pending.get(name);
+  };
+}
+function handler(config,send=upstream,files=publicFiles()) {
   return async (req,res) => {
     res.setHeader('Cache-Control','private, no-store');
     res.setHeader('Content-Type',json);
@@ -167,8 +198,21 @@ function handler(config,send=upstream) {
     try {
       const r = await route(req,config);
       if (r.asset) {
-        const body = await readFile(join(__dirname,'public',r.asset));
+        const {version,formats} = await files(r.asset);
+        const pinned = r.query === 'v='+version;
+        // Teacher topic and skill links use v=99 to open the uncached home page.
+        const teacherLink = r.asset === 'index.html' && r.query === 'v=99';
+        // An old page must not silently use a different release's answer keys.
+        if (r.query?.startsWith('v=')) check(pinned || teacherLink,409);
+        res.setHeader('Vary','Accept-Encoding');
+        const encoding = selectEncoding(req.headers['accept-encoding'],formats.keys());
+        check(encoding,406);
+        const body = formats.get(encoding);
+        if (pinned && !r.asset.endsWith('.html'))
+          res.setHeader('Cache-Control','private, max-age=3600, immutable');
         res.setHeader('Content-Type',mime[extname(r.asset)]);
+        if (encoding !== 'identity') res.setHeader('Content-Encoding',encoding);
+        res.setHeader('Content-Length',body.length);
         res.end(req.method === 'HEAD' ? undefined : body);
         return;
       }
@@ -189,8 +233,15 @@ function handler(config,send=upstream) {
 }
 if (require.main === module) {
   const config = require('./config.json');
-  const server = http.createServer({requestTimeout:20000,headersTimeout:10000},handler(config));
+  const files = publicFiles();
+  const server = http.createServer({requestTimeout:20000,headersTimeout:10000},handler(config,upstream,files));
   server.on('clientError',(_,socket)=>socket.destroy());
-  server.listen(Number(process.env.PORT || 8080),'127.0.0.1');
+  const first = ['index.html','study.css','study.js','recall.js','course.js','cloud.js','bank.json'];
+  Promise.all(first.filter(name=>config.assets.includes(name)).map(files)).then(()=>{
+    server.listen(Number(process.env.PORT || 8080),'127.0.0.1');
+  }).catch(()=>{
+    console.error('Unable to prepare the classroom assets. Check the installed release.');
+    process.exitCode=1;
+  });
 }
-module.exports = {handler};
+module.exports = {handler,publicFiles};

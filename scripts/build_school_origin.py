@@ -53,8 +53,15 @@ def build(source, dest, origin):
     if (dest.exists() or dest.is_relative_to(source) or dest.is_relative_to(REPO)
             or any((p / ".git").exists() for p in dest.parents)):
         raise ValueError("Choose a new folder outside the input and any repository.")
-    assets = {p.name for p in source.iterdir() if p.is_file() and not p.is_symlink()}
-    if assets != ASSETS or len(list(source.iterdir())) != len(assets):
+    # Direct classroom builds contain an empty Pages marker. Staged
+    # classroom exports omit it. Never serve or copy the marker.
+    files = list(source.iterdir())
+    if any(p.is_symlink() or not p.is_file() for p in files):
+        raise ValueError("Expected only regular classroom assets.")
+    assets = {p.name for p in files}
+    if ".nojekyll" in assets and (source / ".nojekyll").stat().st_size == 0:
+        assets.remove(".nojekyll")
+    if assets != ASSETS:
         raise ValueError("Expected only the reviewed static classroom assets, without links or folders.")
     cloud, key = transform((source / "cloud.js").read_text(encoding="utf-8"), origin)
     version = hashlib.sha256(cloud).hexdigest()[:12]
@@ -79,7 +86,7 @@ def build(source, dest, origin):
         config = root / "config.json"
         config.write_text(json.dumps({"origin": origin, "webKey": key, "assets": sorted(assets)}), encoding="utf-8")
         config.chmod(0o600)
-        for name in ("server.cjs", "configure-origin.cjs", "README.md"):
+        for name in ("server.cjs", "encoding.cjs", "configure-origin.cjs", "README.md"):
             shutil.copyfile(REPO / "deploy/school_origin" / name, root / name)
         root.rename(dest)
 
