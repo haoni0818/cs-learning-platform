@@ -11,7 +11,7 @@ import sys
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from scripts.build_class_pages import SITE, PUBLISHED, asset_url
+from scripts.build_class_pages import SITE, PUBLISHED, asset_url, integrity
 
 
 FILES = PUBLISHED - {'.nojekyll'}
@@ -54,6 +54,11 @@ def verify(build, *, hosting=False):
     versions = {name: asset_url(build, name) for name in ASSETS | {'bank.json'}}
     if any(f'"{url}"' not in home for url in versions.values()):
         raise ValueError('index.html: missing or inconsistent asset versions')
+    pins = {name: integrity((build / name).read_bytes()) for name in ('course.js', 'recall.js', 'bank.json')}
+    for name, pin in pins.items():
+        line = next((line for line in home.splitlines() if f'"{versions[name]}"' in line), '')
+        if f'integrity="{pin}"' not in line:
+            raise ValueError(f'{name}: mismatched integrity metadata')
     runner = '?v=' + sha256((build / 'python-runner.html').read_bytes()).hexdigest()[:12]
     checks = asset_url(build, 'choice-checks.json')
 
@@ -72,8 +77,11 @@ def verify(build, *, hosting=False):
             raise ValueError('recall.js: inconsistent Python checker version')
         if name == 'teacher.html' and f'src="{versions["cloud.js"]}"'.encode() not in body:
             raise ValueError('teacher.html: inconsistent cloud.js version')
-        if name == 'study.js' and f"fetch('{versions['bank.json']}'".encode() not in body:
-            raise ValueError('study.js: inconsistent bank.json version')
+        if name == 'study.js':
+            # The release minifier can shorten the loader name and change quoting.
+            bank = versions['bank.json']
+            if not any(f'({q}{bank}{q},{q}{pins["bank.json"]}{q})'.encode() in body for q in ["'", '"']):
+                raise ValueError('study.js: inconsistent bank.json version')
 
     with ThreadPoolExecutor(max_workers=5) as pool:
         list(pool.map(check, sorted(FILES - {'index.html'})))
