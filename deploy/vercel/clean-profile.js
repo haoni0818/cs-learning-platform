@@ -74,7 +74,14 @@ window.CleanProfile = (() => {
       if (practice && (!int(m.via,16) || !m.via)) continue;
       const row = {index:m.index,corrected:m.corrected};
       if (practice) row.via = m.via;
-      if (practice && (m.via & 4) && own(m,'quickCheck')===true) row.quickCheck=true;
+      if (practice && (m.via & 4) && own(m,'quickCheck')===true) {
+        row.quickCheck=true;
+        if (day(own(m,'quickDay'))) {
+          row.quickDay=m.quickDay;
+          if (day(own(m,'quickPassed')) && m.quickPassed>=window.GuestRecall?.dueFor?.(m.quickDay,0,false)
+              && window.GuestRecall?.inHoliday?.(m.quickPassed)===false) row.quickPassed=m.quickPassed;
+        }
+      }
       if (practice && id<24 && window.RepairCoach?.valid(id,m.index,own(m,'repair'))) row.repair=m.repair;
       result.push(row);
     }
@@ -135,6 +142,13 @@ window.CleanProfile = (() => {
       if (int(index,size(id))) (clean.variants ??= {})[id] = index;
     }
     if (key === 'daily') {
+      // A chapter check reserves a variant independently of homework follow-ups.
+      const q=own(raw,'quick');
+      if (!optional && ids.length===3 && map(q) && skill(q.id) && ids.includes(q.id) &&
+          int(q.index,size(q.id)) && !scheduled.includes(q.id) && clean.variants?.[q.id]===undefined &&
+          (current!==q.id || clean.item===undefined || clean.item===q.index)) {
+        clean.quick={id:q.id,index:q.index};
+      }
       const rows = history(raw.history,validId);
       if (rows && rows.length === results.length && rows.every((r,i) => r.id===ids[i] && r.correct===results[i])) {
         clean.history = rows;
