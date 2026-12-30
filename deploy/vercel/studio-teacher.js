@@ -8,6 +8,8 @@ window.StudioTeacher=(()=>{
   const panel=el('question-review'),badge=el('review-total'),status=el('review-status');
   const host=el('review-items'),reload=el('review-refresh');
   const labels={pending:'Pending',approved:'Approved',declined:'Declined',withdrawn:'Withdrawn'};
+  const reasonLabels={clarity:'Unclear wording',conditions:'Missing information',unit:'Unit or answer format',
+    answer:'Answer mismatch',privacy:'Personal details'};
   let topics,epoch=0,busy=false,course='g11',groups=new Map(),cards=new Map();
   function init(bank){
     topics=bank;
@@ -166,12 +168,17 @@ window.StudioTeacher=(()=>{
       if(waiting){
         if(entry?.valid)action('Approve for class','approved');
         if(Object.keys(reasons).length){
-          const select=current.reason=add(controls,'select','qr-reason');
+          const picker=add(controls,'div','qr-picker');
+          const select=current.reason=add(picker,'select','qr-reason');
           select.setAttribute('aria-label','Optional feedback if declined');
           add(select,'option','','Decline reason (optional)').value='';
-          for(const [code,line] of Object.entries(reasons))add(select,'option','',line).value=code;
+          for(const [code,line] of Object.entries(reasons))add(select,'option','',reasonLabels[code]??line).value=code;
           if(old?.reason&&old.stamp===row.stamp&&Object.hasOwn(reasons,old.reason.value))
             select.value=old.reason.value;
+          const note=add(picker,'small','qr-preview');
+          note.setAttribute('aria-live','polite');
+          select.onchange=()=>{note.textContent=Object.hasOwn(reasons,select.value)?reasons[select.value]:'';};
+          select.onchange();
         }
         action('Decline','declined');
       }else action('Withdraw from class','withdrawn');
