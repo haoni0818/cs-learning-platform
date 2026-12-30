@@ -855,7 +855,8 @@ window.StudyPlan=(()=>{
         button:(host,label,cls,fn)=>mapButton(host,cls,label,fn),
         stateLabel:window.MasteryMap.displayOf(node.state).label,
         onBack:()=>{masteryPromise=null;masteryAt=0;loadMastery();},
-        onPractice:()=>document.getElementById('paper-filter-link')?.click()});
+        onPractice:()=>node.chapter<=12?returnToFocus(node.name):
+          document.getElementById('paper-filter-link')?.click()});
     }catch{
       masteryHost.replaceChildren();
       add(masteryHost,'p','mm-summary','Notes are not available for this chapter yet.');
@@ -873,12 +874,11 @@ window.StudyPlan=(()=>{
         if(!masteryHost.isConnected)panes.map.append(masteryHost);
         masteryHost.replaceChildren();
         window.MasteryMap.render(masteryHost,masteryModel,{add,button:mapButton,
-          // Drilldown: AS topic focuses Today's practice on it; A2
-          // sections have no practice entry yet, so they stay labels.
+          // Drilldown: every chapter has notes (full import Ch1-20);
+          // the notes page carries the practice entry.
           onPickTopic:(node,probe)=>{
-            if(probe)return node.chapter<=12||node.chapter===15;
-            if(node.chapter===15)return openNotes(node);
-            returnToFocus(node.name);}});
+            if(probe)return node.chapter>=1&&node.chapter<=20;
+            return openNotes(node);}});
       }
       return masteryModel;
     }).catch(()=>{masteryPromise=null;return null;});
