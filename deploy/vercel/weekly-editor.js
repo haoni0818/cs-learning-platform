@@ -134,6 +134,10 @@ window.WeeklyEditor=(()=>{
               insert(saved.source,saved.cursor);
               notice='Resumed your latest Paper 4 draft.';
             }else conflict(saved);
+          }else if(saved.source&&saved.source!==input.value){
+            // A starter with a student's comments is still their work.
+            // Keep it out of homework and don't overwrite it on first input.
+            separate=true;notice='Your unfinished Paper 4 draft stays separate.';
           }
         }else if(saved?.mode==='same'&&Number.isInteger(saved.cursor)){
           input.setSelectionRange?.(saved.cursor,saved.cursor);

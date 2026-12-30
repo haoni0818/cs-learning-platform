@@ -14,6 +14,34 @@ function setup(){
   return {cache,window,book,log,store};
 }
 
+test('a saved clear or reset is never a fresh start, even if the entry point calls it pristine',()=>{
+  const {store,book}=setup();
+  for(const key of [sheet,'weekly-2026-w3-1']){
+    for(const answer of ['',book.starter]){
+      const p=store(key+'-'+answer.length);
+      const code='class Book:\n    title = "Old"';
+      p.edit(book,code);
+      assert.equal(p.resume(book,answer,{key,pristine:true}).mode,'resume');
+      assert.equal(p.resume(book,answer,{key,pristine:false}).mode,'conflict');
+      // The other device has replaced a previously shared answer with an
+      // empty field or the exact starter. Do not replay our stale copy.
+      p.observe(book,code,{key});
+      for(const pristine of [true,false]){
+        const saved=p.resume(book,answer,{key,pristine});
+        assert.equal(saved.mode,'conflict');
+        assert.equal(saved.source,code);
+      }
+      // A reset performed locally is another explicit choice. A later
+      // practice edit must still be offered for comparison, never replayed.
+      p.edit(book,answer,{key});
+      p.edit(book,'print(2)');
+      assert.equal(p.resume(book,answer,{key,pristine:true}).mode,'conflict');
+      assert.equal(p.read(book).source,'print(2)');
+      assert.equal(p.resume(book,answer,{key:'other',pristine:true}).mode,'resume');
+    }
+  }
+});
+
 test('existing profile records rejoin exact homework questions, never another student or another task',()=>{
   const {cache,book,log,store}=setup();
   cache.set('one:python:v1:constructor',JSON.stringify({source:'my first draft',best:5}));
