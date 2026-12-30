@@ -7,7 +7,7 @@ window.FocusBlock=(()=>{
   const LOG='cs-focus-log-v1', CFG='cs-focus-cfg-v1';
   const presets=[15,25,45], breakMinutes=5, radius=58, ringLength=2*Math.PI*radius;
   let cfg={minutes:25,sound:'off'}, sessions=[];
-  let mode='idle', endAt=0, left=0, tick=0, open=false;
+  let mode='idle', pausedMode='focus', endAt=0, left=0, tick=0, open=false;
   let dock=null,toggle=null,panel=null,ringEl=null,timeEl=null,labelEl=null,primary=null,secondary=null,
     weekText=null,dotsEl=null,presetBtns=[],soundBtns=[];
   const el=id=>document.getElementById(id);
@@ -16,7 +16,7 @@ window.FocusBlock=(()=>{
   // --- stored blocks -------------------------------------------------------
   function read(){
     try{
-      const log=JSON.parse(localStorage.getItem(LOG)||'[]');
+      const log=JSON.parse(sessionStorage.getItem(LOG)||'[]');
       if(Array.isArray(log))sessions=log.filter(r=>r&&/^\d{4}-\d{2}-\d{2}$/.test(r.day)&&
         Number.isFinite(r.minutes)&&r.minutes>0&&r.minutes<=180);
     }catch{sessions=[];}
@@ -30,7 +30,7 @@ window.FocusBlock=(()=>{
   }
   function save(){
     try{
-      localStorage.setItem(LOG,JSON.stringify(sessions));
+      sessionStorage.setItem(LOG,JSON.stringify(sessions));
       localStorage.setItem(CFG,JSON.stringify(cfg));
     }catch{}
   }
@@ -104,7 +104,7 @@ window.FocusBlock=(()=>{
     }catch{}
   }
   // --- timer ---------------------------------------------------------------
-  const blockSeconds=()=>mode==='break'?breakMinutes*60:cfg.minutes*60;
+  const blockSeconds()=>(mode==='break'||(mode==='paused'&&pausedMode==='break'))?breakMinutes*60:cfg.minutes*60;
   function setPrimary(icon,text){
     primary.querySelector('span').textContent=text;
     primary.dataset.mode=icon;
@@ -116,14 +116,15 @@ window.FocusBlock=(()=>{
     const secs=mode==='idle'?cfg.minutes*60:Math.max(0,Math.ceil(left));
     const text=pad(Math.floor(secs/60))+':'+pad(secs%60);
     timeEl.textContent=text;
-    labelEl.textContent=mode==='break'?'Break':mode==='done'?'Block done':'Focus block';
+    labelEl.textContent=mode==='paused'?'Paused':mode==='break'?'Break':mode==='done'?'Block done':'Focus block';
     const live=mode==='focus'||mode==='break';
     toggle.dataset.live=String(live);
     toggle.querySelector('.fb-clock').textContent=live?text:'Focus';
     toggle.setAttribute('aria-label',live
       ?'Focus block running, '+text+' left. Open the timer.'
       :'Open the focus block timer');
-    if(mode==='focus')setPrimary('player-pause','Pause block');
+    if(mode==='paused')setPrimary('player-play','Resume block');
+    else if(mode==='focus')setPrimary('player-pause','Pause block');
     else if(mode==='break')setPrimary('player-stop','End break');
     else if(mode==='done')setPrimary('player-play','Start a 5-min break');
     else setPrimary('player-play','Start block');
@@ -148,10 +149,13 @@ window.FocusBlock=(()=>{
     run();startNoise();paint();
   }
   function pause(){
+    if(mode==='paused'){
+      mode=pausedMode;endAt=Date.now()+left*1000;run();startNoise();paint();return;
+    }
     if(mode!=='focus'&&mode!=='break')return;
-    left=(endAt-Date.now())/1000;
+    left=Math.max(0,(endAt-Date.now())/1000);
     clearInterval(tick);stopNoise();
-    mode='idle';endAt=0;left=cfg.minutes*60;
+    pausedMode=mode;mode='paused';endAt=0;
     paint();
   }
   function stop(){
@@ -277,7 +281,7 @@ window.FocusBlock=(()=>{
     dock.querySelector('.fb-close').onclick=()=>openPanel(false);
     toggle.onclick=()=>openPanel(!open);
     primary.onclick=()=>{
-      if(mode==='focus'||mode==='break')pause();
+      if(mode==='focus'||mode==='break'||mode==='paused')pause();
       else if(mode==='done')startBreak();
       else start();
     };

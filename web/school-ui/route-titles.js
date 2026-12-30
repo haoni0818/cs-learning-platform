@@ -21,6 +21,7 @@ window.RouteTitles = (() => {
     'chapter1-papers': 'Chapter 1 paper drills',
     'chapter2-papers': 'Chapter 2 paper drills',
     papers: 'Past papers',
+    'paper-filter': 'Past papers filter',
     answers: 'My answers',
     community: 'Community',
     achievements: 'Achievements',

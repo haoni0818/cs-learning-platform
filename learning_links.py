@@ -8,7 +8,6 @@ a marking point. Consumers must intersect the IDs with their published bank.
 import links_programming
 import links_software
 import links_systems
-from cards_paper3 import CHAPTERS as PAPER3_CHAPTERS
 
 # One entry per (topic, question), in recommendation order. Different topics
 # can point to different subparts of the same underlying question.
@@ -189,11 +188,3 @@ def _extend(module):
 
 for _module in (links_systems,links_software,links_programming):
     _extend(_module)
-
-
-# Paper 3 (A2) chapters 13-17 share the student chapter index.
-CHAPTERS.update({
-    topic: chapter
-    for chapter, topics in PAPER3_CHAPTERS.items()
-    for topic in topics
-})

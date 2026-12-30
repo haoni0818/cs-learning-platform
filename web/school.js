@@ -17,6 +17,7 @@ function authHeaders() {
   if (token) return {Authorization:'Bearer '+token};
   return sessionTag ? {'X-CS-Session-Tag':sessionTag} : {};
 }
+window.SchoolSession={headers:authHeaders};
 function loginMessage() {
   return personal ? 'Restart the local preview to reconnect.' : 'Session expired. Sign in again.';
 }

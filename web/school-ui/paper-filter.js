@@ -1,6 +1,6 @@
 'use strict';
 /* Past papers filter — classified Paper 3 question bank with frequency weights.
-   Data: web/paper-filter-data.js (window.PAPER_FILTER). Reads only; no writes. */
+   Data: web/school-ui/paper-filter-data.js (window.PAPER_FILTER). Reads only; no writes. */
 window.PaperFilter = (() => {
   const DATA = window.PAPER_FILTER;
   const $ = id => document.getElementById(id);
@@ -104,9 +104,31 @@ window.PaperFilter = (() => {
     const qbox = el(card, 'div', '');
     qbox.className = 'pf-imgbox';
     const qimg = el(qbox, 'img', '');
-    qimg.src = g.qp;
     qimg.alt = g.gid + ' question';
     qimg.loading = 'lazy';
+    qimg.hidden = true;
+    const viewBtn = el(card, 'button', 'View question');
+    viewBtn.className = 'pf-answer-btn';
+    viewBtn.type = 'button';
+    icon(viewBtn, 'eye');
+    viewBtn.addEventListener('click', async () => {
+      if (!qimg.hidden) { qimg.hidden = true; return; }
+      if (!qimg.src) {
+        viewBtn.disabled = true;
+        try {
+          const r = await fetch('/v1/questions/' + encodeURIComponent(g.gid) + '/image',
+            { headers: window.SchoolSession?.headers?.() || {}, cache: 'no-store' });
+          if (!r.ok) throw new Error('unavailable');
+          qimg.src = URL.createObjectURL(await r.blob());
+        } catch {
+          viewBtn.firstChild.textContent = 'Question image unavailable — open it from Past papers';
+          viewBtn.disabled = false;
+          return;
+        }
+        viewBtn.disabled = false;
+      }
+      qimg.hidden = false;
+    });
 
     if (g.secondary) {
       const sec2 = el(card, 'div', g.secondary);
@@ -118,29 +140,8 @@ window.PaperFilter = (() => {
       for (const c of g.fine_codes) fc.appendChild(el(fc, 'code', c));
     }
 
-    const btn = el(card, 'button', 'Show Mark Scheme');
-    btn.className = 'pf-answer-btn';
-    btn.type = 'button';
-    icon(btn, 'eye');
-
-    const abox = el(card, 'div', '');
-    abox.className = 'pf-answer-box';
-    const lab = el(abox, 'span', 'Official Mark Scheme');
-    lab.className = 'pf-ans-label';
-    const mbox = el(abox, 'div', '');
-    mbox.className = 'pf-imgbox';
-    const mimg = el(mbox, 'img', '');
-    mimg.src = g.ms;
-    mimg.alt = g.gid + ' mark scheme';
-    mimg.loading = 'lazy';
-
-    btn.addEventListener('click', () => {
-      const open = abox.classList.toggle('open');
-      btn.lastChild.remove();
-      icon(btn, open ? 'eye-off' : 'eye');
-      btn.firstChild.textContent = open ? 'Hide Mark Scheme' : 'Show Mark Scheme';
-    });
-
+    const note = el(card, 'p', 'Practise this question from Past papers to self-mark against the mark scheme.');
+    note.className = 'pf-secondary';
     return card;
   }
 
@@ -172,6 +173,7 @@ window.PaperFilter = (() => {
     const f = currentFilters();
     const hits = DATA.groups.filter(g => matches(g, f));
     const list = $('pf-list');
+    list.querySelectorAll('img[src^="blob:"]').forEach(i => URL.revokeObjectURL(i.src));
     list.replaceChildren();
     $('pf-count').textContent = hits.length + ' of ' + DATA.groups.length + ' question groups';
     if (!hits.length) {
@@ -233,7 +235,7 @@ window.PaperFilter = (() => {
   function hideIfSwitched() {
     const page = $('paper-filter-page');
     if (page.hidden) return;
-    if (!$('study').hidden || !$('revision').hidden || !$('journal').hidden) {
+    if (['study','revision','journal','community','materials'].some(id => $(id) && !$(id).hidden)) {
       page.hidden = true;
       $('paper-filter-link')?.removeAttribute('aria-current');
     }
@@ -245,10 +247,17 @@ window.PaperFilter = (() => {
     if (link) link.onclick = () => show();
 
     const obs = new MutationObserver(hideIfSwitched);
-    for (const id of ['study', 'revision', 'journal']) {
-      const node = $(id);
-      if (node) obs.observe(node, { attributes: true, attributeFilter: ['hidden'] });
-    }
+    const watch = () => {
+      for (const id of ['study', 'revision', 'journal', 'community', 'materials']) {
+        const node = $(id);
+        if (node && !node.dataset.pfWatched) {
+          node.dataset.pfWatched = '1';
+          obs.observe(node, { attributes: true, attributeFilter: ['hidden'] });
+        }
+      }
+    };
+    watch();
+    if ($('application')) new MutationObserver(watch).observe($('application'), { childList: true });
 
     // 自动进入：等登录初始化（topbar 与 revision 都显示）后再 show，
     // 避免与站点默认切回 Home 的初始化逻辑竞争，导致页面刚显示又被隐藏。

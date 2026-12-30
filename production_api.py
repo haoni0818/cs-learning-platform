@@ -3,7 +3,6 @@ import asyncio
 import hashlib
 import json
 import os
-import re
 from contextlib import asynccontextmanager
 from pathlib import Path
 from uuid import UUID, uuid4
@@ -340,22 +339,12 @@ async def ui_asset(asset: str):
         'mistake-guide.js':'text/javascript','mistake-guide.css':'text/css',
         'peer-checkpoint.js':'text/javascript','peer-checkpoint.css':'text/css','checkpoint.svg':'image/svg+xml',
         'parts.js':'text/javascript', 'parts.css':'text/css',
-        'paper-filter.js':'text/javascript','paper-filter.css':'text/css',
+        'paper-filter.js':'text/javascript','paper-filter.css':'text/css','paper-filter-data.js':'text/javascript',
         'route-titles.js':'text/javascript',
     }
     if asset not in types:
         raise HTTPException(404)
     return FileResponse(ROOT/'web'/'school-ui'/asset, media_type=types[asset])
-
-@app.get('/bank/{path:path}')
-async def bank_asset(path: str):
-    if not re.fullmatch(r'(?:qp|ms)/[0-9a-z_]+\.png', path):
-        raise HTTPException(404)
-    return FileResponse(ROOT/'web'/'bank'/path, media_type='image/png')
-
-@app.get('/paper-filter-data.js')
-async def paper_filter_data():
-    return FileResponse(ROOT/'web'/'paper-filter-data.js', media_type='text/javascript')
 
 @app.get('/v1/card-topics')
 async def card_topics(request:Request,identity=Depends(principal)):
