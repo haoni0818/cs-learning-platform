@@ -275,6 +275,22 @@
         opener?.focus({preventScroll:true});
       }});
   }
+  // Reopen the exact chapter even if Today recommends a newer lesson.
+  function resumeCheck(chapter){
+    const owner=state,host=add(app,'div','cc-resume-host');
+    const mounted=window.ChapterRound.mount(host,{
+      chapter,topics,state,add,button,save,day,terms,networks,coach,check:matches,
+      profile:profileKey,review:returnToBook,pending:pendingOutsideCheck,
+      daily:d=>state.sessions.daily?.day===d?state.sessions.daily:state.days.includes(d)?null:skillPlan(d,false),
+      resume:()=>{
+        if(!host.isConnected||owner!==state)return;
+        const y=window.scrollY;
+        home();window.scrollTo(0,y);
+        app.querySelector('.cc-continue,.mm-thumb')?.focus({preventScroll:true});
+      }
+    });
+    if(!mounted)home();
+  }
   function continuation(today){
     const pending=window.StudyResume?.find(state,topics,today);
     if(!pending)return null;
@@ -285,19 +301,7 @@
         if(!state.sessions[pending.key])return home();
         return start(pending.key,pending.topic);
       }
-      const host=add(app,'div','cc-resume-host');
-      const mounted=window.ChapterRound.mount(host,{
-        chapter:pending.chapter,topics,state,add,button,save,day,terms,networks,coach,check:matches,
-        profile:profileKey,review:returnToBook,
-        daily:d=>state.sessions.daily?.day===d?state.sessions.daily:state.days.includes(d)?null:skillPlan(d,false),
-        resume:()=>{
-          if(!host.isConnected||owner!==state)return;
-          const y=window.scrollY;
-          home();window.scrollTo(0,y);
-          app.querySelector('.cc-continue,.mm-thumb')?.focus({preventScroll:true});
-        }
-      });
-      if(!mounted)home();
+      return resumeCheck(pending.chapter);
     }
     const other=pending.kind==='practice'&&!currentTopic(pending.topic);
     return {...pending,go,label:other?'Continue Ch '+pending.chapter+' · '+pending.name:pending.label};
@@ -306,7 +310,7 @@
     const entries=Number.isInteger(id)?state.skillMisses?.[id]:reviewFor(id)?.misses;
     const miss=Array.isArray(entries)&&entries.find(m=>m?.index===index);
     if(!miss||miss.corrected!==false||Number.isInteger(id)&&!(miss.via&1))return false;
-    return !heldPrompt(state.sessions,{id,index},day(),skillFor,true,state.reviews);
+    return !heldPrompt(state.sessions,{id,index},day(),skillFor,true,state.reviews,openChecks(day()));
   }
   function openWeek(){
     const today=day();
@@ -2239,7 +2243,7 @@
   }
   // Match only a concrete question. A skill can have many unrelated examples.
   // A later pinned item is protected even while the preceding feedback is open.
-  function heldPrompt(sessions,ref,today,lookup,includeOptional=false,reviews){
+  function heldPrompt(sessions,ref,today,lookup,includeOptional=false,reviews,checks){
     const item=lookup(ref.id)?.items[ref.index];
     if(!item||!Number.isInteger(ref.index))return;
     const normal=text=>typeof text!=='string'?'':/[\r\n]/.test(text)?
@@ -2276,18 +2280,35 @@
         if(matches(id,pin.index))return {key:'paused',id,pos:0,run:pin};
       }
     }
+    if(checks&&(!best||best.rank>=4)){
+      for(const {chapter,seq,run,source,name} of checks){
+        for(let pos=run.results.length;pos<run.items.length;pos++){
+          const {skill,variant}=run.items[pos];
+          if(matches(skill,variant))return {key:'check',id:chapter,pos,run:source,seq,name};
+        }
+      }
+    }
     return best;
   }
-  function pendingPrompt(ref,includeOptional=false){
+  function openChecks(today){
+    return state.chapterChecks&&window.StudyResume?.checks?.(state,topics,today);
+  }
+  // When two rounds overlap, the regular lesson takes precedence. Never
+  // send the learner back and forth between a check and that lesson.
+  function pendingOutsideCheck({skill,variant}){
+    return pendingPrompt({id:skill,index:variant},false,true);
+  }
+  function pendingPrompt(ref,includeOptional=false,outsideCheck=false){
     const owner=state,today=day();
-    const find=()=>heldPrompt(state.sessions,ref,today,skillFor,includeOptional,state.reviews);
+    const find=()=>heldPrompt(state.sessions,ref,today,skillFor,includeOptional,state.reviews,
+      !outsideCheck&&openChecks(today));
     const match=find();
     if(!match)return;
     const {key,pos,run,id}=match;
-    const name=key==='daily'?(run.ids.length===3?'Daily three':'Daily practice'):
+    const name=key==='check'?match.name:key==='daily'?(run.ids.length===3?'Daily three':'Daily practice'):
       key==='scheduled'||key==='single'||key==='paused'?'review':'practice';
     const note=key==='paused'?'You paused this question in Mistakes.':
-      'Question '+(pos+1)+' of '+run.ids.length+' in your '+name+'.';
+      'Question '+(pos+1)+' of '+(key==='check'?run.items:run.ids).length+' in your '+name+'.';
     return {label:'Continue '+name,note,
       go:()=>{
         document.querySelector('dialog.week-insight[open]')?.close();
@@ -2298,6 +2319,7 @@
         if(state!==owner||today!==day())return home();
         const live=find();
         if(live?.key!==key||live.run!==run||live.id!==id)return home();
+        if(key==='check')return live.seq===match.seq&&live.pos===pos?resumeCheck(id):home();
         if(key==='paused'){
           if(reviewFor(id)?.status!=='due')return home();
           return rebuildSession('single',[id],'Mistake review',[id]);
@@ -3721,6 +3743,7 @@
       add,button,
       onChapterCheck:(host,chapter,refresh)=>window.ChapterRound?.mount(host,{
         chapter,topics,state,add,button,save,day,terms,networks,coach,check:matches,review:returnToBook,profile:profileKey,
+        pending:pendingOutsideCheck,
         changed:()=>refresh(studyMap(continuation(day()))),
         daily:today=>today===opened?reserved:state.sessions.daily?.day===today?state.sessions.daily:
           state.days.includes(today)?null:skillPlan(today,false)

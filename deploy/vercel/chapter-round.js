@@ -91,7 +91,7 @@ window.ChapterRound=(()=>{
     const reserved=Object.values(state.sessions||{}).some(s=>s?.day===today&&s.ids?.includes(skill));
     if(!reserved&&!state.reviews?.[skill])(state.recent??={})[skill]=variant;
   }
-  function mount(host,{chapter,topics,state,add,button,save,day,terms,networks,coach,check,daily,review,resume,profile,changed}){
+  function mount(host,{chapter,topics,state,add,button,save,day,terms,networks,coach,check,daily,review,resume,profile,changed,pending}){
     const {plan,summary}=window.ChapterCheck;
     const load=()=>{
       const today=day();
@@ -218,12 +218,25 @@ window.ChapterRound=(()=>{
         dialog.close('book');review(q.skill,q.variant);
       });
     }
+    // An assignment can overlap an old check after the day changes.
+    // Keep the original draft and withhold its solution until checked.
+    function reserved(q,title){
+      const held=pending?.(q);
+      if(!held)return false;
+      add(body,'p','cc-note',held.note+' Check your answer there first.');
+      button(body,'cc-next',held.label,()=>{
+        dialog.close('book');held.go();
+      });
+      focus(title);
+      return true;
+    }
     function reviewAnswer(run,pos){
       if(!dialog.open||!report(run).complete||run.feedback||typeof run.results[pos]!=='boolean')return;
       const q=run.items[pos],item=itemAt(q);
       frame('div',(run===retry?'Follow-up':'First check')+' · Q'+(pos+1));
       const title=add(body,'h2','cc-question');
       terms(title,item.prompt);
+      if(reserved(q,title))return;
       const response=typed.get(run);
       explain(run,pos,item,response?.profile===profile?.()?response?.values[pos]:undefined,true);
       button(body,'cc-next','Back to results',()=>finish(run,pos));
@@ -282,6 +295,7 @@ window.ChapterRound=(()=>{
       frame(run.feedback?'div':'form',(retry?'Follow-up ':'')+(pos+1)+' of '+total,answered,total);
       const title=add(body,'h2','cc-question');
       terms(title,item.prompt);
+      if(reserved(run.items[pos],title))return;
       if(run.feedback){
         const verdict=explain(run,pos,item,answer,false);
         button(body,'cc-next',complete?'See results':'Next question',()=>{
