@@ -390,6 +390,64 @@ test('early mixed practice leaves the third exam question for an independent cha
   }
 });
 
+test('a due Mistakes review can confirm the final fresh chapter question without a Daily check-in',()=>{
+  // Use the player's submission handler so the route, hint and date gates
+  // run before the answer gets added to the history of seen prompts.
+  const study=read('deploy/vercel/study.js');
+  const start=study.indexOf('form.onsubmit=e=>{',study.indexOf('  function show(){'));
+  const end=study.indexOf('if(!choice&&matchMedia',start);
+  assert.ok(start>=0&&end>start);
+  const submit=new vm.Script(study.slice(start,end));
+  for(const [id,d] of [[306,20866],[expandedExam?356:344,20938]]){
+    const missed=d+1,due=recall.dueFor(missed,0,false);
+    const state={chapter:id===306?11:3,days:[missed],sessions:{},recent:{},tries:{[id]:1},passed:{},cards:{},
+      logs:{[missed]:[{id,index:1,correct:false,hintUsed:false,scheduled:false,total:1}]}};
+    window.ChapterRound.record(state,{skill:id,variant:2},false,undefined,d);
+    recall.remember(state,id,1,false,1,undefined,missed);
+    window.ChapterReview.note(state,id,1);
+    state.recent[id]=1;
+    assert.ok(recall.record(state,id,1,missed,false,false,false));
+    assert.equal(recall.pick(state,id,due,3),0);
+    assert.equal(window.ChapterReview.pick(state,id,due,topics).index,0);
+    for(const slot of ['single','scheduled']){
+      function answer(saved,today,{index=0,correct=true,hintUsed=false,opened=today,optional=false,scheduled=true}={}){
+        const ids=[id],results=[],form={isConnected:true,remove(){}};
+        const session={ids,results,day:opened,item:index,hintUsed,optional,pos:0,scheduled:scheduled?ids:[]};
+        const q=item(id,index);
+        let confirmed=false;
+        submit.runInNewContext({window,state:saved,recall,topics,slot,session,id,ids,results,form,index,item:q,pos:0,
+          scheduled,assessed:true,follow:false,peer:false,topicRun:false,choice:true,hint:{},day:()=>today,
+          networks:{read:()=>q.options.find(value=>(value===q.answer)===correct)},matches:(q,a)=>q.answer===a,
+          reviewFor:()=>recall.queue(saved,today).find(r=>r.id===id),coach:{match(){}},clearDraft:null,
+          home(){},button(){},backToMistakes(){},msg:{},progress:{},trimReviewBatch(){},dueNow(){},
+          sceneProgress(){},rememberScenes(){},save(){},feedback:(_,code,ok)=>{confirmed=ok;}});
+        form.onsubmit({preventDefault(){}});
+        return confirmed;
+      }
+      for(const opts of [{hintUsed:true},{correct:false},{index:2},{optional:true},{scheduled:false},{opened:due-1}]){
+        const saved=window.CleanProfile.copy(state);
+        assert.equal(answer(saved,due,opts),false);
+        assert.equal(recall.pendingCheck(saved,id),true);
+      }
+      const saved=window.CleanProfile.copy(state);
+      assert.equal(answer(saved,due-1),false);
+      assert.equal(answer(saved,due),true);
+      assert.equal(recall.pendingCheck(saved,id),false);
+      assert.equal(saved.reviews[id].stage,1);
+      for(let stage=2;stage<=3;stage++){
+        const next=saved.reviews[id].due;
+        assert.equal(answer(saved,next,{index:recall.pick(saved,id,next,3)}),false);
+        assert.equal(saved.reviews[id].stage,stage);
+      }
+      const final=window.CleanProfile.copy(saved);
+      assert.equal(recall.currentMastery(final,id),true);
+      assert.equal(window.MasteryMap.guestSkill(final,id,recall).state,'delayed');
+      assert.deepEqual(plain(final.days),[missed]);
+      assert.deepEqual(plain(final.logs),plain(state.logs));
+    }
+  }
+});
+
 test('chapter retries, collisions and delayed checks preserve the original operation in the real bank',()=>{
   const {ChapterRound:round,ChapterReview:review}=window;
   const add=()=>({setAttribute(){},replaceChildren(){},showModal(){},focus(){},classList:{add(){}}});

@@ -2579,6 +2579,8 @@
       }
       if(existing&&session.reviewed){
         window.ReviewProgress.result(block,existing,{right,when,follow,used:session.hintUsed});
+        if(confirmed&&(slot==='single'||slot==='scheduled'))
+          add(block,'small','review-note','This also confirms your chapter check on a new question.');
       }else if(existing){
         const note=session.optional?'Extra practice · Schedule unchanged':existing.due===null?'3 reviews passed':
           existing.status==='due'?'Your scheduled review is still due.':'Next review · '+when(existing.due);
@@ -2664,7 +2666,7 @@
       catch(e){msg.textContent=e.message;a.focus();return;}
       const code=correct||follow?undefined:coach.match(id,index,answer);
       const today=day();
-      if(slot==='scheduled'&&session.day!==today){
+      if((slot==='scheduled'||slot==='single'&&scheduled&&!follow)&&session.day!==today){
         msg.textContent='A new day has started. Open Mistakes for today’s reviews.';
         button(msg,'exit','Back to mistakes',backToMistakes);return;
       }
@@ -2688,8 +2690,13 @@
         if(scheduled&&Number.isInteger(priorDay))
           window.CSMetrics?.delayedCheckResult(priorDay,today,correct,session.hintUsed);
       }else{
-        if(scheduled&&reviewFor(id)?.status!=='due'){home();return;}
-        if((slot==='daily'&&!session.catchUp)||(topicRun&&session.day===today&&(topicCheck||scheduled))){
+        if(scheduled&&(reviewFor(id)?.status!=='due'||
+           recall.sameOperation?.(id,state.reviews?.[id]?.sourceItem,index)===false)){home();return;}
+        // A due review in Mistakes can supply the same fresh evidence as
+        // a Daily prompt. Check before recording the example as seen.
+        const mistakeReview=scheduled&&assessed&&!session.optional&&(slot==='single'||slot==='scheduled');
+        if((slot==='daily'&&!session.catchUp)||
+            session.day===today&&(mistakeReview||topicRun&&(topicCheck||scheduled))){
           confirmed=window.ChapterReview?.confirm(state,id,index,today,correct,session.hintUsed,topics);
         }
         // A new miss can reopen a previously resolved chapter check. Save
