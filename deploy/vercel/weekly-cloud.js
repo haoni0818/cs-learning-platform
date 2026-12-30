@@ -243,8 +243,8 @@ function weekly(course){
   // An existing first submission and no draft means a learner can skip this
   // week. Version chains are contiguous. Check up to three weeks per request
   // and check later versions only for the summaries shown on Today.
-  async function agendaSheets(headers,today){
-    const open=headers.filter(s=>s.open),heads=new Map();
+  async function agendaSheets(headers,today,heads){
+    const open=headers.filter(s=>s.open);
     async function describe(s){
       try{return {...s,status:await summary(s,heads)};}
       catch{student();return {...s,status:null};}
@@ -303,6 +303,7 @@ function weekly(course){
       const docs=await many(root,['title','week','year','open','due']);
       const headers=docs.map(sheetHeader).sort(W.byWeek);
       if(!headers.length)return {sheets:[],count:0,pending:[]};
+      const heads=new Map();
       const pending=async()=>{
         const rows=await tasks('uid',a.uid,['uid','sheet','state','stage','question','version','received']);
         return rows.flatMap(d=>{
@@ -317,12 +318,21 @@ function weekly(course){
         }).sort((x,y)=>Date.parse(x.received)-Date.parse(y.received));
       };
       const [sheets,checks]=await Promise.all([
-        agendaSheets(headers,today),
+        agendaSheets(headers,today,heads),
         pending().catch(()=>{student();return null;})
       ]);
+      // Today favours unfinished work. Keep recent headers (including
+      // closed weeks) private so Daily can reuse any receipts already read.
+      entry.recent=headers.slice(0,3).map(s=>{
+        const shown=sheets.find(row=>W.key(row)===W.key(s));
+        const prefix=root+'/'+W.key(s)+'/';
+        return {s,status:shown?(shown.status&&{...shown.status}):undefined,
+          heads:new Map([...heads].filter(([key])=>key.startsWith(prefix)))};
+      });
       return {sheets,count:headers.length,pending:checks};
     }
-    const entry={value:latest(),day:today,until:Date.now()+60000};
+    const entry={day:today,until:Date.now()+60000,recent:[]};
+    entry.value=latest();
     weeklyHeads.set(a,entry);
     try{
       const result=await entry.value;
@@ -332,6 +342,80 @@ function weekly(course){
     }catch(e){
       if(weeklyHeads.get(a)===entry)weeklyHeads.delete(a);
       throw e;
+    }
+  }
+  // A return belongs to one immutable submission. Verify the next receipt
+  // is still absent even if Today was loaded before another tab submitted.
+  // A single mask covers all four document types; never request an answer,
+  // a comment, a disclosure, or private teacher material.
+  async function dailyItems(entry,today){
+    const candidates=await Promise.all(entry.recent.map(async row=>{
+      const {s,heads}=row;
+      if(row.status===undefined)row.status=await summary(s,heads);
+      const status=row.status;
+      if(!status?.feedback||status.draft||!versionOK(status.version))return;
+      const version=status.version,base=documents+'/'+root+'/'+W.key(s);
+      return {s,version,base,submitted:Date.parse(status.received),
+        result:base+'/returns/'+docKey(a.uid,version),draft:base+'/drafts/'+a.uid,
+        next:version<10?base+'/versions/'+docKey(a.uid,version+1):null};
+    }));
+    student();
+    const selected=candidates.filter(Boolean);
+    if(!selected.length||weeklyHeads.get(a)!==entry)return [];
+    const expected=new Set(selected.flatMap(r=>[r.base,r.result,r.draft,r.next].filter(Boolean)));
+    const rows=await classRequest(a,':batchGet','POST',{
+      documents:[...expected],mask:{fieldPaths:['questions','maxima','uid','version','marks','received']}
+    });
+    student();need(Array.isArray(rows));
+    const found=new Map();
+    for(const r of rows){
+      const name=r.found?.name??r.missing;
+      need(!!r.found!==!!r.missing&&expected.delete(name));
+      if(r.found)found.set(name,r.found);
+    }
+    need(!expected.size);
+    const gaps=[];
+    for(const {s,version,base,submitted,result,draft,next} of selected){
+      if(found.has(draft)||found.has(next)||!found.has(base)||!found.has(result))continue;
+      const doc=found.get(result),stamp=Date.parse(received(doc));
+      const returnedDay=Math.floor((stamp+28800000)/86400000);
+      const submittedDay=Math.floor((submitted+28800000)/86400000);
+      if(stamp<submitted||today<=returnedDay||today-returnedDay>7)continue;
+      const f=found.get(base).fields,questions=read(f.questions);
+      const integers=field=>read(field,'integerValue').map(value=>{
+        need(typeof value==='string'&&/^(0|[1-9]\d?|100)$/.test(value));
+        return Number(value);
+      });
+      const maxima=integers(f.maxima),marks=integers(doc.fields.marks);
+      need(doc.fields.uid.stringValue===a.uid&&doc.fields.version.integerValue===String(version)&&
+        questions.length>0&&questions.length<=8&&questions.every(q=>typeof q==='string'&&q.trim()&&q.length<=1800)&&
+        maxima.length===questions.length&&maxima.every(n=>n>0)&&W.feedback({questions,maxima},{marks,comment:''}));
+      questions.forEach((text,i)=>{
+        if(marks[i]<maxima[i])gaps.push({text,max:maxima[i],week:s.week,number:i+1,submittedDay,returnedDay,stamp});
+      });
+    }
+    const engine=window.WeeklyDaily;
+    const links=await Promise.all(gaps.sort((x,y)=>y.stamp-x.stamp).map(async({text,max,week,number,submittedDay,returnedDay})=>{
+      const key=await engine.identify(course,text);
+      if(typeof key==='string'&&engine.supports(course,key)&&engine.expectedMarks(course,key)===max)
+        return {key,week,number,submittedDay,returnedDay};
+    }));
+    return links.filter(Boolean);
+  }
+  async function dailyReview(today){
+    student();
+    if(!Number.isSafeInteger(today)||today<0||today>=3000000||!window.WeeklyDaily)return [];
+    try{
+      const agendaRequest=agenda(),entry=weeklyHeads.get(a);
+      await agendaRequest;student();
+      if(!entry||weeklyHeads.get(a)!==entry)return [];
+      if(entry.daily?.today!==today)entry.daily={today,value:dailyItems(entry,today)};
+      const items=await entry.daily.value;
+      student();
+      return weeklyHeads.get(a)===entry?items.map(row=>({...row})):[];
+    }catch{
+      student(); // A failed projection may not revive a signed-out session.
+      return [];
     }
   }
   function changeTask(uid,t,fields,clock='received'){
@@ -558,7 +642,7 @@ function weekly(course){
     if(check&&data.variant)fields.variant=str(data.variant);
     return commitRows([write(target,{uid:str(uid),version:num(n),...fields},stamp)]);
   }
-  return Object.freeze({sheets,sheet,publish,collect,work,roster,scoreSeries,inbox,assigned,agenda,summary,issue,answerTask,closeTask,shareSolution,
+  return Object.freeze({sheets,sheet,publish,collect,work,roster,scoreSeries,inbox,assigned,agenda,summary,dailyReview,issue,answerTask,closeTask,shareSolution,
     report:s=>roster(s,true),
     save:(s,n,answers,stamp)=>put(s,n,answers,stamp),
     submit:(s,n,answers,stamp,help,process)=>put(s,n,answers,stamp,help??null,process),

@@ -1,0 +1,113 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const {readFileSync}=require('node:fs'),{join}=require('node:path'),vm=require('node:vm');
+const {execFileSync}=require('node:child_process'),{webcrypto}=require('node:crypto');
+const root=join(__dirname,'..');
+const source=name=>readFileSync(join(root,'deploy/vercel',name+'.js'),'utf8');
+function load(files,crypto=webcrypto){
+  const window={};
+  for(const name of files)vm.runInNewContext(source(name),{window,crypto,TextEncoder},{filename:name+'.js'});
+  return window;
+}
+const teacher=load(['weekly','weekly-examples','oop-tasks','weekly-python','weekly-bank','weekly-code-bank']);
+const client=load(['oop-tasks','weekly-python','weekly-targets']);
+const T=client.WeeklyTargets,B=teacher.WeeklyBank,C=teacher.WeeklyCodeBank;
+const supported={
+  g11:['signed1','fifo1','stack1'],
+  g12:['keep1','limits1','objects1','py-bookmark','py-counter','py-constructor','py-setter','py-aggregation']
+};
+
+test('only exact, same-course presets qualify, with the published maximum and canonical Python aliases',async()=>{
+  assert.equal(client.WeeklyBank,undefined);
+  assert.equal(client.WeeklyCodeBank,undefined);
+  for(const [course,keys] of Object.entries(supported)){
+    const all=[...B.topics(course),...C.list(course).map(item=>item.key)];
+    const other=course==='g11'?'g12':'g11';
+    for(const key of all){
+      const q=C.get(course,key),ok=keys.includes(key);
+      const canonical=key==='py-bookmark'?'keep1':key==='py-counter'?'objects1':key;
+      assert.equal(T.supports(course,key),ok,key);
+      assert.equal(T.expectedMarks(course,key),ok?q.marks:null,key);
+      assert.equal(await T.identify(course,q.prompt),ok?canonical:null,key);
+      assert.equal(await T.identify(course,q.prompt+' '),null,key);
+      assert.equal(await T.identify(other,q.prompt),null,key);
+      assert.equal(T.targets(other,key).length,0);
+      assert.equal(T.expectedMarks(other,key),null);
+      assert.deepEqual(T.targets(course,key),T.targets(course,canonical));
+      assert(!source('weekly-targets').includes(q.prompt));
+    }
+  }
+  for(const key of ['__proto__','constructor','toString',null,['stack1']]){
+    assert.equal(T.supports('g11',key),false);
+    assert.equal(await T.identify('g11',key),null);
+  }
+  assert.equal(await load(['weekly-targets'],null).WeeklyTargets.identify('g11',B.get('g11','stack1').prompt),null);
+});
+
+test('each variant exists in the built Daily bank and tests the selected operation',()=>{
+  const [first,advanced]=JSON.parse(execFileSync(process.platform==='win32'?'python':'python3',
+    ['-B','-c','from scripts.build_vercel import bank, public_topics; import json; print(json.dumps([bank()["topics"],public_topics()]))'],
+    {cwd:root,encoding:'utf8'}));
+  const window=load(['as-hardware-bank','as-processor-bank','g11-theory','g11-algorithms','g11-extension','weekly-targets']);
+  vm.runInNewContext(source('networks').replace('/*NETWORK_TOPICS*/[]',()=>JSON.stringify(advanced)),{window});
+  const topics=first.concat(window.GuestNetworks.topics);
+  const reserved=[B.get('g11','signed1').prompt,B.get('g11','signed1').cards];
+  for(let n=0;n<18;n++)for(const late of [false,true]){
+    reserved.push(B.generate('signed1',n,late).prompt);
+    for(const solo of [false,true])reserved.push(teacher.WeeklyExamples.lesson('signed1',n,solo,late).prompt);
+  }
+  const used=new Set(reserved.join(' ').match(/\b[01]{8}\b/g));
+  for(const [course,keys] of Object.entries(supported))for(const key of keys){
+    const groups=window.WeeklyTargets.targets(course,key);
+    assert(groups.length,key);
+    const expected=T.targets(course,key);
+    for(const group of expected){
+      if(window.GuestNetworks.variantCount(group.id)!==8)continue;
+      if(key==='stack1')group.indices.push(4,5);
+      if(key==='fifo1')group.indices.push(6,7);
+    }
+    assert.equal(JSON.stringify(groups),JSON.stringify(expected));
+    for(const {id,indices} of groups){
+      const topic=Math.floor(id/4);
+      assert.equal(window.GuestNetworks.notesChapter(null,topic),course==='g12'?20:key==='signed1'?1:10);
+      for(const index of indices){
+        const {prompt}=topics[topic].skills[id%4].items[index];
+        assert.notEqual(prompt,C.get(course,key).prompt);
+        if(key==='signed1'){
+          assert.match(prompt,/two.s complement/i);
+          assert(!used.has(prompt.match(/\b[01]{8}\b/)[0]));
+        }else if(key==='fifo1')assert.match(prompt,/queue/i);
+        else if(key==='stack1')assert.match(prompt,/stack|push/i);
+        else if(key==='objects1'||key==='py-counter')assert.match(prompt,/b = Lamp\(\)/);
+        else if(key==='py-aggregation')assert.match(prompt,/s = r\b/);
+        else if(key==='py-constructor')assert.match(prompt,/getter/);
+        else if(key==='limits1')assert.match(prompt,/1 <= n < 5/);
+        else assert.match(prompt,/setter/i);
+      }
+    }
+  }
+});
+
+test('the expanded bank adds only traces for the assigned operation, per installed skill',()=>{
+  const window=load(['weekly-targets']);
+  const indices=key=>Array.from(window.WeeklyTargets.targets('g11',key),t=>[t.id,...t.indices]);
+  const stack=[[232,1,3],[233,0,3],[234,0,2]],queue=[[232,0,2],[233,1,2],[234,1,3]];
+  for(const count of [4,6,8,9]){
+    window.GuestNetworks={variantCount:()=>count};
+    assert.deepEqual(indices('stack1'),count===8?stack.map(row=>[...row,4,5]):stack);
+    assert.deepEqual(indices('fifo1'),count===8?queue.map(row=>[...row,6,7]):queue);
+  }
+  window.GuestNetworks={variantCount:id=>id===232?8:4};
+  assert.deepEqual(indices('stack1'),[[232,1,3,4,5],stack[1],stack[2]]);
+  assert.deepEqual(indices('fifo1'),[[232,0,2,6,7],queue[1],queue[2]]);
+});
+
+test('no mutation of a future plan or substitution of a missing variant',()=>{
+  const first=T.targets('g11','fifo1');
+  first[0].indices.push(1);
+  assert.equal(T.targets('g11','fifo1')[0].indices.includes(1),false);
+  const window=load(['weekly-targets']);
+  window.GuestNetworks={variantCount:id=>id===232?1:undefined};
+  assert.equal(window.WeeklyTargets.supports('g11','stack1'),false);
+  assert.equal(JSON.stringify(window.WeeklyTargets.targets('g11','fifo1')),'[{"id":232,"indices":[0]}]');
+});
