@@ -18,12 +18,21 @@
     return_after_gap: ['gap_bucket', 'returned'],
     due_backlog_snapshot: ['backlog_median', 'active_students']
   };
-  var queue = [];
+  // Bound the entire unsent buffer, including requests waiting for a response.
+  var limit = 100, queue = [], retries = [], inFlight = 0, generation = 0;
   var todayShownAt = null;
   var todayViewSent = false;
   var firstActionSent = false;
 
-  function enabled() { return window.CS_METRICS_ENABLED === true; }
+  function enabled() {
+    if (window.CS_METRICS_ENABLED === true) return true;
+    // A rejected request from before opt-out cannot join a later session.
+    if (queue.length || retries.length || inFlight) {
+      generation++;
+      queue.length = retries.length = inFlight = 0;
+    }
+    return false;
+  }
 
   function sanitise(type, fields) {
     if (!Object.prototype.hasOwnProperty.call(FIELDS, type)) return null;
@@ -34,24 +43,37 @@
     return out;
   }
 
+  function send(endpoint, batch, retried) {
+    var owner = generation;
+    inFlight += batch.length;
+    function finish(failed) {
+      if (owner !== generation || !enabled()) return;
+      inFlight -= batch.length;
+      // Only the fresh tail may retry once on a later flush. In particular,
+      // a disconnected page must not resend its full history at every click.
+      if (failed) retries.push.apply(retries, batch.slice(retried));
+    }
+    try {
+      fetch(endpoint, {
+        method: 'POST', credentials: 'same-origin', keepalive: true,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ events: batch })
+      }).then(function () { finish(false); }, function () { finish(true); });
+    } catch (e) { finish(true); }
+  }
+
   function flush() {
-    if (!enabled()) { queue.length = 0; return; }
+    if (!enabled()) return;
     var endpoint = window.CS_METRICS_ENDPOINT || '/v1/metrics/events';
-    // Send every queued batch (pagehide gets one chance), and put a failed
-    // batch back at the front instead of silently discarding its events;
-    // the next flush retries it. Aggregate counters do not care about
-    // batch order if only some batches fail.
-    while (queue.length) {
-      var batch = queue.splice(0, 20);
-      try {
-        fetch(endpoint, {
-          method: 'POST', credentials: 'same-origin', keepalive: true,
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ events: batch })
-        }).catch(function (failed) {
-          return function () { queue.unshift.apply(queue, failed); };
-        }(batch));
-      } catch (e) { queue.unshift.apply(queue, batch); break; }
+    // Snapshot the old retries first. A synchronous failure must not add
+    // work to this flush. Only new events count towards the auto-flush.
+    var backlog = retries;
+    retries = [];
+    while (backlog.length || queue.length) {
+      var batch = backlog.splice(0, 20);
+      var retried = batch.length;
+      batch.push.apply(batch, queue.splice(0, 20 - retried));
+      send(endpoint, batch, retried);
     }
   }
 
@@ -59,6 +81,10 @@
     if (!enabled()) return false;
     var event = sanitise(type, fields || {});
     if (!event) return false;
+    // A whole burst can fail together. Give a full buffer its last attempt
+    // even if there is no room for another ten events to trigger it.
+    if (queue.length + retries.length >= limit) flush();
+    if (queue.length + retries.length + inFlight >= limit) return false;
     queue.push(event);
     if (queue.length >= 10) flush();
     return true;
@@ -87,7 +113,7 @@
     },
     dailyComplete: function (firstTryCorrect) {
       var sent = track('daily_complete', { first_try_correct: firstTryCorrect });
-      if (sent) flush();
+      if (sent && queue.length) flush();
       return sent;
     },
     delayedCheckResult: function (priorDay, today, correct, hintUsed) {
@@ -107,7 +133,7 @@
       var lag = weeks === 1 || (weeks === 2 && holidayBetween) ? 'next_week' : 'later';
       var sent = track('delayed_check_result',
         { lag: lag, outcome: correct ? 'success' : 'fail' });
-      if (sent) flush();
+      if (sent && queue.length) flush();
       return sent;
     },
     /* Teacher marking time (docs/METRICS.md "Teacher time"). Separate
@@ -141,10 +167,10 @@
     correctionStart: function () { return track('correction_start'); },
     correctionComplete: function () {
       var sent = track('correction_complete');
-      if (sent) flush();
+      if (sent && queue.length) flush();
       return sent;
     },
-    _queueLength: function () { return queue.length; }
+    _queueLength: function () { return enabled() ? queue.length + retries.length : 0; }
   };
   window.addEventListener('pagehide', flush);
 })();
