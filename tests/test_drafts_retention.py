@@ -53,6 +53,27 @@ class DraftTests(unittest.TestCase):
         self.assertEqual(drafts.get(self.path,'student-a',aid),saved)
         with db(self.path) as c:
             self.assertIsNone(c.execute('SELECT ended FROM activities WHERE id=?',(aid,)).fetchone()[0])
+    def test_unreadable_nested_snapshot_cannot_be_replaced_or_silently_submitted(self):
+        aid=self.exam()
+        nested="["*20000+"]"*20000
+        with patch('activity.time.time',return_value=1005):
+            self.save('demo-d1',payload('10'),aid=aid)
+        with db(self.path) as c:
+            c.execute('INSERT INTO answer_drafts VALUES(?,?,?,?,?,?)',
+                      ('student-a',aid,'demo-editor-1',nested,7,1005))
+        self.assertEqual(set(drafts.get(self.path,'student-a',aid)),{'demo-d1'})
+        with patch('activity.time.time',return_value=1006):
+            with self.assertRaisesRegex(ValueError,'cannot be opened'):
+                drafts.save(self.path,'student-a','demo-editor-1',aid,payload('10')|{
+                    'structured':{'kind':'working','working':'5 + 5','result':'10'}},7,replace_incompatible=True)
+            with self.assertRaisesRegex(ValueError,'cannot be opened'):
+                drafts.finish(self.path,'student-a',aid)
+        self.assertEqual(teacher_view(self.path),[])
+        with db(self.path) as c:
+            self.assertIsNone(c.execute('SELECT ended FROM activities WHERE id=?',(aid,)).fetchone()[0])
+            self.assertEqual(c.execute('SELECT payload FROM answer_drafts WHERE scope=? AND question_id=?',
+                                       (aid,'demo-editor-1')).fetchone()[0],nested)
+
     def test_whole_paper_partial_and_blank_expiry(self):
         aid=self.exam()
         with patch('activity.time.time',return_value=1005):
