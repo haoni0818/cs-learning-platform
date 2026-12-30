@@ -265,6 +265,7 @@
         if((!retried&&before===state.marks)||!app.querySelector('.tabs'))return;
         const y=window.scrollY;
         home();window.scrollTo(0,y);
+        if(onReturn)return onReturn();
         const opener=focus==='week'?app.querySelectorAll('.goal-day')[origin]:
           app.querySelector('.goal-link[data-goal='+(focus==='card'?'card':'daily')+']')||app.querySelector('.tt-cta');
         opener?.focus({preventScroll:true});
@@ -304,7 +305,23 @@
       .filter(row=>sameReviewYear(row.id)&&row.status!=='kept')
       .map(row=>({name:reviewName(row.id),due:row.due}))
       .sort((a,b)=>a.due-b.due);
-    return window.WeekInsight.open({state,today,topics,upcoming,review:backToMistakes,suggestion:dailyReview?.(),
+    const owner=state;
+    // The signed-in calendar starts on Monday, but History retains seven
+    // dates. Keep it underneath the recap so Escape returns to the same day.
+    const inspect=d=>{
+      if(!week.open||state!==owner)return;
+      if(day()!==today){week.close();return home();}
+      openDay(d,'week',{onReturn(){
+        // Only a saved correction or bookmark rebuilds Today. Refresh its
+        // suggestions and return focus to this date in the new dialog.
+        if(!week.open||state!==owner)return;
+        week.close();
+        app.querySelector('.open-week')?.focus({preventScroll:true});
+        openWeek().querySelector('[data-day="'+d+'"]')?.focus({preventScroll:true});
+      }});
+    };
+    const week=window.WeekInsight.open({state,today,topics,upcoming,review:backToMistakes,suggestion:dailyReview?.(),
+      inspect,
       resume:continuation(today),
       daily:state.sessions.daily||skillPlan(today,false).ids.length?
         ()=>today===day()&&!state.days.includes(today)?start('daily'):home():null,
@@ -312,6 +329,7 @@
       card:todayCard(today).done?null:()=>today===day()&&!todayCard(today).done?startGoalCard():home(),
       practice:i=>{if(Number.isInteger(i)&&topics[i])start('skills-'+i,i);},
     });
+    return week;
   }
   function offerChallenge(host,id,index,label){
     // Homework follow-up keys are deliberately never converted to practice
