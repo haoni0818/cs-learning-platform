@@ -25,7 +25,11 @@
         [...(dashboard.querySelectorAll?.('details[open]') || [])].some(node =>
           node !== el('teacher-goals') && node.parentElement !== el('g12-teacher') &&
           node.getClientRects().length)) return 'review open';
-    if (document.activeElement?.matches('input,textarea,select,[contenteditable],.g12-roster button:focus-visible,#paper-accounts button:focus-visible'))
+    // The class picker is persistent navigation. It keeps keyboard focus
+    // when reports refresh, unlike the controls rebuilt during a review.
+    const active = document.activeElement;
+    if (active && active !== el('class-course') &&
+        active.matches('input,textarea,select,[contenteditable],.g12-roster button:focus-visible,#paper-accounts button:focus-visible'))
       return 'control in use';
     return '';
   }
@@ -65,6 +69,11 @@
   for (const event of ['keydown','pointerdown','pointerup','wheel','selectstart']) {
     window.addEventListener(event, markInteraction, {passive:true, capture:true});
   }
+  // A native picker can commit a change without a key or pointer event.
+  // Discard any earlier automatic read and keep the usual idle delay.
+  window.addEventListener('change', event => {
+    if (event.target === el('class-course')) markInteraction();
+  }, true);
   for (const event of ['visibilitychange','online','offline']) {
     window.addEventListener(event, schedule);
   }
