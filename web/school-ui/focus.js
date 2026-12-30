@@ -382,7 +382,10 @@ window.FocusBlock=(()=>{
   }
   function activeOwner(){
     if(profile){
-      const mode=profile.dataset.studentLogin, code=window.ClassCloud?.code;
+      const mode=profile.dataset.studentLogin;
+      // Public projections never mount a login. Leave the account alone.
+      if(mode!=='account'&&mode!=='guest')return '';
+      const code=window.ClassCloud?.code;
       if(mode==='account'&&code)return 'account:'+code;
       if(mode==='guest'&&!code)return window.LocalProfiles?.id?'local:'+window.LocalProfiles.id:'temporary';
       return ''; // Checking login, a projected class view or a sign-out in progress.
