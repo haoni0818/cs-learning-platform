@@ -191,6 +191,11 @@ window.P3Practice = (() => {
     for(let j=height-1;j>=0;j--)put(column,'span','',i<done?after[j]??'':'');
    });
   }
+  // Fold keyboard-width characters without turning superscripts into digits.
+  // A numeric stack entry must still be one literal, with no internal spaces.
+  function keyboardText(s){
+   return s.trim().replace(/[\uFF01-\uFF5E]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replaceAll('−','-');
+  }
   function tracePlay(host,w,rpnTokens,complete,observe){
    const traceRows=trace(rpnTokens);
    const frame=div(host,'traceboard');
@@ -210,8 +215,9 @@ window.P3Practice = (() => {
     put(info,'b','opbig',row.token);
     let input,msg;
     const advance=(show=false)=>{
-     if(row.op&&!show&&!input.value.trim()){msg.textContent='Enter a value to push.';return}
-     if(row.op&&!show&&(!/^[-+]?(?:[0-9]+[.]?[0-9]*|[.][0-9]+)$/.test(input.value.trim())||Number(input.value)!==row.after.at(-1))){
+     const value=row.op&&!show?keyboardText(input.value):'';
+     if(row.op&&!show&&!value){msg.textContent='Enter a value to push.';return}
+     if(row.op&&!show&&(!/^[-+]?(?:[0-9]+[.]?[0-9]*|[.][0-9]+)$/.test(value)||Number(value)!==row.after.at(-1))){
       w.missed=true;observe('miss');msg.textContent='Pop the right operand '+items.at(-1)+' first, then the left operand '+items.at(-2)+'.';msg.className='coral';return;
      }
      if(row.op&&show){w.assist=true;observe('shown')}
@@ -229,7 +235,7 @@ window.P3Practice = (() => {
    paint();
   }
   function normalized(s,k){
-   s=s.trim().replace(/[\uFF01-\uFF5E]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replaceAll('−','-').replaceAll('×','*').replaceAll('÷','/').replaceAll('·','.').replace(/\s+/g,'').toLowerCase();
+   s=keyboardText(s).replaceAll('×','*').replaceAll('÷','/').replaceAll('·','.').replace(/\s+/g,'').toLowerCase();
    if(['srt','rr','qkd'].includes(k))s=s.replace(/[→,，;、>\-]/g,'');
    if(k==='kmap'||k==='krow')s=s.replace(/^f=/,'').replaceAll('*','.').replace(/\(([bc]\.?[bc])\)/g,'$1');
    return s;

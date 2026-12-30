@@ -254,6 +254,73 @@ test('explicit sign-out confirms pending G12 answers and cleans only the active 
   assert.equal(tab.app.reloaded,true);
 });
 
+test('a damaged earlier send cannot erase a newer draft or replay an empty profile', async () => {
+  const key='cs-pending:/:student';
+  const {id,items}=(await open({})).window.WeekOne;
+  const current=items[0].id;
+  const draft={base:0,answers:{[current]:'307'},current,reviewing:false,updated:'2026-12-28T08:00:00.000Z'};
+  const payload=JSON.stringify({days:[100,101],homework:{id,versions:[],draft},privateNote:'omit-this'});
+  for(const sent of ['{broken',null,42,{},[],'null','[]','true','42','"text"','{}',
+      '{"unknown":1}','{"days":"bad"}','{"days":[],"homework":{}}']){
+    const server={head:{revision:3,version:0,stamp:'3',payload:'{"days":[100]}'}};
+    const storage=new Map([[key,JSON.stringify({revision:3,payload,sent})]]);
+    const {account,app}=await open(server,storage);
+    assert.equal(app.inert,false);
+    assert.equal(JSON.parse(account.read()).homework.draft.answers[current],'307');
+    await account.flush();
+    assert.equal(server.head.revision,4);
+    assert.equal(server.head.version,0);
+    assert.deepEqual(JSON.parse(server.head.payload).days,[100,101]);
+    assert.equal(JSON.parse(server.head.payload).homework.draft.answers[current],'307');
+    assert.doesNotMatch(server.head.payload,/omit-this/);
+    assert.equal(storage.has(key),false);
+  }
+});
+
+test('reload keeps the latest copy until confirmed and replays only a valid earlier send', async () => {
+  for(const sent of ['{broken','{"days":[100]}']){
+    const key='cs-pending:/:student',payload='{"days":[100,101]}';
+    const server={pause:'before'},storage=new Map([[key,JSON.stringify({revision:0,payload,sent})]]);
+    const tab=await open(server,storage);
+    assert.deepEqual(JSON.parse(tab.account.read()).days,[100,101]);
+    assert.ok(storage.has(key));
+    delete server.pause;
+    const resumed=await open(server,storage);
+    await resumed.account.flush();
+    assert.equal(server.head.revision,sent==='{broken'?1:2);
+    assert.deepEqual(JSON.parse(server.head.payload).days,[100,101]);
+    assert.equal(storage.has(key),false);
+  }
+});
+
+test('without valid acknowledgement evidence, a newer cloud revision protects both copies', async () => {
+  const key='cs-pending:/:student',payload='{"days":[100,101]}';
+  for(const sent of ['{broken','null','[]','{"days":[98]}']){
+    const head={revision:4,version:0,stamp:'4',payload:'{"days":[99]}'};
+    const server={head},storage=new Map([[key,JSON.stringify({revision:3,payload,sent})]]);
+    const {account,app}=await open(server,storage);
+    assert.equal(app.inert,true);
+    assert.equal(account.save({days:[102]}),false);
+    await assert.rejects(account.flush(),/Cannot sync/);
+    assert.deepEqual(JSON.parse(account.read()).days,[100,101]);
+    assert.equal(JSON.parse(storage.get(key)).payload,payload);
+    assert.equal(server.head,head);
+  }
+});
+
+test('a malformed latest copy never promotes an older send over the server', async () => {
+  for(const payload of ['{broken','[]','null','"text"','{}','false',42,null,
+      '{"unknown":1}','{"days":"bad"}','{"days":[],"homework":{}}']){
+    const head={revision:3,version:0,stamp:'3',payload:'{"days":[99]}'},server={head};
+    const storage=new Map([['cs-pending:/:student',JSON.stringify({revision:3,payload,sent:'{"days":[100]}'})]]);
+    const {account}=await open(server,storage);
+    await account.flush();
+    assert.deepEqual(JSON.parse(account.read()).days,[99]);
+    assert.equal(server.head,head);
+    assert.equal(storage.size,0);
+  }
+});
+
 test('a card rated while the daily check-in reply was in flight survives reload', async () => {
   const server = {pause:'after'};
   const tab = await open(server);
