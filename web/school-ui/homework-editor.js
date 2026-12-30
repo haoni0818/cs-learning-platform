@@ -80,6 +80,8 @@ window.HomeworkEditor=(()=>{
     try{
       const copy=await get(s.id);
       if(!live(s))return;
+      if(!copy||typeof copy!=='object'||(copy.active&&typeof copy.answer!=='string'))
+        throw new Error('Malformed draft response');
       if(!copy.active){inactive(s);return;}
       // A student may already have typed while this request was in flight.
       // An unrelated practice answer must never silently replace homework.
@@ -98,6 +100,8 @@ window.HomeworkEditor=(()=>{
       try{
         const copy=await api('/v1/homework-draft','PUT',body);
         if(!live(s))return;
+        if(!copy||typeof copy!=='object'||(copy.active&&typeof copy.answer!=='string'))
+          throw new Error('Malformed draft response');
         if(!copy.active){inactive(s);return;}
         const changed=!!s.base.trim()!==!!copy.answer.trim();
         s.version=copy.version;
@@ -367,7 +371,7 @@ window.SubmissionEdit=(()=>{
     view.edit=ui;
     launch.onclick=()=>{
       const row=view.row;
-      if(!row.can_edit||leaving)return;
+      if(!row.can_edit||leaving||typeof row.answer!=='string')return;
       edits.set(row.id,{revision:row.answer_revision||0,base:row.answer,value:row.answer});
       field.value=row.answer;
       show(view);field.focus({preventScroll:true});
@@ -431,7 +435,8 @@ window.SubmissionEdit=(()=>{
     const row=view.row,revision=row.answer_revision||0;
     const s=edits.get(row.id);
     const shown=view.card.querySelector('.attempt-answer pre');
-    if(shown.textContent!==row.answer)shown.textContent=row.answer;
+    const answerText=typeof row.answer==='string'?row.answer:'';
+    if(shown.textContent!==answerText)shown.textContent=answerText;
     const include=view.card.querySelector('.tutor .answer-sharing');
     if(include&&revision){include.querySelector('input').checked=false;include.hidden=true;}
     const revise=view.card.querySelector('.load-answer');

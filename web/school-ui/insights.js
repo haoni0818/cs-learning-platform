@@ -1198,7 +1198,8 @@ window.Insights=(()=>{
     }
     chapter.onchange=()=>{availableTopics();series.value='0';find();};
     focusFilter.onchange=series.onchange=find;
-    search.oninput=find;
+    search.oninput=e=>{if(!e?.isComposing)find();};
+    search.addEventListener('compositionend',find);
     find();
   }
   let studentRequest=0,studentWork=null;

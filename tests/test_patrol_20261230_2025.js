@@ -76,7 +76,7 @@ test('class relay guards empty topics, cardless lesson and unknown catalogue top
 
 test('parts cards survive missing focus and zero max_marks', () => {
   const parts = school('parts.js');
-  assert.match(parts, /\(p\.focus\|\|''\)\.split/);
+  assert.match(parts, /\(typeof p\.focus==='string'\?p\.focus:''\)\.split/);
   assert.match(parts, /Math\.max\(1,a\.max_marks\)/);
   assert.match(parts, /Math\.min\(Math\.max\(0,p\.max_marks\|\|0\),16\)/);
   assert.match(school('study-map.js'), /\(p\.focus\|\|''\)\.split/);
