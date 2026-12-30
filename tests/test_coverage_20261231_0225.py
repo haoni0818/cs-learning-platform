@@ -186,8 +186,8 @@ class AgentRuntimeBounds(unittest.TestCase):
     def test_bytesize_counts_utf8_compact_json(self):
         self.assertEqual(agent_runtime.bytesize({"a": "中"}), 11)
         self.assertEqual(agent_runtime.bytesize([1, 2]), 5)
-        with self.assertRaises(ValueError):
-            agent_runtime.bytesize(float("nan"))
+        # NaN/deep payloads are over budget, not a crash (05:25 patrol).
+        self.assertGreater(agent_runtime.bytesize(float("nan")), 10**9)
 
     def test_payload_units_text_counts_output_allowance(self):
         self.assertEqual(

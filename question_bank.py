@@ -81,12 +81,28 @@ class Catalog:
             "task_types": task_types, "practice_ready": bool(row["practice_ready"]),
         }
 
+    @staticmethod
+    def _stored_json(value, default):
+        # A corrupt cell degrades to the default shape instead of crashing
+        # the whole detail/publication feed with a bare loads error.
+        try:
+            parsed = json.loads(value)
+        except (ValueError, TypeError, RecursionError):
+            return default
+        return parsed if isinstance(parsed, type(default)) else default
+
     def summary(self):
         with closing(self._connect()) as db:
             row = db.execute("SELECT value FROM metadata WHERE key='summary'").fetchone()
             if row is None:
                 raise ValueError("catalog summary is unavailable")
-            return json.loads(row[0])
+            try:
+                summary = json.loads(row[0])
+            except (ValueError, TypeError, RecursionError):
+                raise ValueError("catalog summary is unavailable") from None
+            if not isinstance(summary, dict):
+                raise ValueError("catalog summary is unavailable")
+            return summary
 
     def list_questions(self, *, paper=None, task_type=None, limit=50, offset=0):
         if type(limit) is not int or not 1 <= limit <= 200 or type(offset) is not int or not 0 <= offset <= 2**31 - 1:
@@ -112,8 +128,9 @@ class Catalog:
     @staticmethod
     def _detail(row, include_rubric):
         data = Catalog._summary_row(row)
-        data.update(prompt=row["prompt"], provenance=json.loads(row["provenance"]),
-                    topic_review_state=row["topic_review_state"], source_tasks=json.loads(row["source_tasks"]))
+        data.update(prompt=row["prompt"], provenance=Catalog._stored_json(row["provenance"], {}),
+                    topic_review_state=row["topic_review_state"],
+                    source_tasks=Catalog._stored_json(row["source_tasks"], []))
         if include_rubric:
             data["rubric"] = row["rubric"]
         return data
@@ -163,6 +180,14 @@ class Catalog:
 
     @staticmethod
     def _publication(row, png):
+        # Publication stays fail-closed: corrupt provenance must raise a
+        # clean ValueError, never degrade to {} and publish anyway.
+        try:
+            provenance = json.loads(row["provenance"])
+        except (ValueError, TypeError, RecursionError):
+            raise ValueError("Invalid source release flags") from None
+        if not isinstance(provenance, dict):
+            raise ValueError("Invalid source release flags")
         item = Catalog._detail(row, True)
         if row["practice_ready"] not in (0, 1) or "full_bank" in item["provenance"]:
             raise ValueError("Invalid source release flags")

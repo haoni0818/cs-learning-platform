@@ -25,6 +25,10 @@ window.DailyBrief=(()=>{
   }
   let root,choice='',openNotes=false,openPeople=false,choosing=false,focusKey='';
   let library,pending,query='';
+  // A background render recreates the search input; while an IME
+  // composition is active that would drop the half-composed text, so
+  // the latest render is deferred until compositionend.
+  let composing=false,pendingRender=null;
   function removeView(){
     root?.querySelector('.dbf-names')?.replaceChildren();
     root?.replaceChildren();root?.remove();root=null;
@@ -261,7 +265,9 @@ window.DailyBrief=(()=>{
       if(load&&!library&&!status.childElementCount)loadStatus(status,load,filter);
     }
     input.oninput=e=>{if(e?.isComposing)return;query=input.value;filter();list.scrollTop=0;};
-    input.addEventListener('compositionend',()=>{query=input.value;filter();list.scrollTop=0;});
+    input.addEventListener('compositionstart',()=>{composing=true;});
+    input.addEventListener('compositionend',()=>{composing=false;query=input.value;filter();list.scrollTop=0;
+      if(pendingRender){const run=pendingRender;pendingRender=null;run();}});
     panel.onkeydown=e=>{
       if(e.isComposing)return;
       if(e.key==='Escape'){
@@ -275,6 +281,9 @@ window.DailyBrief=(()=>{
     sync();
   }
   function render(host,data,members,present,loadLibrary){
+    if(composing&&root?.contains(document.activeElement)){
+      pendingRender=()=>render(host,data,members,present,loadLibrary);return;
+    }
     data=data&&typeof data==='object'?{...data,skills:Array.isArray(data.skills)?
       data.skills.filter(s=>s&&typeof s==='object'):[]}:{skills:[]};
     const oldFocus=root?.contains(document.activeElement)?document.activeElement.dataset.focus:

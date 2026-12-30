@@ -327,7 +327,8 @@ def _file_lock(path):
                 time.sleep(0.05)
         yield
     finally:
-        os.close(fd)
+        try:os.close(fd)
+        except OSError:pass
 
 
 class FileStore:
@@ -368,7 +369,8 @@ class FileStore:
                 tmp.replace(self.path)
                 self.counters = updated
             finally:
-                tmp.unlink(missing_ok=True)
+                try:tmp.unlink(missing_ok=True)
+                except OSError:pass
 
 
 def routes(student, teacher, budget):

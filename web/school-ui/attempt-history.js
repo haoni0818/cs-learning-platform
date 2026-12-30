@@ -64,6 +64,7 @@ window.AttemptHistory=(()=>{
     const delta=now.value-prior.value;
     const key=JSON.stringify([prior.id,prior.source,prior.value,now.source,now.value,now.max,diff]);
     if(view.comparison?.key===key)return;
+    const hadFocus=!!view.comparison?.panel.contains(document.activeElement);
     view.comparison?.panel.remove();
     const panel=document.createElement('div');
     panel.className='grade-compare';
@@ -76,6 +77,7 @@ window.AttemptHistory=(()=>{
     link.type='button';
     link.setAttribute('aria-label','See previous marked answer and feedback');
     link.onclick=()=>jumpToGrade(prior.id);
+    if(hadFocus&&document.activeElement===document.body)link.focus({preventScroll:true});
     const totals=text(panel,'div','');
     totals.className='grade-compare-total';
     text(totals,'span','Last '+prior.source+' '+prior.value+' → Now '+now.source+' '+now.value+' / '+now.max);
@@ -107,7 +109,12 @@ window.AttemptHistory=(()=>{
       if(row.question_id!==current)continue;
       const view=studentCards.get(row.id),now=released(row);
       if(now&&prior&&view&&now.max===prior.max&&now.id!==prior.id)compare(view,now,prior);
-      else if(view?.comparison){view.comparison.panel.remove();view.comparison=null;}
+      else if(view?.comparison){
+        const hadFocus=view.comparison.panel.contains(document.activeElement);
+        view.comparison.panel.remove();view.comparison=null;
+        if(hadFocus&&document.activeElement===document.body)
+          view.card.querySelector('summary,button')?.focus({preventScroll:true});
+      }
       if(now)prior=now;
     }
   }

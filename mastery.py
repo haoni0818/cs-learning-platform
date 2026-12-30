@@ -2,8 +2,7 @@
 All rules are provisional; no claim of calibrated mastery probability.
 """
 from __future__ import annotations
-import json
-from pathlib import Path
+import json, math
 
 SCHEMA = '''
 CREATE TABLE IF NOT EXISTS taxonomy_topics(id TEXT PRIMARY KEY,title TEXT NOT NULL,position INTEGER NOT NULL);
@@ -16,7 +15,9 @@ def load_catalog(c, path):
     """Add an explicit, separate taxonomy and item-tag map. Never edit question text.
     Reject conflicting existing definitions, instead of silently reclassifying evidence.
     """
-    return load_catalog_data(c,json.loads(Path(path).read_text(encoding='utf-8')))
+    with open(path,'rb') as f:raw=f.read(50_000_001)
+    if len(raw)>50_000_000:raise ValueError('Taxonomy file too large')
+    return load_catalog_data(c,json.loads(raw.decode('utf-8')))
 
 def load_catalog_data(c,data):
     seen_topics=set();seen_types=set();seen_q=set()
@@ -70,9 +71,15 @@ def build_map(topics, types, questions, attempts):
     for q in questions:
         if q['type_id'] is not None:by_type.setdefault(q['type_id'],[]).append(q)
     evidence={}
-    for a in sorted(attempts,key=lambda a:(a['created'],a['id']),reverse=True):
-        q=question_by_id[a['question_id']]
-        if a['score'] is None or q['type_id'] is None:continue
+    # Corrupt attempts/questions degrade to no evidence instead of crashing
+    # the whole map (unknown question, zero/text max_marks, NaN score,
+    # mixed-type created). bool is excluded via type() checks.
+    def num(v):return type(v) in (int,float) and math.isfinite(v)
+    usable=[a for a in attempts if isinstance(a,dict) and num(a.get('created'))]
+    for a in sorted(usable,key=lambda a:(a['created'],str(a.get('id'))),reverse=True):
+        q=question_by_id.get(a.get('question_id'))
+        if q is None or q.get('type_id') is None:continue
+        if not num(a.get('score')) or not num(q.get('max_marks')) or q['max_marks']<=0:continue
         key=(q['type_id'],q['variant_id'])
         evidence.setdefault(key,{'question_id':q['id'],'variant_id':q['variant_id'],'created':a['created'],'attempt_id':a['id'],'ratio':a['score']/q['max_marks']})
     for t in topics:
@@ -80,7 +87,7 @@ def build_map(topics, types, questions, attempts):
         for k in types:
             if k['topic_id']!=t['id']:continue
             qs=by_type.get(k['id'],[])
-            ev=sorted((e for (tid,_),e in evidence.items() if tid==k['id']),key=lambda e:(e['created'],e['attempt_id']),reverse=True)
+            ev=sorted((e for (tid,_),e in evidence.items() if tid==k['id']),key=lambda e:(e['created'],str(e['attempt_id'])),reverse=True)
             last_two=ev[:2]
             if not qs:state='no_questions'
             elif not ev:state='not_assessed'

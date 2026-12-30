@@ -135,6 +135,7 @@
       }
       if(!$('materials').hidden)return 'materials';
     }
+    let strandedFocus=null;
     function render(){
       const selected=current();
       const major=['chapter1','chapter2'].includes(selected)?'today':buttons[selected]?selected:'more';
@@ -143,7 +144,15 @@
         const active=buttons[key]?major===key:selected===key;
         if(active)b.setAttribute('aria-current','page');
         else b.removeAttribute('aria-current');
+        // Disabling the focused nav button (submission interlock) drops
+        // focus to body; remember it and restore on re-enable below.
+        if($('navigator').inert&&document.activeElement===b)strandedFocus=key;
         b.disabled=$('navigator').inert;
+      }
+      if(strandedFocus&&!$('navigator').inert){
+        const target=items[strandedFocus]||buttons[strandedFocus];
+        if(document.activeElement===document.body)target?.focus({preventScroll:true});
+        strandedFocus=null;
       }
       const notices=[];
       if(buttons.tasks){

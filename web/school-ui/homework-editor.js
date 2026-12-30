@@ -110,6 +110,10 @@ window.HomeworkEditor=(()=>{
         const changed=!!s.base.trim()!==!!copy.answer.trim();
         s.version=copy.version;
         s.base=copy.answer;
+        // A normalised/truncated echo that differs from what we sent,
+        // with no newer local typing, would loop PUTs forever. Surface
+        // it through the existing choose-a-draft conflict instead.
+        if(copy.answer!==body.answer&&s.local===body.answer){s.other=copy;return;}
         if(changed)window.dispatchEvent(new CustomEvent('homework-draft-saved',
           {detail:{question_id:s.id,has_draft:!!s.base.trim()}}));
       }catch(error){

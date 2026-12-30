@@ -157,14 +157,19 @@ window.Materials = (() => {
           offset=Math.max(0,offset-30);
           return load();
         }
+        // A background refresh can disable/hide the pager under the
+        // keyboard user; remember which direction held focus first.
+        if(background&&!pagerFocus)
+          pagerFocus=document.activeElement===prev?'prev':document.activeElement===next?'next':null;
         pager.hidden=!offset && !data.more;
         prev.disabled=!offset;
         next.disabled=!data.more;
         // Hiding the pager during load dropped focus: restore the same
         // direction, or the opposite one at the boundary.
-        if(pagerFocus&&document.activeElement===document.body&&!pager.hidden){
+        if(pagerFocus&&document.activeElement===document.body){
           const target=pagerFocus==='prev'?prev:next,other=pagerFocus==='prev'?next:prev;
-          (target.disabled?other:target).focus({preventScroll:true});
+          const landing=!pager.hidden&&!target.disabled?target:!pager.hidden&&!other.disabled?other:selector;
+          landing.focus({preventScroll:true});
         }
         pagerFocus=null;
         const focusedId=background&&list.contains(document.activeElement)

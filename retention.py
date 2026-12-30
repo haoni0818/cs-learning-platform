@@ -13,7 +13,18 @@ def schedule(events, now):
     All events are teacher-reviewed, so pending work never grants credit.
     """
     seen=set();stage=-1;due=None
-    for e in sorted(events,key=lambda x:(x['created'],x['attempt_id'])):
+    # Corrupt events (non-finite/non-numeric created or ratio, unhashable
+    # variant) are skipped, matching daily_progress, instead of crashing
+    # the sort or letting a NaN timestamp count as an independent pass.
+    def valid(e):
+        return isinstance(e,dict) and type(e.get('created')) in (int,float) \
+            and type(e.get('ratio')) in (int,float) \
+            and math.isfinite(e['created']) and e['ratio']!=math.inf \
+            and type(e.get('variant_id')) in (str,int)
+    def order(e):
+        aid=e.get('attempt_id')
+        return (e['created'],0,aid) if type(aid) is int else (e['created'],1,str(aid))
+    for e in sorted((e for e in events if valid(e)),key=order):
         if not e['ratio']>=.8:  # NaN is not a pass
             seen.clear();stage=-1;due=None;continue
         if not e['independent'] or e['variant_id'] in seen:continue

@@ -50,6 +50,11 @@ window.TimedFeedback=(()=>{
   }
   function choose(v,mode){
     if(!live(v)||v.posting)return;
+    // Remember the local step so a background refresh that finds no
+    // server mode yet restores it instead of resetting consent/focus.
+    if(mode==='ai'&&!v.ai)mode='choose'; // never clear into a blank panel
+    v.choosing=mode||null;
+    if(!mode)v.consent=false;
     const body=v.body;
     const hadFocus=body.contains(document.activeElement);
     body.replaceChildren();
@@ -81,7 +86,7 @@ window.TimedFeedback=(()=>{
     if(ai){
       add(body,'p','tf-small','OpenAI will receive all '+count+' in de-identified form, with the questions and marking criteria. This uses the school’s AI budget.');
       const label=add(body,'label','tf-consent');
-      consent=add(label,'input');consent.type='checkbox';
+      consent=add(label,'input');consent.type='checkbox';consent.checked=!!v.consent;
       add(label,'span','','I checked that my answers contain no personal details and agree to send them to OpenAI.');
     }else{
       add(body,'p','tf-small','Your teacher will see all answered questions. This request uses no external AI service.');
@@ -90,7 +95,7 @@ window.TimedFeedback=(()=>{
     const send=button(row,ai?'Send to OpenAI':'Send to teacher',()=>{
       if(!ai||(v.ai&&consent.checked))request(v,mode);
     },true);
-    if(ai){send.disabled=true;consent.onchange=()=>{send.disabled=!consent.checked;};}
+    if(ai){send.disabled=!consent.checked;consent.onchange=()=>{v.consent=consent.checked;send.disabled=!consent.checked;};}
     button(row,'Cancel',()=>choose(v));
     // In AI mode the first button is the disabled Send; focusing it is a
     // no-op and focus falls to body. Land on the first enabled control
@@ -104,7 +109,8 @@ window.TimedFeedback=(()=>{
     const body=v.body;
     if(!data.mode){
       v.ai=data.ai_available===true;
-      choose(v);return;
+      if(v.choosing==='ai'&&!v.ai){v.choosing='choose';v.consent=false;}
+      choose(v,v.choosing||undefined);return;
     }
     const items=Array.isArray(data.items)?data.items.filter(r=>r&&typeof r==='object'):[];
     const rows=new Map(items.map(r=>[r.question_id,r]));

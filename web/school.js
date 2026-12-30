@@ -45,10 +45,17 @@ function click(element, action, eventName = 'click') {
   element.addEventListener(eventName, async event => {
     event.preventDefault();
     const button = event.submitter || element;
+    const hadFocus = document.activeElement === button;
     button.disabled = true;
     inform('');
     try { await action(); } catch (e) { inform(e.message); }
-    finally { button.disabled = false; }
+    finally {
+      button.disabled = false;
+      // Disabling dropped keyboard focus to body; put it back unless the
+      // action moved focus somewhere deliberate in the meantime.
+      if (hadFocus && button.isConnected && document.activeElement === document.body)
+        button.focus({preventScroll:true});
+    }
   });
 }
 function text(parent, tag, content) {
@@ -502,6 +509,9 @@ async function syncRows() {
       if(role==='student'){await AttemptHistory.synchronize();window.TimedFeedback?.refresh();}
       else{
         const rows=await api('/v1/teacher/queue','GET',undefined,meta);
+        // A malformed (non-array) queue takes the failure/retry path and
+        // keeps the current queue, instead of crashing renderRows.
+        if(!Array.isArray(rows))throw Error('Malformed teacher queue');
         if(!leaving)renderRows(rows,meta.total);
       }
       if (leaving) return;
@@ -550,6 +560,10 @@ async function watchAttempts() {
         clearTimeout(timeout);
         timeout = setTimeout(abortStream,35000);
         buffer += value;
+        // Events are tiny; an unbounded remainder means a malformed or
+        // misbehaving stream. Abort into the existing backoff/reconnect
+        // instead of growing (and re-splitting) forever.
+        if (buffer.length > 65536) { abortStream(); break; }
         const events = buffer.split('\n\n');
         buffer = events.pop();
         if(events.includes('data: club')){

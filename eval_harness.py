@@ -224,6 +224,9 @@ def main(argv=None):
         try:
             write(args.packet,packet);write(args.key,key)
         except Exception:
-            Path(args.packet).unlink(missing_ok=True);Path(args.key).unlink(missing_ok=True);raise
+            for dest in destinations:
+                try:dest.unlink(missing_ok=True)
+                except OSError:pass
+            raise
     else:print(json.dumps(score_blind(read(args.key),read(args.ratings)),indent=2))
 if __name__=='__main__':main()
