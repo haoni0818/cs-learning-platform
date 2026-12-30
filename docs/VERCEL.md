@@ -83,8 +83,10 @@ Student names used for local screening, profile codes, historical records, previ
 For the account-enabled site, pass only the public Firebase Web configuration to the class builder.
 
 ```sh
-python -B scripts/build_class_pages.py --out ../class-site --web-config ../firebase-web.json
+python -B scripts/build_class_pages.py --compact --out ../class-site --web-config ../firebase-web.json
 ```
+
+For deployment, `--compact` uses the local esbuild version pinned in `scripts/python-editor/package-lock.json`. A build machine that already builds the editor has this tool. Otherwise run `npm ci --prefix scripts/python-editor` once on the build machine. The class builder never fetches tools. Omit the flag for a readable build or the local desk preview. Both modes generate matching versions and integrity metadata for the question banks and review script. Keep all files from the same build together.
 
 Verify the generated directory includes `cloud.js`, `teacher.html` and `board.html`. Publish only that directory on the dedicated `gh-pages` branch. Updating `main` alone leaves the hosted site unchanged. Keep the manual offline reader and imports outside the public directory. The separate `scripts/build_pages.py` builder produces a guest-only site.
 

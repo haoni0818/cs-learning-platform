@@ -5,6 +5,7 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import re
+import subprocess
 import sys
 
 if not __package__:
@@ -25,6 +26,19 @@ def asset_url(site, name):
     return f'./{name}?v={fingerprint}'
 
 
+def integrity(data):
+    return 'sha256-' + b64encode(sha256(data).digest()).decode('ascii')
+
+
+def compact_asset(name, data):
+    tool = Path(__file__).with_name('compact_class_assets.cjs')
+    result = subprocess.run(['node', str(tool), name], input=data, stdout=subprocess.PIPE,
+                            check=True, timeout=60)
+    if not result.stdout.strip():
+        raise ValueError('Empty compact asset')
+    return result.stdout
+
+
 def separate_course(site):
     script = site / 'recall.js'
     bundle = script.read_bytes()
@@ -38,8 +52,7 @@ def separate_course(site):
     # Defer preserves script order. Never restore or rewrite a profile if
     # the lesson identities are missing, even on a failed integrity check.
     script.write_bytes(b"'use strict';\nif(window.GuestNetworks){\n" + app + b"\n}\n")
-    integrity = b64encode(sha256(course).digest()).decode('ascii')
-    return f'<script src="{asset_url(site, "course.js")}" id="lesson-bank" integrity="sha256-{integrity}" defer></script>'
+    return f'<script src="{asset_url(site, "course.js")}" id="lesson-bank" integrity="{integrity(course)}" defer></script>'
 
 
 STARTUP = """'use strict';
@@ -60,11 +73,11 @@ if(!window.GuestNetworks||!window.GuestRecall){
     // A regular reload can reuse an invalid response from the HTTP cache.
     // Refresh that one pinned static script. The new page will also get
     // the current manifest if a new version was deployed while offline.
-    const bank=document.getElementById('lesson-bank');
+    const bank=document.getElementById(!window.GuestNetworks?'lesson-bank':'review-app');
     const controller=new AbortController();
     const timer=setTimeout(()=>controller.abort(),10000);
     try{
-      if(!window.GuestNetworks&&bank?.integrity){
+      if(bank?.integrity){
         const r=await fetch(bank.src,{cache:'reload',mode:'same-origin',integrity:bank.integrity,
           credentials:'same-origin',referrerPolicy:'no-referrer',redirect:'error',signal:controller.signal});
         if(r.ok)await r.arrayBuffer();
@@ -77,10 +90,24 @@ if(!window.GuestNetworks||!window.GuestRecall){
   host.replaceChildren(title,note,retry);
   host.focus();
 }else{
+  // A cached error or a page open across releases can have the right
+  // URL but the wrong questions. Never hand those IDs to profile cleanup.
+  async function loadClassBank(url,integrity){
+    for(const cache of ['default','reload']){
+      const controller=new AbortController();
+      const timer=setTimeout(()=>controller.abort(),10000);
+      try{
+        const res=await fetch(url,{cache,integrity,redirect:'error',signal:controller.signal});
+        if(res.ok||cache==='reload')return res;
+      }catch(error){
+        if(cache==='reload'||controller.signal.aborted)throw error;
+      }finally{clearTimeout(timer);}
+    }
+  }
 """
 
 
-def build(out, config, *, school_marking=False):
+def build(out, config, *, school_marking=False, compact=False):
     if set(config) != {'project', 'key'} or config['project'] != PROJECT or not re.fullmatch(
             r'AIza[0-9a-zA-Z_-]{35}', config['key']):
         raise ValueError('Expected only the class project ID and public Firebase Web API key')
@@ -121,13 +148,14 @@ def build(out, config, *, school_marking=False):
     # Fingerprint only static public files. Authenticated reads bypass this path.
     course = separate_course(site)
     bank = asset_url(site, 'bank.json')
+    bank_pin = integrity((site / 'bank.json').read_bytes())
     html = build_pages._replace(html, '<script src="./recall.js',
-                                f'<link rel="preload" href="{bank}" as="fetch" crossorigin="anonymous">\n'
+                                f'<link rel="preload" href="{bank}" as="fetch" crossorigin="anonymous" integrity="{bank_pin}">\n'
                                 '<link rel="preload" href="./meadow.svg" as="image" fetchpriority="low">\n'
                                 f'{course}\n'
                                 '<script src="./recall.js')
     client = build_pages._replace(client, "fetch('./bank.json?v=" + original + "',{cache:'no-cache'})",
-                                  f"fetch('{bank}')")
+                                  f"loadClassBank('{bank}','{bank_pin}')")
     (site / 'cloud.js').write_bytes(public.encode())
     # The class site has no /school-ui route. Reuse the student timer in
     # the existing versioned bundle, after the class profile is available.
@@ -136,6 +164,16 @@ def build(out, config, *, school_marking=False):
     styles += '\n' + (shared / 'focus.css').read_text('utf-8')
     (site / 'study.js').write_bytes((STARTUP + code + ';\n' + client + '\n;\n' + timer + '\n}\n').encode())
     (site / 'study.css').write_bytes((site / 'study.css').read_bytes() + b'\n' + styles.encode())
+    if compact:
+        # The local demo still needs readable source for its offline replacements.
+        # Keep the dedicated school's gateway transform and the teacher bundle intact.
+        assets = {name: compact_asset(name, (site / name).read_bytes())
+                  for name in ('recall.js', 'study.js', 'study.css')}
+        for name, data in assets.items():
+            (site / name).write_bytes(data)
+    app_pin = integrity((site / 'recall.js').read_bytes())
+    html = build_pages._replace(html, f'"./recall.js?v={original}" defer',
+                                f'"./recall.js?v={original}" id="review-app" integrity="{app_pin}" defer')
     for name in ('recall.js', 'study.css', 'study.js', 'cloud.js'):
         html = build_pages._replace(html, f'"./{name}?v={original}"', f'"{asset_url(site, name)}"')
     teacher = build_pages._replace(teacher, '"./cloud.js"', '"' + asset_url(site, 'cloud.js') + '"')
@@ -151,5 +189,6 @@ if __name__ == '__main__':
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('--out', type=Path, required=True)
     cli.add_argument('--web-config', type=Path, required=True)
+    cli.add_argument('--compact', action='store_true', help='Minify the classroom scripts and CSS using the pinned local esbuild')
     args = cli.parse_args()
-    print(build(args.out, json.loads(args.web_config.read_text('utf-8-sig'))))
+    print(build(args.out, json.loads(args.web_config.read_text('utf-8-sig')), compact=args.compact))
