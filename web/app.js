@@ -49,22 +49,63 @@ function classOverview(data){
 }
 let activityTimer;
 const draftControllers=new Map();
+let draftEdits=0;
+const draftConflict=e=>/^Draft changed in another tab\b/.test(e?.message);
 function bindDraft(q,ed,help,saved,activity,status){
  let revision=saved?.revision??0, last='', timer, chain=Promise.resolve(), disposed=false, clean=saved?'Saved on server':'No unsaved changes', failed='';
  if(saved){ed.restore(saved);help.value=saved.help_report;}
  const snapshot=()=>({answer:ed.payload()===null?ed.draft.value:'',structured:ed.payload(),help_report:help.value});
  last=JSON.stringify(snapshot());status.textContent=clean;
- function flush(){clearTimeout(timer);const run=async()=>{if(disposed)return;const payload=JSON.parse(JSON.stringify(snapshot())), raw=JSON.stringify(payload);if(raw===last){if(status.textContent==='Unsaved changes')status.textContent=failed||clean;return;}status.textContent='Saving…';try{const res=await api('/api/drafts/save',{question_id:q.id,activity_id:activity?.id??null,payload,revision});revision=res.revision;last=raw;failed='';clean=status.textContent='Saved on server';}catch(e){failed=status.textContent='Not saved: '+e.message;throw e;}};chain=chain.catch(()=>{}).then(run);return chain;}
- function changed(){if(disposed)return;status.textContent='Unsaved changes';clearTimeout(timer);timer=setTimeout(()=>flush().catch(()=>{}),400);}
+ function flush(){
+  clearTimeout(timer);
+  const run=async()=>{
+   if(disposed)return;
+   const raw=JSON.stringify(snapshot());
+   if(raw===last){if(status.textContent==='Unsaved changes')status.textContent=failed||clean;return;}
+   status.textContent='Saving…';
+   try{
+    const res=await api('/api/drafts/save',{question_id:q.id,activity_id:activity?.id??null,payload:JSON.parse(raw),revision});
+    revision=res.revision;last=raw;failed='';clean=status.textContent='Saved on server';
+    if(JSON.stringify(snapshot())!==last)status.textContent='Unsaved changes';
+   }catch(e){failed=status.textContent='Not saved: '+e.message;throw e;}
+  };
+  chain=chain.catch(()=>{}).then(run);
+  return chain;
+ }
+ function changed(){if(disposed)return;draftEdits++;status.textContent='Unsaved changes';clearTimeout(timer);timer=setTimeout(()=>flush().catch(()=>{}),400);}
  ed.node.addEventListener('input',changed);ed.node.addEventListener('change',changed);ed.node.addEventListener('draftchange',changed);help.addEventListener('change',changed);
  const controller={flush,get revision(){return revision;},dirty:()=>!disposed&&JSON.stringify(snapshot())!==last,reset:r=>{clearTimeout(timer);ed.clear();ed.node.dispatchEvent(new Event('draftchange'));help.value='unknown';clearTimeout(timer);revision=r;failed='';last=JSON.stringify(snapshot());clean=status.textContent='Submitted';},dispose:()=>{disposed=true;clearTimeout(timer);}};draftControllers.set(q.id,controller);return controller;
 }
-async function flushDrafts(){const results=await Promise.allSettled([...draftControllers.values()].map(c=>c.flush()));const failed=results.find(r=>r.status==='rejected');if(failed)throw failed.reason;}
+async function flushDrafts(){
+ const results=await Promise.allSettled([...draftControllers.values()].map(c=>c.flush()));
+ const errors=results.filter(r=>r.status==='rejected');
+ // A conflict can be resolved by reloading. A failed save on a different
+ // question must keep the editors open, regardless of question order.
+ const failed=errors.find(r=>!draftConflict(r.reason))||errors[0];
+ if(failed)throw failed.reason;
+}
 function clearDrafts(){for(const d of draftControllers.values())d.dispose();draftControllers.clear();}
 window.addEventListener('beforeunload',e=>{if([...draftControllers.values()].some(c=>c.dirty())){e.preventDefault();e.returnValue='';}});
 
 let renderGen=0;
-async function render(){const gen=++renderGen;planGen++;planAuto=false;try{await flushDrafts();}catch(e){if(!/changed in another tab/.test(e.message))throw e;notice('A draft changed in another tab, so the latest saved version is shown. Edits made only in this tab were not kept.');}if(gen!==renderGen)return;const data=await api('/api/view');if(gen!==renderGen)return;clearDrafts();clearInterval(activityTimer);resetVoice();tutorInstances.clear();content.replaceChildren();resetWorkspace(data.role);document.body.dataset.role=data.role==='teacher'?'teacher':data.role?'student':'guest';if(!data.role)return;
+async function render(){const gen=++renderGen;planGen++;planAuto=false;
+ const before=draftEdits;
+ let conflict=false;
+ try{await flushDrafts();}catch(e){
+  if(gen!==renderGen)return;
+  if(!draftConflict(e))throw e;
+  conflict=true;
+ }
+ if(gen!==renderGen)return;
+ const data=await api('/api/view');if(gen!==renderGen)return;
+ // A pending request must never remove a newer edit from a visible editor.
+ if(before!==draftEdits)return notice('You edited an answer during refresh. Your work is still here. Refresh again when ready.');
+ if(conflict){
+  if(!window.confirm('Another tab saved a different version. Load the saved answers and discard conflicting edits in this tab? Choose Cancel to keep your edits here.'))
+   return notice('Your edits are still here. Copy any unsaved answers before refreshing again.');
+  notice('The latest saved version is shown.');
+ }
+ clearDrafts();clearInterval(activityTimer);resetVoice();tutorInstances.clear();content.replaceChildren();resetWorkspace(data.role);document.body.dataset.role=data.role==='teacher'?'teacher':data.role?'student':'guest';if(!data.role)return;
  if(data.role==='teacher'){
   $('heading').textContent='Teacher review';$('subtitle').textContent='Review submissions and publish marks. Agent suggestions are not grades.';
   const pending=data.attempts.filter(a=>a.score===null).length;
