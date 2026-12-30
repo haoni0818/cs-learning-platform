@@ -56,6 +56,7 @@ class ScriptedTutor:
         return hint+' (Scripted demo; does not evaluate your answer.)'
 
 def _context(c, learner, attempt_id):
+    if not isinstance(attempt_id,str):raise ValueError('Attempt not available')
     r=c.execute('''SELECT a.question_id,a.answer,q.prompt,q.max_marks,r.score,r.feedback
         FROM attempts a JOIN questions q ON q.id=a.question_id
         LEFT JOIN reviews r ON r.attempt_id=a.id WHERE a.id=? AND a.learner=?''',(attempt_id,learner)).fetchone()

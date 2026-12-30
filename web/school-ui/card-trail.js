@@ -51,6 +51,12 @@ window.CardTrail=(()=>{
     }
   }
   function draw(p,g,start){
+    if(!p||!g||typeof g!=='object')return;
+    // Malformed catalogue payloads must not take down the flashcards home.
+    g={...g,topics:Array.isArray(g.topics)?g.topics.filter(t=>t&&typeof t==='object'):[],
+       shared:Array.isArray(g.shared)?g.shared.filter(t=>t&&typeof t==='object'):[],
+       summary:Object.fromEntries(['total','known','retained'].map(k=>[k,
+         Number.isFinite(g.summary?.[k])&&g.summary[k]>0?Math.trunc(g.summary[k]):0]))};
     shared(p,g,start);
     const s=g.summary;
     const bar=box(p,'co-line cp-bar'),intro=box(bar,'');
@@ -106,7 +112,7 @@ window.CardTrail=(()=>{
         add(list,'p','cp-empty','No matches. Try an abbreviation or another keyword.');
         const b=button(list,'co-link',()=>go(params.chapter));b.append('Back to chapter');return;
       }
-      const progress=add(strip,'progress','co-meter');progress.max=total;progress.value=seen;
+      const progress=add(strip,'progress','co-meter');progress.max=Math.max(1,total);progress.value=Math.min(Math.max(0,seen),progress.max);
       progress.setAttribute('aria-label','Reviewed '+seen+' / '+total);
       rows.forEach((r,i)=>{
         const row=box(list,'cp-row');
@@ -131,7 +137,8 @@ window.CardTrail=(()=>{
         icon(b,'chevron-right');
       });
     }
-    input.oninput=()=>{params.term=input.value;render();};
+    input.oninput=e=>{if(e.isComposing)return;params.term=input.value;render();};
+    input.addEventListener('compositionend',()=>{params.term=input.value;render();});
     select.onchange=()=>go(Number(select.value));
     render();
   }
