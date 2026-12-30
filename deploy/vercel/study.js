@@ -378,11 +378,13 @@
   }
   function openWarmup(preview=false){
     if(preview){
-      const match=/^#skill\/(0|[1-9]\d?)$/.exec(location.hash);
+      const match=/^#skill\/(0|[1-9]\d?)(?:\/(0|[1-9]\d?))?$/.exec(location.hash);
       document.title='Quick practice · CS Learning';
       if(match){
         const id=Number(match[1]);
-        const skill=id<24||networks.skills.includes(id)?skillFor(id):null;
+        const bank=id<24||networks.skills.includes(id)?skillFor(id):null;
+        const source=match[2]===undefined?undefined:Number(match[2]);
+        const skill=window.PaperFocus.projectedSkill(id,source,bank);
         if(skill?.items.length)return warmup(id,0,'link',skill);
       }
     }
