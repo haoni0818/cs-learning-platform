@@ -22,19 +22,31 @@ window.MasteryMap=(()=>{
     const mid=sorted[Math.floor((sorted.length-1)/2)];
     return Object.keys(RANK).find(k=>RANK[k]===mid)||'unseen';
   }
+  // A real miss opens (or resets) a review at stage zero. Use the
+  // scheduler's validation once per map. Waiting and due both count, so
+  // the calendar day used to distinguish them does not affect this set.
+  function pendingReviews(state,recall){
+    const ids=new Set();
+    for(const row of recall?.queue?.(state,0)??[]){
+      if(row.stage===0&&row.due!=null)ids.add(row.id);
+    }
+    return ids;
+  }
   // Guest skill evidence, conservative like EvidenceSignal.classify:
   // passed alone (hint unknown) is only Completed; corrected misses are
   // Corrected; 3 distinct no-hint variants (skillWins/mastered) is
   // Independent; a kept review (stage 3) or independent passes on a
   // scheduled check is Delayed.
-  function guestSkill(state,id,recall,checked=false){
+  function guestSkill(state,id,recall,checked=false,reviews){
     if(!state||typeof state!=='object')state={};
     const evidence=[];
     const review=state.reviews?.[id];
     const misses=Array.isArray(state.skillMisses?.[id])?state.skillMisses[id].filter(m=>m&&typeof m==='object'):[];
     const wins=Array.isArray(state.skillWins?.[id])?state.skillWins[id]:[];
     const pending=recall?.pendingCheck?.(state,id);
+    const pendingReview=(reviews??pendingReviews(state,recall)).has(id);
     if(state.passed?.[id])evidence.push({source:'practice',label:'Answered correctly in practice'});
+    if(pendingReview)evidence.push({source:'check',label:'Scheduled review pending'});
     if(pending)evidence.push({source:'chapter',label:'Quick check missed · Independent review pending'});
     else if(checked)evidence.push({source:'chapter',label:'Attempted in a quick check'});
     if(misses.some(m=>m.corrected))evidence.push({source:'correction',label:'Missed, then corrected'});
@@ -47,21 +59,22 @@ window.MasteryMap=(()=>{
     let result='unseen';
     if(evidence.length)result='completed';
     if(misses.some(m=>m.corrected))result='corrected';
-    if(!pending){
+    if(!pending&&!pendingReview){
       if(recall?.mastered?recall.mastered(state,id):wins.length>=3)result='independent';
       if(review?.independent>0)result='delayed';
     }
-    return {id,state:result,evidence,...(pending?{pendingCheck:true}:{})};
+    return {id,state:result,evidence,...(pending?{pendingCheck:true}:{}),...(pendingReview?{pendingReview:true}:{})};
   }
   // Guest registry: every topic in GuestNetworks, chapter resolved with
   // the existing notesChapter mapping (exam topics carry examChapter).
   function buildGuest(state,topics,chapterOf,recall){
     const chapters=new Map(),checks=window.ChapterRound?.clean?.(state.chapterChecks);
+    const reviews=pendingReviews(state,recall);
     topics.forEach((topic,i)=>{
       const chapter=chapterOf(i);
       const tried=checks?.[chapter]?.tried;
       const skills=topic.skills.map((skill,j)=>({
-        ...guestSkill(state,4*i+j,recall,tried?.includes(4*i+j)),name:skill.name}));
+        ...guestSkill(state,4*i+j,recall,tried?.includes(4*i+j),reviews),name:skill.name}));
       const cards=(topic.cards||[]).map((card,j)=>10*i+j)
         .filter(id=>state.cards?.[id]!==undefined||state.cardReviews?.[id]);
       const known=cards.filter(id=>state.cards?.[id]).length;
@@ -70,7 +83,7 @@ window.MasteryMap=(()=>{
         evidence:skills.flatMap(s=>s.evidence.map(e=>({...e,skill:s.name})))};
       // A median can hide a single outstanding check. Keep the underlying
       // topic on the learning path until all its pending operations pass.
-      if(RANK[node.state]>=RANK.independent&&skills.some(s=>s.pendingCheck))node.state='completed';
+      if(RANK[node.state]>=RANK.independent&&skills.some(s=>s.pendingCheck||s.pendingReview))node.state='completed';
       // An answered question is enough to show learning even when most
       // skills are untouched.
       node.attempted=skills.filter(s=>s.state!=='unseen').length;

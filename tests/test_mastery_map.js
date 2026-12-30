@@ -16,6 +16,11 @@ const topics=()=>({list:[
   ]});
 const chapterOf=i=>[1,2,19][i];
 const build=(map,state)=>map.buildGuest(state,topics().list,chapterOf,null);
+const loadRecall=()=>{
+  const window={};
+  vm.runInNewContext(fs.readFileSync('deploy/vercel/recall.js','utf8'),{window});
+  return window.GuestRecall;
+};
 
 test('guest aggregation is conservative: passed alone is only completed',()=>{
   const map=load();
@@ -44,10 +49,56 @@ test('corrected, independent and delayed need their own evidence',()=>{
   assert.ok(model.nodes[0].evidence.length>=3);
 });
 
+test('a new miss pauses the topic until the first unassisted scheduled pass',()=>{
+  const map=load(),recall=loadRecall(),state={passed:{0:true,1:true,2:true}};
+  const list=topics().list;
+  for(const id of [0,1,2])for(const i of [0,1,2])recall.assess(state,id,i,true,false);
+  const model=()=>map.buildGuest(state,list,chapterOf,recall);
+  assert.equal(model().nodes[0].state,'independent');
+  recall.assess(state,2,3,false,false);
+  recall.remember(state,2,3,false,2,undefined,100);
+  assert.ok(recall.record(state,2,3,100,false,false,false));
+  const before=JSON.stringify(state);
+  const result=model(),topic=result.nodes[0],skill=topic.skills[2];
+  assert.equal(result.current,topic);
+  assert.equal(map.chapterSummary(result.chapters[0]).proven,0);
+  assert.equal(topic.state,'completed');
+  assert.deepEqual(Array.from(topic.skills,s=>s.state),['independent','independent','completed']);
+  assert.ok(skill.evidence.some(e=>e.source==='practice'&&e.label.includes('correctly')));
+  assert.ok(skill.evidence.some(e=>e.source==='check'&&e.label.includes('pending')));
+  assert.equal(JSON.stringify(state),before);
+
+  // A correction, fresh practice wins and a hinted review preserve the schedule.
+  recall.remember(state,2,3,true,2,undefined,100);
+  for(const i of [4,5,6])recall.assess(state,2,i,true,false);
+  assert.equal(map.guestSkill(state,2,recall).state,'corrected');
+  assert.equal(model().nodes[0].state,'completed');
+  assert.ok(recall.record(state,2,7,state.reviews[2].due,true,true,true));
+  assert.equal(model().nodes[0].state,'completed');
+  assert.ok(recall.record(state,2,8,state.reviews[2].due,true,true,false));
+  const recovered=model();
+  assert.equal(recovered.nodes[0].skills[2].state,'delayed');
+  assert.equal(recovered.nodes[0].state,'independent');
+  assert.equal(map.chapterSummary(recovered.chapters[0]).proven,1);
+});
+
+test('the map scans validated schedules once and ignores malformed or missing reviews',()=>{
+  const map=load(),recall=loadRecall(),state={skillWins:{0:[0,1,2],1:[0,1,2]}};
+  let calls=0;
+  const tracked={...recall,queue(...args){calls++;return recall.queue(...args);}};
+  const topic=()=>map.buildGuest(state,topics().list,chapterOf,tracked).nodes[0];
+  assert.equal(topic().state,'independent');
+  assert.ok(recall.record(state,2,3,100,false));
+  calls=0;
+  assert.equal(topic().state,'completed'); // schedule alone, no pass or miss history
+  assert.equal(calls,1);
+  state.reviews[2].due=42;
+  assert.equal(topic().state,'independent');
+  assert.equal(topic().skills[2].state,'unseen');
+});
+
 test('one pending quick check keeps a strong topic on the path until every operation passes',()=>{
-  const map=load(),window={};
-  vm.runInNewContext(fs.readFileSync('deploy/vercel/recall.js','utf8'),{window});
-  const recall=window.GuestRecall;
+  const map=load(),recall=loadRecall();
   const list=[{name:'Number systems',skills:['Units','Binary','Hex','BCD'].map(name=>({name}))}];
   for(const previous of ['independent','delayed']){
     const state={reviews:{}};
