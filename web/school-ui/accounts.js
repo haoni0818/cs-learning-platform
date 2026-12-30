@@ -113,6 +113,7 @@ window.Accounts = (() => {
     legacy.addEventListener('toggle',()=>{
       if (!legacy.open) { token.value=''; caption(); }
     });
+    form.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.isComposing||e.keyCode===229))e.preventDefault();});
     form.addEventListener('submit',async event=>{
       event.preventDefault();
       if (busy) return;

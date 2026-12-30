@@ -208,6 +208,8 @@ window.StudyPlan=(()=>{
       if(rollover)changed();
       if(attendance.dataset.key===JSON.stringify(d)){attendance.hidden=false;return;}
       attendance.dataset.key=JSON.stringify(d);
+      const focusedDay=attendance.contains(document.activeElement)?
+        document.activeElement.dataset?.day:null;
       attendance.replaceChildren();attendance.hidden=false;
       const bar=div(attendance,'sp-stampbar');
       const head=div(bar,'sp-run');
@@ -247,6 +249,9 @@ window.StudyPlan=(()=>{
       detail.id='sp-footprint';
       detail.setAttribute('aria-live','polite');
       dayDetail();
+      if(focusedDay&&document.activeElement===document.body)
+        attendance.querySelector('button.sp-stamp[data-day="'+focusedDay+'"]')
+          ?.focus({preventScroll:true});
     }catch{if(id===stampSeq&&!attendanceDay)attendance.hidden=true;}
   }
   function visible(){

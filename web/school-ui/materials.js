@@ -126,7 +126,10 @@ window.Materials = (() => {
         err.status===401?'Session expired. Sign in again.':'Please try again.';
     }
 
+    let backgroundBusy=false;
     async function load(background=false,readerFocus=null) {
+      if(background&&backgroundBusy)return;
+      if(background)backgroundBusy=true;
       const seq=background ? version : ++version;
       if (!background) {
         if (document.activeElement!==document.body) readerFocus=captureReaderFocus();
@@ -190,6 +193,8 @@ window.Materials = (() => {
           if(pagerFocus&&document.activeElement===document.body)selector.focus({preventScroll:true});
           pagerFocus=null;
         }
+      } finally {
+        if (background) backgroundBusy=false;
       }
     }
 

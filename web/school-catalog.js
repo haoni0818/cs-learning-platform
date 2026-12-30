@@ -248,6 +248,7 @@ window.SchoolCatalog = {
     el('bank-back').addEventListener('click',() => list(Math.max(0,offset-pageSize),'bank-back'));
     el('bank-next').addEventListener('click',() => list(offset+pageSize,'bank-next'));
     el('bank-choice').addEventListener('change',() => detail(el('bank-choice').value));
+    el('bank-find').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.isComposing||e.keyCode===229))e.preventDefault();});
     el('bank-find').addEventListener('submit',event => {
       event.preventDefault();
       const id = el('bank-id').value.normalize('NFKC').trim().toLowerCase().replace(/_q0+(\d+)$/, '_q$1');
@@ -304,6 +305,7 @@ window.SchoolCatalog = {
       try { await mapping(selected,version); if (version === detailVersion) message(''); }
       catch (error) { if (version === detailVersion) report(error); }
     });
+    el('bank-map').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.isComposing||e.keyCode===229))e.preventDefault();});
     el('bank-map').addEventListener('submit',async event => {
       event.preventDefault();
       if (!selected || revision === null || el('bank-publish').disabled) return;
