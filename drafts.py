@@ -57,9 +57,13 @@ def get(path,learner,activity_id=None):
     with db(path) as c:
         out={}
         for r in c.execute('SELECT question_id,revision,payload FROM answer_drafts WHERE learner=? AND scope=?',(learner,activity_id or '')):
+            if not isinstance(r['payload'],str) or len(r['payload'])>1_000_000:continue
             try:payload=json.loads(r['payload'])
             except (ValueError,TypeError,RecursionError):continue  # skip a corrupt draft instead of failing the page
-            if isinstance(payload,dict):out[r['question_id']]={'revision':r['revision'],**payload}
+            # Only the canonical draft keys round-trip; a corrupt payload must
+            # not overwrite the DB revision the client saves against.
+            if isinstance(payload,dict) and isinstance(payload.get('answer'),str):
+                out[r['question_id']]={'revision':r['revision'],**{k:payload[k] for k in ('answer','structured','help_report') if k in payload}}
         return out
 
 

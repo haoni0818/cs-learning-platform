@@ -6,7 +6,7 @@ All other questions get structure-only observations and the validated snapshot.
 """
 from __future__ import annotations
 import json,re
-import drafts
+import answer_formats,drafts
 
 
 def finding(kind, target, text):
@@ -69,7 +69,8 @@ def snapshot(c, question_id, prompt, structured):
     if structured is None:return None
     row=c.execute('SELECT config FROM answer_formats WHERE question_id=?',(question_id,)).fetchone()
     if not row:raise ValueError('This question has no structured editor')
-    cfg=json.loads(row['config'])
+    try:cfg=answer_formats.config(json.loads(row['config']))
+    except (ValueError,TypeError,KeyError,RecursionError):raise ValueError('Invalid stored answer format')
     # Reuse the draft validator, which accepts partial answers but rejects
     # malformed, oversize, duplicate, dangling, or non-finite diagram data.
     _,clean=drafts.canonical(c,question_id,{'answer':'','structured':structured,'help_report':'unknown'})

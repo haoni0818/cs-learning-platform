@@ -129,6 +129,7 @@ def candidate_evidence(c,tid,version,card,seed):
     for a in c.execute('SELECT a.id,a.answer FROM attempts a JOIN question_tags t ON t.question_id=a.question_id JOIN reviews r ON r.attempt_id=a.id WHERE t.type_id=? ORDER BY a.created DESC,a.id DESC LIMIT 200',(tid,)):
         for mid,pattern in patterns:
             if (a['id'],mid) in existing:continue
+            if not isinstance(a['answer'],str):continue
             match=pattern.search(a['answer'])
             if match:found.append({'attempt_id':a['id'],'misconception_id':mid,'evidence':match.group(0),'status':'unverified_literal_cue'})
             if len(found)>=20:return found
