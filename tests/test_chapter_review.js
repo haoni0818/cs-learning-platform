@@ -5,7 +5,7 @@ const window={GuestNetworks:{topics:Array(18),variantCount:()=>3}};
 for(const module of ['recall','chapter-review']){
   vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../deploy/vercel',module+'.js'),'utf8'),{window});
 }
-const {pick,confirm}=window.ChapterReview;
+const {pick,confirm,duePractice,practiceIndex}=window.ChapterReview;
 const item=prompt=>({prompt,get answer(){throw Error('answer must stay private');}});
 const bank=(...prompts)=>[{skills:[{items:prompts.map(item)}]}];
 const missed=(index=0,quickDay=100)=>({index,via:4,corrected:false,quickCheck:true,quickDay});
@@ -24,8 +24,8 @@ test('a pinned homework example can exclude chapter questions without changing t
 
 // Emulate a bank with mixed operations. The ordinary rotation deliberately
 // prefers an unrelated task, even when a compatible one is available.
-function mixed(){
-  const prompts=['Read A','Write A','Other A','Read B','Write B','Other B'];
+function mixed(...more){
+  const prompts=['Read A','Write A','Other A','Read B','Write B','Other B',...more];
   const topics=bank(...prompts);
   const sameOperation=(id,a,b)=>id===0&&prompts[a].split(' ')[0]===prompts[b].split(' ')[0];
   const scope={GuestNetworks:{notesChapter:()=>1},GuestRecall:{...window.GuestRecall,
@@ -53,7 +53,7 @@ test('mixed skills have independent delayed checks, even when two operations bec
 });
 
 test('old wins do not override a newer miss, but a matching successful retry ends the immediate practice',()=>{
-  const {topics,practice,similar}=mixed(),state=stateOf(missed(0));
+  const {topics,practice,similar}=mixed('Read C'),state=stateOf(missed(0));
   const run=(variant,result)=>({items:[{skill:0,variant}],results:[result]});
   state.chapterChecks={1:{first:run(0,false),retry:run(1,true)}};
   state.recent={0:1};state.skillWins={0:[1]};state.mastery=1;
@@ -66,6 +66,97 @@ test('old wins do not override a newer miss, but a matching successful retry end
   state.chapterChecks[1].retry=run(3,true);
   assert.equal(practice(state,0,topics,100),undefined);
   assert.equal(state.skillMisses[0][0].quickPassed,undefined);
+});
+
+test('Practice checks a corrected gap after Daily is done, preserving historic wins and the original answer',()=>{
+  const topics=bank('miss','prior A','prior B','prior C','fresh');
+  topics[0].skills[0].name='Read';
+  const miss={...missed(),corrected:true};
+  const state={...stateOf(miss),skillWins:{0:[1,2,3]},days:[102],
+    sessions:{daily:{day:102,ids:[0],results:[true],pos:0,item:2}},
+    chapterChecks:{1:{first:{items:[{skill:1,variant:0}],results:[true]}}}};
+  const prior=JSON.stringify(state);
+  assert.equal(duePractice(state,0,topics,101),undefined);
+  assert.deepEqual({...duePractice(state,0,topics,102)},{id:0,index:4,due:102,name:'Read'});
+  assert.equal(confirm(state,0,4,102,true,true,topics),false);
+  assert.equal(confirm(state,0,4,102,true,undefined,topics),false);
+  assert.equal(confirm(state,0,4,102,false,false,topics),false);
+  assert.equal(JSON.stringify(state),prior);
+  assert.equal(confirm(state,0,4,102,true,false,topics),true);
+  const expected=JSON.parse(prior);
+  expected.skillMisses[0][0].quickPassed=102;
+  assert.deepEqual(state,expected);
+  assert.equal(duePractice(state,0,topics,102),undefined);
+  assert.equal(window.GuestRecall.currentMastery(state,0),true);
+});
+
+test('a new topic skips unfinished work and active reviews, then chooses the oldest eligible check',()=>{
+  const topics=bank('miss','fresh');
+  topics[0].skills.push({name:'Second',items:[item('second miss'),item('second fresh')]});
+  const state={skillMisses:{0:[missed()],1:[missed(0,94)]}};
+  assert.equal(duePractice(state,0,topics,102).id,1);
+  for(const sessions of [
+    {daily:{day:102,ids:[2,1],results:[true],pos:0,quick:{id:1,index:1}}},
+    {single:{day:102,ids:[1],results:[],item:1}},
+    {scheduled:{day:102,ids:[1],results:[],scheduled:[1]}},
+    {extra:{day:101,ids:[1],results:[],item:1}}
+  ]){
+    const prior=JSON.stringify(sessions);
+    assert.equal(duePractice({...state,sessions},0,topics,102).id,0);
+    assert.equal(JSON.stringify(sessions),prior);
+  }
+  for(const due of [102,109])assert.equal(duePractice({...state,reviews:{1:{due}}},0,topics,102).id,0);
+  const check={items:[{skill:1,variant:1}],results:[]};
+  assert.equal(duePractice({...state,chapterChecks:{1:{retry:check}}},0,topics,102).id,0);
+  for(const slot of ['skills-0','focus']){
+    const sessions={[slot]:{day:100,ids:[0],results:[],item:1}};
+    assert.equal(duePractice({...state,sessions},0,topics,102),undefined);
+  }
+  const sessions={daily:{day:101,ids:[1],results:[]},cards:{day:102,cards:true,ids:[1],results:[]}};
+  assert.equal(duePractice({...state,sessions},0,topics,102).id,1);
+  assert.equal(duePractice(state,0,topics,20856),undefined);
+  assert.equal(duePractice(state,1,topics,102),undefined);
+});
+
+test('immediate practice leaves the final distinct prompt for the next school week',()=>{
+  const {topics,practice,practiceIndex,similar,duePractice}=mixed('Read C','Read D');
+  topics[0].skills[0].items[7]=item('  READ   Ｃ ');
+  const state=stateOf(missed());
+  state.chapterChecks={1:{first:{items:[{skill:0,variant:0}],results:[false]}}};
+  state.skillWins={0:[3]};
+  const before=JSON.stringify(state);
+  assert.equal(practice(state,0,topics,101).index,3);
+  assert.equal(practiceIndex(state,0,101,topics,6),3);
+  assert.equal(practiceIndex(state,0,101,topics,7),3);
+  assert.equal(practiceIndex(state,0,101,topics,1),1);
+  const rows=[{id:0,index:0,item:topics[0].skills[0].items[0]}];
+  assert.deepEqual({...similar(state,topics,rows,101)},{0:3});
+  assert.equal(JSON.stringify(state),before);
+  state.recent={0:3};
+  const due=duePractice(state,0,topics,102);
+  assert.ok([6,7].includes(due.index));
+  assert.equal(due.due,102);
+  assert.equal(duePractice({...state,reviewHints:{0:{day:102,index:6}}},0,topics,102),undefined);
+});
+
+test('with two variants ordinary practice can revisit the original but cannot consume the check',()=>{
+  const {topics,practice,practiceIndex,similar,duePractice}=mixed();
+  const state=stateOf(missed());
+  state.chapterChecks={1:{first:{items:[{skill:0,variant:0}],results:[false]}}};
+  assert.equal(practice(state,0,topics,100),undefined);
+  assert.equal(practiceIndex(state,0,100,topics,3),0);
+  assert.deepEqual({...similar(state,topics,[{id:0,index:0,item:topics[0].skills[0].items[0]}],100)},{});
+  assert.equal(duePractice(state,0,topics,102).index,3);
+});
+
+test('an unpinned topic item leaves a live Daily prompt untouched without changing unrelated picks',()=>{
+  const topics=bank('miss','held','another'),state=stateOf(missed());
+  state.sessions={daily:{day:102,ids:[1,0],results:[],quick:{id:0,index:1}}};
+  assert.equal(practiceIndex(state,0,102,topics,1),2);
+  assert.equal(practiceIndex(state,0,102,topics,2),2);
+  assert.equal(practiceIndex({},0,102,topics,1),1);
+  assert.equal(practiceIndex(stateOf({...missed(),quickPassed:102}),0,102,topics,1),1);
+  assert.equal(practiceIndex(state,0,103,topics,1),1);
 });
 
 test('a wrong original retry starts another week even before the first delayed check',()=>{
@@ -103,7 +194,7 @@ test('an exhausted operation never falls back to a different one or hides an eli
 });
 
 test('similar practice excludes equivalent wording and duplicate prompts without altering the schedule',()=>{
-  const topics=bank('Convert A','  CONVERT   Ａ ','Second','First alternative');
+  const topics=bank('Convert A','  CONVERT   Ａ ','Second','First alternative','Reserve');
   const questions=(...prompts)=>({items:prompts.map(item)});
   topics[0].skills.push(questions('Second','FIRST ALTERNATIVE','Try another'),
     questions('Same','  same '));
