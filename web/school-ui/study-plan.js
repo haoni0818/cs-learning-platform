@@ -11,7 +11,7 @@ window.StudyPlan=(()=>{
   let dashboardTitle,greeting;
   let panel,tasks,empty,rich=false,active='today',catalog,linksPromise,request=0,week,path,today,selected,
     timer,last=0,status='',signature='',showMore=false,view,side,queue,redirect,taskSignal;
-  let attendanceDay=null,masteryHost,masteryModel,masteryPromise,masteryAt=0,practiceOpen=false,recordOpen=false,focusTopic='',focusDay='',backToFocus=false;
+  let attendanceDay=null,masteryHost,masteryModel,masteryRegistryOk=false,masteryPromise,masteryAt=0,notesOpen=false,practiceOpen=false,recordOpen=false,focusTopic='',focusDay='',backToFocus=false;
   const add=(p,tag,cls='',value)=>{
     const n=document.createElement(tag);n.className=cls;
     if(value!=null)n.textContent=window.CSEnglish.text(value);
@@ -849,6 +849,7 @@ window.StudyPlan=(()=>{
   const mapButton=(host,cls,caption,act)=>button(host,caption,cls,act);
   async function openNotes(node){
     if(!window.TopicNotes||!masteryHost)return;
+    notesOpen=true;
     masteryHost.replaceChildren();
     add(masteryHost,'p','mm-summary','Loading notes…');
     try{
@@ -860,7 +861,7 @@ window.StudyPlan=(()=>{
         topics:asTopics,initialTopic:node.name,
         button:(host,label,cls,fn)=>mapButton(host,cls,label,fn),
         stateLabel:node.historyUnavailable?'Unavailable':window.MasteryMap.displayOf(node.state).label,
-        onBack:()=>{masteryPromise=null;masteryAt=0;loadMastery();},
+        onBack:()=>{notesOpen=false;masteryPromise=null;masteryAt=0;loadMastery();},
         // AS practice returns to the Today focus for this topic; A2
         // opens the Past papers filter preselected to the section
         // currently being read (falling back to the plain link).
@@ -871,7 +872,7 @@ window.StudyPlan=(()=>{
       masteryHost.replaceChildren();
       add(masteryHost,'p','mm-summary','Notes are not available for this chapter yet.');
       button(masteryHost,'‹ Mastery map','sp-link',
-        ()=>{masteryPromise=null;masteryAt=0;loadMastery();});
+        ()=>{notesOpen=false;masteryPromise=null;masteryAt=0;loadMastery();});
     }
   }
   function loadMastery(){
@@ -880,8 +881,11 @@ window.StudyPlan=(()=>{
     masteryAt=Date.now();
     masteryPromise=Promise.all([api('/v1/transfer?activity=true'),links().catch(()=>null),
       api('/v1/attempts/overview').catch(()=>null)]).then(([data,registry,attempts])=>{
+      masteryRegistryOk=!!registry;
       masteryModel=window.MasteryMap.buildSchool(data,window.PAPER_FILTER,registry,attempts);
-      if(masteryHost){
+      // A notes page opened from Today/map must not be wiped by a
+      // late map refresh landing after it.
+      if(masteryHost&&!notesOpen){
         if(!masteryHost.isConnected)panes.map.prepend(masteryHost);
         masteryHost.replaceChildren();
         window.MasteryMap.render(masteryHost,masteryModel,{add,button:mapButton,
@@ -898,7 +902,8 @@ window.StudyPlan=(()=>{
   function draw(){
     if(active==='records')return renderRecent();
     if(!panel||active!=='today'||leaving)return;
-    const sig=JSON.stringify([!!catalog,path,today,week,status,showMore,focusTopic,window.CardStudio.all().length]);
+    const sig=JSON.stringify([!!catalog,path,today,week,status,showMore,focusTopic,window.CardStudio.all().length,
+      masteryModel?[masteryModel.counts,masteryModel.current?.id,masteryRegistryOk]:null]);
     if(sig===signature)return;
     signature=sig;
     if(openedDay)dayDetail();
@@ -963,6 +968,22 @@ window.StudyPlan=(()=>{
       const dueCards=path?.focus?.cards?.due||0;
       if(dueCards&&gp.rated)list.push({kind:'cards',id:'cards',title:dueCards+' flashcards due',
         open:()=>window.Community.reviewDue(path?.lesson_chapter===2?2:1)});
+      // Mastery-map phase 2: the system recommendation (lowest Today
+      // priority) follows the map path once the model has loaded —
+      // same candidate as the guest surface. It queues in Up next
+      // behind Daily/homework/verification/cards and never revives
+      // a finished day: with nothing else due the card stays
+      // "Today is complete". Without the AS registry the model is a
+      // partial path (untouched topics missing), so no recommendation
+      // is made from it. AS topics open the existing practice focus
+      // (registry names are topic labels, not notes syllabus codes);
+      // A2 sections open their notes page, which carries practice.
+      const pathNext=masteryModel&&masteryRegistryOk&&window.MasteryMap?.pathCandidate(masteryModel,
+        node=>node.chapter<=12?returnToFocus(node.name):(go('map'),openNotes(node)),
+        {from:path?.lesson_chapter||1});
+      if(pathNext&&(list.length||!today?.finished))
+        list.push({...pathNext,title:label({topic:pathNext.title}),
+          cta:pathNext.pathNode.chapter<=12?'Practise this topic':'Open this topic'});
       const done=!list.length&&!!today?.finished;
       todayPrimary=window.TodayTask.plan({candidates:list,
         context:{progress:'Today’s goals '+goalProgress().n+' / 2',
@@ -973,9 +994,14 @@ window.StudyPlan=(()=>{
     completedLinks(primary);
     if(window.MasteryMap){
       const thumbHost=div(primary,'sp-mastery-thumb');
+      const masteryAtDraw=masteryModel;
       loadMastery()?.then(model=>{
         if(model&&thumbHost.isConnected&&!thumbHost.childElementCount)
           window.MasteryMap.thumbnail(thumbHost,model,{add,button:mapButton,onOpen:()=>go('map')});
+        // The path recommendation joins the Today card once the map
+        // model first arrives (or refreshes); redraw once so the
+        // queue picks it up without waiting for the next refresh.
+        if(model&&model!==masteryAtDraw&&active==='today')draw();
       });
     }
     homeworkCard(primary,assigned,pending);
