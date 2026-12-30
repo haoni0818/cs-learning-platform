@@ -425,6 +425,14 @@
     openTab('skills');home();
     app.querySelector('.grid .unit')?.focus();
   }
+  // Existing topic-practice entry, shared by the mastery-map
+  // drilldown and the Today path recommendation.
+  function openPathTopic(node){
+    const key=node.chapter>=13?3:node.chapter===1?1:node.chapter===2?2:node.chapter+1;
+    if(key===1)delete state.chapter;else state.chapter=key;
+    try{history.replaceState(null,'','#today');}catch{}
+    start('skills-'+node.topicIndex,node.topicIndex);
+  }
   const pastMisses=()=>Object.values(state.pastScores||{}).filter(([score,max])=>score<max).length;
   function openBank(focusId=null,from='today'){
     clear();session=null;homeworkOpen=true;reset.hidden=true;
@@ -1669,7 +1677,19 @@
       if(dueCards&&goalCard.done)list.push({kind:'cards',id:'cards',
         title:dueCards+' flashcards due',open:()=>reviewCards()});
       const lastDay=state.days.length?Math.max(...state.days):null;
-      if(!done&&!daily.candidate)list.push({kind:'explore',id:'choose-topic',
+      // Mastery-map phase 2: the system recommendation (lowest Today
+      // priority, below Daily/homework/verification/cards) follows
+      // the map path — the next topic whose prerequisites are all
+      // Mastered. It replaces the generic explore card when nothing
+      // else is scheduled and otherwise queues in Up next. A fully
+      // settled day stays "Today is complete" with no recommendation
+      // pushed back in; no map data falls back to Choose a topic.
+      const pathCandidate=window.MasteryMap?.pathCandidate(
+        window.MasteryMap.buildGuest(state,topics,i=>networks.notesChapter(null,i),recall),
+        openPathTopic);
+      if(pathCandidate&&Number.isInteger(pathCandidate.pathNode.topicIndex)&&
+        (list.length||!daily.allDone))list.push(pathCandidate);
+      else if(!done&&!daily.candidate)list.push({kind:'explore',id:'choose-topic',
         title:'Choose a topic',cta:'Choose a topic',
         reason:'No Daily three is scheduled today — pick a topic to practise.',
         open:()=>choosePractice()});
@@ -2708,10 +2728,7 @@
       // the heading dialog keep working during the migration).
       // Drilldown: chapter expands topics; topic starts its practice.
       onPickTopic:(node,probe)=>{if(probe)return Number.isInteger(node.topicIndex);
-        const key=node.chapter>=13?3:node.chapter===1?1:node.chapter===2?2:node.chapter+1;
-        if(key===1)delete state.chapter;else state.chapter=key;
-        try{history.replaceState(null,'','#today');}catch{}
-        start('skills-'+node.topicIndex,node.topicIndex);}});
+        openPathTopic(node);}});
   }
   function route(){
     if(!topics)return;

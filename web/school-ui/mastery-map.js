@@ -200,6 +200,47 @@ window.MasteryMap=(()=>{
     return row;
   }
   const displayOf=state=>DISPLAY.find(g=>g.states.includes(state))||DISPLAY[2];
+  // Phase 2: the system recommendation follows the path. The next
+  // topic is the first node in path order that is not Mastered yet —
+  // by construction every topic before it is Mastered, so the
+  // recommendation never skips an unmastered prerequisite, even when
+  // the student jumped ahead and lit later nodes first. A finished
+  // chapter rolls into the next chapter with topics; empty chapters
+  // have no nodes and are skipped. Returns null when there is no
+  // model, no topics, or everything is Mastered, so callers fall
+  // back to their existing recommendation.
+  function nextOnPath(model){
+    if(!model||!Array.isArray(model.nodes))return null;
+    const node=model.nodes.find(n=>displayOf(n.state).key!=='mastered')||null;
+    if(!node)return null;
+    const entry=(model.chapters||[]).find(c=>c.chapter===node.chapter);
+    const summary=entry?chapterSummary(entry):null;
+    return {node,chapter:node.chapter,
+      chapterName:CHAPTER_NAMES[node.chapter]||'',
+      state:displayOf(node.state).key,
+      proven:summary?summary.proven:0,total:summary?summary.total:0};
+  }
+  // Shared Today candidate for the path recommendation (kind
+  // 'explore', the lowest Today priority, so Daily/homework/follow-up/
+  // verification/cards always win the main card). The reason line is
+  // the path context: chapter, topic position and map progress.
+  // `open(node)` is the surface's existing topic-practice entry.
+  function pathCandidate(model,open){
+    const next=nextOnPath(model);
+    if(!next)return null;
+    const {node}=next;
+    const progress=next.total?next.proven+' of '+next.total+
+      ' topics mastered in Ch '+next.chapter:'';
+    return {kind:'explore',id:'path-'+node.id,title:node.name,
+      cta:next.state==='learning'?'Continue this topic':'Practise this topic',
+      reason:(next.state==='learning'?'Continue':'Next')+
+        ' on your mastery path · Ch '+next.chapter+
+        (next.chapterName?' '+next.chapterName:'')+
+        (progress?' · '+progress:''),
+      verify:'Independent correct answers light this topic on the map; a later check keeps it lit.',
+      etaMinutes:5,pathNode:node,
+      open:open?()=>open(node):undefined};
+  }
   // Drilldown (Aaron 2026-12-30): chapter bar expands its topic list,
   // each topic shows its three-colour state, picking a topic starts
   // practising that topic via the surface's existing entry.
@@ -263,5 +304,5 @@ window.MasteryMap=(()=>{
       (model.current?'. Now: '+model.current.name:''));
     return wrap;
   }
-  return {RANK,META,DISPLAY,CHAPTER_NAMES,medianState,guestSkill,buildGuest,buildSchool,chapterSummary,displayOf,topicList,render,thumbnail};
+  return {RANK,META,DISPLAY,CHAPTER_NAMES,medianState,guestSkill,buildGuest,buildSchool,chapterSummary,displayOf,nextOnPath,pathCandidate,topicList,render,thumbnail};
 })();
