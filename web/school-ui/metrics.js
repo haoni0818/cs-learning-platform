@@ -58,7 +58,12 @@
         method: 'POST', credentials: 'same-origin', keepalive: true,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ events: batch })
-      }).then(function () { finish(false); }, function () { finish(true); });
+      }).then(function (response) {
+        // An HTTP error is a failed send: queue the fresh tail for the
+        // same single retry a network failure gets, instead of silently
+        // dropping the events. (Collection stays off by default.)
+        finish(!!response && response.ok === false);
+      }, function () { finish(true); });
     } catch (e) { finish(true); }
   }
 

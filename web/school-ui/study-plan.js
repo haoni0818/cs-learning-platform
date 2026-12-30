@@ -112,7 +112,9 @@ window.StudyPlan=(()=>{
     history.replaceState({...history.state,csWorkReturn:null},'');
   }
   let attendance,stampSeq=0,openedDay=null;
-  const dateText=d=>new Date(d+'T00:00:00Z').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'});
+  const dateText=d=>{const t=new Date(d+'T00:00:00Z');
+    return Number.isNaN(t.getTime())||t.toISOString().slice(0,10)!==d?'—':
+      t.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'});};
   const hasDaily=row=>!!(row?.daily||row?.daily_attempted);
   function dailyRecap(host,row){
     if(!window.DailyHistory||!hasDaily(row))return;

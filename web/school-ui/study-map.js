@@ -22,7 +22,7 @@ window.StudyMap=(()=>{
   const chapterName=n=>String(n).padStart(2,'0')+'  '+navigation.chapterTitle(n);
   const qname=id=>navigation.describe(bank.get(id)||{id}).label;
   const time=d=>Math.round((Date.parse(d)-Date.parse(data.day))/86400000);
-  const date=d=>d.slice(5).replace('-','/')+'';
+  const date=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)?d.slice(5).replace('-','/'):'—';
   const until=d=>time(d)<0?'Overdue':!time(d)?'Today':time(d)===1?'Tomorrow':date(d);
   const visible=()=>root&&!root.hidden&&!el('revision').hidden&&!leaving&&role==='student';
   const rank=r=>order.indexOf(r.status);
@@ -65,9 +65,19 @@ window.StudyMap=(()=>{
         const first=current[0]||data.topics.find(t=>t.questions.length)||data.topics[0];
         key=first.topic;chapter=first.chapter;
       }
+      root.querySelector('.sm-refresh-error')?.remove();
       if(changed||!root.querySelector('.sm-banner'))render(true);
     }).catch(()=>{
       if(id!==request||leaving)return;
+      // A background refresh must not wipe a map the student is reading.
+      if(data&&root.querySelector('.sm-banner')){
+        if(!root.querySelector('.sm-refresh-error')){
+          const err=box(root,'sm-note sm-refresh-error');err.setAttribute('role','status');
+          add(err,'p','','Could not refresh your map. Showing your last loaded map.');
+          button(err,'Reload',refresh,'sm-link','refresh');
+        }
+        return;
+      }
       data=null;root.replaceChildren();
       const err=box(root,'sm-note');add(err,'p','','Could not load your map. Try again.');
       button(err,'Reload',refresh,'sm-link','refresh');
@@ -278,7 +288,13 @@ window.StudyMap=(()=>{
       add(summary,'h4','','More papers');
       add(summary,'span','',others.length+' questions');
       for(const q of others.slice(0,(page+1)*4))card(panel,t,q,false);
-      if(others.length>(page+1)*4)button(panel,'Show more',()=>{page++;render();},'sm-link','chevron-down');
+      if(others.length>(page+1)*4)button(panel,'Show more',()=>{
+        const shown=(page+1)*4;page++;render();
+        const more=[...root.querySelectorAll('.sm-detail .sm-link')].find(n=>n.textContent.includes('Show more'));
+        const cards=root.querySelectorAll('.sm-detail .sm-question');
+        (more||cards[shown]?.querySelector('button')||cards[cards.length-1]?.querySelector('button'))
+          ?.focus({preventScroll:true});
+      },'sm-link','chevron-down');
     }
     add(panel,'p','sm-disclaimer','Reviews use relevant part marks when available, otherwise the total. Related versions count once.');
   }
@@ -327,8 +343,27 @@ window.StudyMap=(()=>{
   function render(keepSearch=false){
     if(!visible()||!data)return;
     const query=keepSearch&&root.querySelector('.sm-search:focus-within input');
+    // A background refresh re-renders the whole map; remember which control
+    // had focus so keyboard users are not dropped back to the document.
+    const active=keepSearch&&root.contains(document.activeElement)?document.activeElement:null;
+    const restoreFocus=()=>{
+      if(!focusKey||document.activeElement!==document.body)return;
+      const candidates=[...root.querySelectorAll('button,select,input,summary')];
+      const same=candidates.filter(n=>n.tagName===focusKey.tag&&n.className===focusKey.cls&&!n.disabled);
+      const target=same.find(n=>focusKey.pressed!=null&&n.getAttribute('aria-pressed')===focusKey.pressed&&
+          (n.textContent||'').trim().slice(0,60)===focusKey.text)
+        ||same.find(n=>focusKey.label&&n.getAttribute('aria-label')===focusKey.label)
+        ||same.find(n=>(n.textContent||'').trim().slice(0,60)===focusKey.text)
+        ||(same.length===1?same[0]:null);
+      target?.focus({preventScroll:true});
+    };
+    const focusKey=active&&!query?{
+      cls:active.className,tag:active.tagName,
+      pressed:active.getAttribute?.('aria-pressed'),
+      label:active.getAttribute?.('aria-label'),
+      text:(active.textContent||'').trim().slice(0,60)}:null;
     root.replaceChildren();hero();
-    if(mode==='calendar'){calendar();return;}
+    if(mode==='calendar'){calendar();restoreFocus();return;}
     if(mode==='parts'){
       const launch=(p,feedback)=>{
         if(!visible()||!bank.has(p.question_id))return;
@@ -340,6 +375,7 @@ window.StudyMap=(()=>{
       window.PartPractice.render(root,data,scope,{qname,title,launch,
         topic:t=>navigate(t||key,true),choose:value=>{scope=value;render();
           root.querySelector('.pm-filters [aria-pressed=true]')?.focus({preventScroll:true});}});
+      restoreFocus();
       return;
     }
     toolbar();
@@ -350,7 +386,7 @@ window.StudyMap=(()=>{
       const find=root.querySelector('.sm-search input');
       find.value=query.value;find.focus({preventScroll:true});
       find.setSelectionRange(query.selectionStart,query.selectionEnd);
-    }
+    }else restoreFocus();
     requestAnimationFrame(()=>{
       const active=root.querySelector('.sm-stop[aria-pressed=true]');
       if(!active||!visible())return;

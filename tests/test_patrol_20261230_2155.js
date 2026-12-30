@@ -37,7 +37,7 @@ test('daily-history stem, options and date guards', () => {
   const src = school('daily-history.js');
   assert.match(src, /typeof item\.stem==='string'/);
   assert.match(src, /Array\.isArray\(item\.options\)/);
-  assert.match(src, /Number\.isNaN\(parsed\.getTime\(\)\)\?'—'/);
+  assert.match(src, /Number\.isNaN\(parsed\.getTime\(\)\)\|\|parsed\.toISOString\(\)\.slice\(0,10\)!==day\?'—':/);
 });
 
 test('attempt-history synchronize normalises malformed payloads', () => {

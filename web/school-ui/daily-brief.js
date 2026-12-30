@@ -5,7 +5,7 @@ window.DailyBrief=(()=>{
   const states={unresolved:'Unresolved',corrected:'Corrected',first:'First try'};
   const en=s=>window.CSEnglish.text(s);
   const day=s=>{const d=typeof s==='string'?new Date(s+'T00:00:00Z'):new Date(NaN);
-    return Number.isNaN(d.getTime())?'—':d.toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'});};
+    return Number.isNaN(d.getTime())||d.toISOString().slice(0,10)!==s?'—':d.toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'});};
   const count=v=>Number.isFinite(v)&&v>0?Math.trunc(v):0;
   const key=s=>JSON.stringify([s.topic,s.skill]);
   const topic=s=>window.StudyPlan.topicName(s.topic);

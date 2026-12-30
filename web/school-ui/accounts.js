@@ -272,6 +272,8 @@ window.Accounts = (() => {
         notice.textContent=err.status===409 ? 'Account status changed. Reopen the class list.' : 'Could not create invite. Check permissions or try again.';
       } finally {
         command.disabled=false;
+        if (document.activeElement===document.body&&command.isConnected)
+          command.focus({preventScroll:true});
       }
     });
   }
