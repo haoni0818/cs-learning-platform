@@ -200,7 +200,7 @@ test('both surfaces wire the path candidate without reviving a finished day',()=
   assert.match(guest,/list\.length\|\|!daily\.allDone/);
   assert.match(guest,/id:'choose-topic'/); // fallback stays
   assert.match(school,/MasteryMap\?\.pathCandidate\(masteryModel/);
-  assert.match(school,/list\.length\|\|!today\?\.finished/);
+  assert.match(school,/list\.length\|\|!gp\.solved/);
   // Codex review: partial model (registry failed) makes no
   // recommendation; titles go through the English label conversion;
   // AS topics open practice focus, not a guessed notes section.

@@ -74,15 +74,16 @@ test('missing, stale or malformed check data keeps the original state copy',()=>
 // Use the school's real focus label, day snapshot and candidate selection.
 // Stop after rendering the main card, before mounting unrelated screens.
 vm.runInNewContext(source('study-plan')
-  .replace('    completedLinks(primary);','    return todayPrimary;')
+  .replace('    completedLinks(primary,gp);','    return todayPrimary;')
   .replace('  return {mount,activate,',`
-    window.drawToday=(focus,day)=>{
+    window.drawToday=(focus,day,dailyDay)=>{
       signature='';
+      confirmedGoals=null;
       panel=view=queue=side=document.createElement('main');
       path={focus,items:[],waiting:[]};
-      today={day,finished:true,completed:3};
-      week={days:[{day,cards:1}]};
-      return draw();
+      today={day:dailyDay||day,finished:true,completed:3};
+      week={days:[{day,cards:1,daily:3}]};
+      return drawBody();
     };
     return {mount,activate,`),{window,document,leaving:false});
 
@@ -93,6 +94,7 @@ test('school only announces a waiting question from the current snapshot',()=>{
   assert.equal(pending.state,'done');
   assert.equal(reason(render(document.createElement('main'),pending,()=>{})),'Next check on 4 Jan · Stacks');
   assert.equal(school(focus,'2026-12-29').nextVerify,null);
+  assert.equal(window.drawToday(focus,'2026-12-29',focus.day).nextVerify,null);
   assert.equal(school(null).nextVerify,null);
   for(const diff of [{action:'empty'},{action:'complete'},{action:'retry'},{action:'pending'},
     {action:'transfer'},{capacity:0},{available:0},{topic:null},{day:null},{due:true},
