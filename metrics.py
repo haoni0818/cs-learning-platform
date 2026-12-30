@@ -17,6 +17,8 @@ import math
 import os
 import re
 import threading
+import uuid
+from contextlib import contextmanager
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -271,6 +273,33 @@ def store_path(env=None):
     return (env or os.environ).get("CS_METRICS_STORE") or None
 
 
+_FILE_LOCK = threading.Lock()
+
+
+@contextmanager
+def _file_lock(path):
+    """Best-effort cross-process lock (multi-worker school server).
+
+    Falls back to the in-process lock alone where flock/msvcrt is
+    unavailable; the unique temp file still prevents corruption."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd = os.open(path.with_name(path.name + ".lock"),
+                 os.O_CREAT | os.O_RDWR, 0o600)
+    try:
+        try:
+            import fcntl
+            fcntl.flock(fd, fcntl.LOCK_EX)
+        except ImportError:
+            try:
+                import msvcrt
+                msvcrt.locking(fd, msvcrt.LK_LOCK, 1)
+            except (ImportError, OSError):
+                pass
+        yield
+    finally:
+        os.close(fd)
+
+
 class FileStore:
     """Counters JSON on disk (school server only). Delete file = delete data."""
 
@@ -282,12 +311,27 @@ class FileStore:
             self.counters = Counters()
 
     def record_many(self, events):
-        for event in events:
-            self.counters.record(event)
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self.path.with_suffix(".tmp")
-        tmp.write_text(self.counters.to_json(), encoding="utf-8")
-        tmp.replace(self.path)
+        # Re-read under a process-wide lock and write via a unique temp
+        # file: concurrent writers used to share one fixed ".tmp" name,
+        # so one writer could replace (or lose) another's temp file and
+        # silently drop counts. A damaged file still raises here instead
+        # of being overwritten with cached counters.
+        with _FILE_LOCK, _file_lock(self.path):
+            try:
+                self.counters = Counters.from_json(
+                    self.path.read_text(encoding="utf-8"))
+            except FileNotFoundError:
+                pass
+            for event in events:
+                self.counters.record(event)
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = self.path.with_name(
+                f"{self.path.name}.{uuid.uuid4().hex}.tmp")
+            try:
+                tmp.write_text(self.counters.to_json(), encoding="utf-8")
+                tmp.replace(self.path)
+            finally:
+                tmp.unlink(missing_ok=True)
 
 
 def routes(student, teacher, budget):
@@ -325,7 +369,7 @@ def routes(student, teacher, budget):
                 raise ValueError("events must be a list of 1..20")
             today = today_shanghai()
             events = [validate_event(item, today=today) for item in raw]
-        except (ValueError, KeyError, TypeError):
+        except (ValueError, KeyError, TypeError, RecursionError):
             raise HTTPException(422, "Invalid metrics event fields")
         counters(events)
         return {"enabled": True, "recorded": len(events)}

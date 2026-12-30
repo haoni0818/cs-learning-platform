@@ -147,12 +147,13 @@ window.SchoolNavigation = (() => {
       series:'9618/'+component+'  ·  20'+year+'/'+Number(month)+'',
       title:'Q'+n+'  ·  '+topic};
   }
-  function drawer(open) {
+  function drawer(open, moveFocus = true) {
     if (!narrow.matches) el('study').classList.toggle('no-rail',!open);
     el('study').classList.toggle('drawer-visible',open && narrow.matches);
     el('drawer-mask').hidden = !(open && narrow.matches);
     el('expand').setAttribute('aria-expanded',String(open));
     el('desk').inert = el('topbar').inert = open && narrow.matches;
+    if (!moveFocus) return;
     if (open) {
       el('collapse').focus();
       elements.get(current)?.button.scrollIntoView({block:'nearest'});
@@ -564,7 +565,9 @@ window.SchoolNavigation = (() => {
       if(!document.hidden&&(!el('study').hidden||document.querySelector('.fr-book')))readFlags();
     });
     el('collapse').onclick=el('drawer-mask').onclick=()=>drawer(false);
-    narrow.addEventListener('change',()=>drawer(!narrow.matches));
+    // Crossing the breakpoint (rotate/resize) syncs the drawer only;
+    // it must not pull focus out of the answer being typed.
+    narrow.addEventListener('change',()=>drawer(!narrow.matches,false));
     document.addEventListener('keydown',e=>{if(e.key==='Escape' && !document.querySelector('dialog[open]') && !el('drawer-mask').hidden) drawer(false);});
     el('practice-link').onclick=()=>{
       if(history.state?.csHomework&&!location.hash.startsWith('#view=')){

@@ -14,13 +14,22 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import metrics  # noqa: E402
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("counters", help="CS_METRICS_STORE counters JSON file")
     parser.add_argument("--redesign-week", help="first post-redesign ISO week, e.g. 2027-W03")
     parser.add_argument("--json", action="store_true", help="emit JSON instead of a table")
-    args = parser.parse_args()
-    counters = metrics.Counters.from_json(Path(args.counters).read_text(encoding='utf-8'))
+    args = parser.parse_args(argv)
+    # Same validation as the teacher API: dashboard() compares week strings
+    # lexicographically, so a typo like 2027-W99 or 2027-3 would silently
+    # mislabel every week baseline/post_redesign instead of failing.
+    if args.redesign_week is not None and not metrics.valid_week(args.redesign_week):
+        parser.error("--redesign-week must be a valid ISO week such as 2027-W03")
+    try:
+        counters = metrics.Counters.from_json(
+            Path(args.counters).read_text(encoding='utf-8'))
+    except (OSError, ValueError, RecursionError) as exc:
+        parser.error(f"cannot read counters file: {exc}")
     report = metrics.dashboard(counters, args.redesign_week)
     if args.json:
         print(json.dumps(report, indent=2))

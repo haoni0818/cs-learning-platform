@@ -73,10 +73,47 @@ RATE = """local n=redis.call('INCR',KEYS[1])
 if n==1 then redis.call('EXPIRE',KEYS[1],60) end
 return n"""
 
+
 class RequestLimits:
     """Bound chunked and fixed-length bodies before JSON parsing, including the voice ticket."""
     def __init__(self, app):
         self.app=app
+
+    @staticmethod
+    def _json_shape_ok(data):
+        """Reject bodies json.loads cannot survive: nesting deep enough to
+        hit RecursionError, or an integer literal past Python's digit limit
+        (plain ValueError, which FastAPI's JSON error handling misses).
+        Strings are skipped, so brackets/digits inside text never count."""
+        depth = digits = 0
+        in_string = escaped = False
+        for byte in data:
+            if in_string:
+                if escaped:
+                    escaped = False
+                elif byte == 0x5C:  # backslash
+                    escaped = True
+                elif byte == 0x22:  # quote
+                    in_string = False
+                continue
+            if byte == 0x22:
+                in_string = True
+                digits = 0
+            elif byte in (0x5B, 0x7B):  # [ {
+                depth += 1
+                digits = 0
+                if depth > 200:
+                    return False
+            elif byte in (0x5D, 0x7D):  # ] }
+                depth -= 1
+                digits = 0
+            elif 0x30 <= byte <= 0x39:
+                digits += 1
+                if digits > 4300:
+                    return False
+            else:
+                digits = 0
+        return True
 
     async def __call__(self,scope,receive,send):
         if scope['type']!='http':
@@ -101,6 +138,12 @@ class RequestLimits:
                         break
         except TimeoutError:
             return await JSONResponse({'detail':'Request body timed out'},408)(scope,receive,send)
+        content_type = next((value.decode('latin-1').lower()
+                             for name, value in scope.get('headers', [])
+                             if name.lower() == b'content-type'), '')
+        if parts and (not content_type or 'json' in content_type) \
+                and not self._json_shape_ok(b''.join(parts)):
+            return await JSONResponse({'detail':'Invalid request fields'},422)(scope,receive,send)
         async def replay():
             if parts:
                 data=b''.join(parts)
@@ -157,6 +200,11 @@ async def invalid_input(request,exc):
     return JSONResponse({'detail':'Invalid request fields'},422)
 
 app.add_exception_handler(asyncpg.DataError,invalid_input)
+# Lone surrogates from JSON escapes (\ud800) blow up .encode() deep in
+# handlers; deep nesting can still recurse in validation. Both are the
+# client's malformed input, not a server fault.
+app.add_exception_handler(UnicodeEncodeError,invalid_input)
+app.add_exception_handler(RecursionError,invalid_input)
 app.add_exception_handler(asyncpg.CharacterNotInRepertoireError,invalid_input)
 
 async def unavailable(request,exc):

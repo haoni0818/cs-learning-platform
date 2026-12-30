@@ -231,6 +231,7 @@ window.SchoolCatalog = {
       }
     });
     el('bank-reload-map').addEventListener('click',async () => {
+      if (el('bank-publish').disabled && revision !== null) return;
       topics.delete(selected);
       const version = detailVersion;
       try { await mapping(selected,version); if (version === detailVersion) message(''); }
@@ -246,7 +247,12 @@ window.SchoolCatalog = {
         message('Use up to 12 distinct codes, e.g. 9618/1.2.');
         return;
       }
+      // Lock reload + input while publishing: a reload GET landing
+      // after the PUT would write the pre-publish mapping/revision
+      // back over the saved one (or re-enable Publish mid-flight).
       el('bank-publish').disabled = true;
+      el('bank-reload-map').disabled = true;
+      el('bank-topics').disabled = true;
       topics.delete(id);
       try {
         const saved = await api(path(id)+'/topics','PUT',{expected_revision:expected,topic_refs:refs});
@@ -263,6 +269,8 @@ window.SchoolCatalog = {
           message('This mapping has changed. Reload before editing.');
         } else report(error);
       } finally {
+        el('bank-reload-map').disabled = false;
+        el('bank-topics').disabled = false;
         if (version === detailVersion) el('bank-publish').disabled = revision === null;
       }
     });

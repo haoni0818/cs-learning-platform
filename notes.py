@@ -22,10 +22,19 @@ def data_dir():
 
 
 def load(chapter):
+    """Parsed notes dict, None when the chapter is not imported, or
+    ValueError when the deployed file is unreadable/corrupt (callers
+    turn that into 503, not a 500 traceback or a misleading 404)."""
     path = data_dir() / f'chapter{chapter}.json'
     if not path.is_file():
         return None
-    return json.loads(path.read_text('utf-8'))
+    try:
+        data = json.loads(path.read_text('utf-8'))
+    except (OSError, ValueError, RecursionError) as exc:
+        raise ValueError('notes data unavailable') from exc
+    if not isinstance(data, dict):
+        raise ValueError('notes data unavailable')
+    return data
 
 
 def public(data):
@@ -33,12 +42,32 @@ def public(data):
     # Strip recursively at every level, not just the known
     # section/card/check shape, so a future import shape cannot leak
     # teacher rationale or answers to students.
-    if isinstance(data, dict):
-        return {key: public(value) for key, value in data.items()
-                if key not in ('cn', 'answer')}
-    if isinstance(data, list):
-        return [public(value) for value in data]
-    return data
+    # Iterative: a deeply nested import must not recursion-overflow.
+    def shell(value):
+        if isinstance(value, dict):
+            return {key: None for key in value
+                    if key not in ('cn', 'answer')}
+        if isinstance(value, list):
+            return [None] * len(value)
+        return value
+
+    root = shell(data)
+    stack = [(data, root)]
+    while stack:
+        source, target = stack.pop()
+        if isinstance(source, dict):
+            for key, value in source.items():
+                if key in ('cn', 'answer'):
+                    continue
+                target[key] = shell(value)
+                if isinstance(value, (dict, list)):
+                    stack.append((value, target[key]))
+        elif isinstance(source, list):
+            for index, value in enumerate(source):
+                target[index] = shell(value)
+                if isinstance(value, (dict, list)):
+                    stack.append((value, target[index]))
+    return root
 
 
 def answer_for(data, card_id):
@@ -46,9 +75,14 @@ def answer_for(data, card_id):
     position ('check-<section number>-<1-based index>', as built by
     notes.js; checks carry no stored id). None when unknown; a check
     with no model answer yet returns ''."""
-    for section in data.get('sections', []):
-        for card in section.get('cards', []):
-            if card.get('id') == card_id:
+    sections = data.get('sections') if isinstance(data, dict) else None
+    if not isinstance(sections, list):
+        return None
+    sections = [s for s in sections if isinstance(s, dict)]
+    for section in sections:
+        cards = section.get('cards')
+        for card in cards if isinstance(cards, list) else []:
+            if isinstance(card, dict) and card.get('id') == card_id:
                 return card.get('answer')
     parts = card_id.split('-')
     if len(parts) == 3 and parts[0] == 'check':
@@ -56,10 +90,13 @@ def answer_for(data, card_id):
             number, index = int(parts[1]), int(parts[2])
         except ValueError:
             return None
-        for section in data.get('sections', []):
+        for section in sections:
             if section.get('number') == number:
-                checks = section.get('checks', [])
-                if 1 <= index <= len(checks):
+                checks = section.get('checks')
+                if not isinstance(checks, list):
+                    return None
+                if 1 <= index <= len(checks) \
+                        and isinstance(checks[index - 1], dict):
                     return checks[index - 1].get('answer', '')
                 return None
     return None
@@ -77,7 +114,10 @@ def routes(principal, budget):
     @router.get('/v1/notes/{chapter}')
     async def notes(chapter: int, request: Request, who=Depends(principal)):
         await budget(request, who, 'notes', 60)
-        data = load(chapter)
+        try:
+            data = load(chapter)
+        except ValueError:
+            raise HTTPException(503, 'Notes temporarily unavailable')
         if data is None:
             raise HTTPException(404, 'No notes for this chapter yet')
         return public(data)
@@ -88,7 +128,10 @@ def routes(principal, budget):
         if not body.attempt.strip():
             raise HTTPException(422, 'Attempt the question first')
         await budget(request, who, 'notes-reveal', 120)
-        data = load(chapter)
+        try:
+            data = load(chapter)
+        except ValueError:
+            raise HTTPException(503, 'Notes temporarily unavailable')
         if data is None:
             raise HTTPException(404, 'No notes for this chapter yet')
         answer = answer_for(data, body.card_id)
