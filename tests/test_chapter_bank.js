@@ -25,6 +25,8 @@ const topics=first.concat(net.topics),day=21000;
 const item=(id,i)=>topics[Math.floor(id/4)].skills[id%4].items[i];
 const plain=value=>JSON.parse(JSON.stringify(value));
 const traces=[232,233,234];
+const programming=[84,85,86,88,89,90,92,93,94];
+const codeCount=net.variantCount(84);
 const bcdCount=topics[0].skills[3].items.length,traceCount=net.variantCount(traces[0]);
 const unitCount=topics[0].skills[0].items.length,bitmapCount=topics[3].skills[2].items.length;
 
@@ -197,10 +199,12 @@ test('a chapter miss keeps an in-flight daily variant and the existing error sou
 });
 
 test('all real chapter prompts map back to the same skill and variant, with no solution data',()=>{
-  // Chapters 1 and 10 can be expanded independently. Check each whole
+  // Chapters 1, 10 and 20 can expand independently. Check each whole
   // release against a known total rather than accepting any bank size.
   assert.ok([16,24].includes(bcdCount));
   assert.ok([4,8].includes(traceCount));
+  assert.ok([4,16].includes(codeCount));
+  for(const id of programming)assert.equal(net.variantCount(id),codeCount);
   for(const id of traces){
     assert.equal(net.variantCount(id),traceCount);
     assert.equal(recall.variant(id,traceCount-1),true);
@@ -209,7 +213,7 @@ test('all real chapter prompts map back to the same skill and variant, with no s
   assert.ok([9,13].includes(unitCount));
   assert.equal(bitmapCount,unitCount===13?24:16);
   if(unitCount===13)assert.equal(bcdCount,24);
-  const totals=[unitCount===13?410:bcdCount===24?398:370,120,84,84,60,60,45,84,42,traceCount===8?81:69,45,54,21,21,21,21,21,27,9,45];
+  const totals=[unitCount===13?410:bcdCount===24?398:370,120,84,84,60,60,45,84,42,traceCount===8?81:69,45,54,21,21,21,21,21,27,9,codeCount===16?153:45];
   const keys=new Set();
   for(const [i,total] of totals.entries()){
     const chapter=i+1,bank=build({topics,chapter,day});
@@ -231,14 +235,16 @@ test('all real chapter prompts map back to the same skill and variant, with no s
 test('chapter retries, collisions and delayed checks preserve the original operation in the real bank',()=>{
   const {ChapterRound:round,ChapterReview:review}=window;
   const add=()=>({setAttribute(){},replaceChildren(){},showModal(){},focus(){},classList:{add(){}}});
-  for(const id of [3,...traces]){
-    const chapter=id===3?1:10;
+  for(const id of [3,...traces,...programming]){
+    const code=programming.includes(id);
+    const chapter=code?20:id===3?1:10;
     const rows=build({topics,chapter,day}).items.filter(q=>q.skill===id);
-    const expanded=id===3?bcdCount===24:traceCount===8;
+    const expanded=code?codeCount===16:id===3?bcdCount===24:traceCount===8;
     if(expanded)assert.equal(typeof recall.sameOperation,'function');
     // Derive the operation from the displayed question independently of
     // the bank's index mapping. Earlier banks have a single rotation.
     function operation(i){
+      if(code)return i%4;
       const q=item(id,i);
       if(id!==3)return /queue/i.test(q.prompt)?'queue':'stack';
       return q.format==='denary'?'decode':/12 bits/i.test(q.prompt)?'encode12':'encode8';
@@ -246,7 +252,8 @@ test('chapter retries, collisions and delayed checks preserve the original opera
     for(const source of rows){
       const v=source.variant;
       const same=i=>recall.sameOperation?.(id,v,i)??true;
-      if(expanded&&id!==3)assert.equal(net.traceKind(id,v),operation(v));
+      if(expanded&&code)assert.equal(net.programmingOperation(id,v),operation(v));
+      if(expanded&&traces.includes(id))assert.equal(net.traceKind(id,v),operation(v));
       if(expanded)for(const q of rows){
         assert.equal(same(q.variant),operation(v)===operation(q.variant),'skill '+id+' variants '+v+' and '+q.variant);
       }
@@ -288,6 +295,12 @@ test('chapter retries, collisions and delayed checks preserve the original opera
       const next=review.pick(stored,id,recall.dueFor(day,0,false),topics);
       fresh(next.index);
       assert.notEqual(next.index,retry.variant);
+      if(expanded&&code){
+        const due=recall.dueFor(day,0,false);
+        const other=(v+1)%codeCount;
+        assert.equal(review.confirm(stored,id,other,due,true,false,topics),false);
+        assert.equal(review.confirm(stored,id,next.index,due,true,false,topics),true);
+      }
     }
   }
 });
