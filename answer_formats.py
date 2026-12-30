@@ -5,16 +5,22 @@ import json,math
 SCHEMA='''CREATE TABLE IF NOT EXISTS answer_formats(question_id TEXT PRIMARY KEY REFERENCES questions(id), config TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS structured_answers(attempt_id TEXT PRIMARY KEY REFERENCES attempts(id), payload TEXT NOT NULL);'''
 
+def _text(s,limit):
+    if not isinstance(s,str) or not 1<=len(s)<=limit:return False
+    try:s.encode('utf-8')
+    except UnicodeEncodeError:return False
+    return True
+
 def config(value):
     if not isinstance(value,dict):raise ValueError('Invalid answer format')
     kind=value.get('kind')
     if kind=='working' and set(value)=={'kind'}:return value
     if kind=='truth_table' and set(value)=={'kind','columns','inputs'}:
         cols=value['columns'];n=value['inputs']
-        if isinstance(cols,list) and all(isinstance(s,str) and 1<=len(s)<=20 for s in cols) and len(set(cols))==len(cols) and type(n) is int and 1<=n<=4 and n<len(cols)<=8:return value
+        if isinstance(cols,list) and all(_text(s,20) for s in cols) and len(set(cols))==len(cols) and type(n) is int and 1<=n<=4 and n<len(cols)<=8:return value
     if kind=='diagram' and set(value)=={'kind','node_types','directed'}:
         ns=value['node_types']
-        if isinstance(ns,list) and 1<=len(ns)<=20 and all(isinstance(s,str) and 1<=len(s)<=30 for s in ns) and len(set(ns))==len(ns) and type(value['directed']) is bool:return value
+        if isinstance(ns,list) and 1<=len(ns)<=20 and all(_text(s,30) for s in ns) and len(set(ns))==len(ns) and type(value['directed']) is bool:return value
     raise ValueError('Invalid answer format')
 
 def normalize(cfg,payload):

@@ -54,6 +54,13 @@ test('a replacement is counted once and shown separately in private student resu
   assert.equal(find('dbf-names').children.length, 0);
 });
 
+test('a malformed replacement count cannot stretch the band or open a fourth column', () => {
+  const { find, has } = render({ first: 1, replacement: '2', corrected: 0, unresolved: 0 });
+  assert.ok(has('1 student tried this skill'));
+  assert.deepEqual(find('dbf-band').children.map(el => el.style.flex), ['1']);
+  assert.equal(find('dbf-counts').children.length, 3);
+});
+
 test('older reports keep their three categories and explain their counts', () => {
   const { find, has } = render({ first: 0, corrected: 1, unresolved: 0 });
   assert.ok(has('1 student tried this skill'));
