@@ -170,7 +170,7 @@ window.StudyMap=(()=>{
       const desc=box(b,'sm-desc');
       add(desc,'strong','',title(t.topic));
       add(desc,'span','',t.status==='new'?t.questions.length+' exam questions':
-        t.status==='scheduled'?until(t.review.due_on)+'Review':status[t.status]);
+        t.status==='scheduled'?until(t.review.due_on)+' · Review':status[t.status]);
       if(current)icon(b,'chevron-right');
     });
     rail.onkeydown=e=>{

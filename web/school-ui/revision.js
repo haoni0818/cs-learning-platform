@@ -275,7 +275,7 @@ window.Revision=(()=>{
         last=null;
         markProgress();
         msg.classList.toggle('correct',result.correct);
-        msg.textContent=(result.correct?'Correct.':'Try again.')+result.feedback;
+        msg.textContent=(result.correct?'Correct.':'Try again.')+(result.feedback?' '+result.feedback:'');
         const nextLevel=result.understanding?.chapters?.[0]?.percent;
         if(result.correct && nextLevel>previousLevel){
           const reward=node(msg,'span','Chapter 1 · '+previousLevel+'% → '+nextLevel+'%','progress-reward');
