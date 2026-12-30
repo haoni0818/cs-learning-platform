@@ -150,9 +150,47 @@ window.G12Focus=(()=>{
     if(!eligible(record,today)||record.marks[q.id]>=q.marks)return null;
     const number=window.G12Week.items.findIndex(item=>item.id===q.id)+1;
     return related(q.id).map(id=>({id,report:evidence(state,id,record.returnedDay,today,number)}))
-      .filter(row=>row.report?.day).sort((a,b)=>b.report.day-a.report.day)[0]?.id??null;
+      .filter(row=>row.report?.day).sort((a,b)=>
+        Number(b.report.operation!==undefined)-Number(a.report.operation!==undefined)||
+        b.report.day-a.report.day)[0]?.id??null;
+  }
+  // An optional practice example must not reveal the next assessed prompt.
+  // Only dated evidence can narrow the operation. A mark alone never can.
+  function examples(state,id,number,report,today,items){
+    const op=report?.operation,n=count(id),bank=window.GuestRecall;
+    if(!Number.isInteger(op)||!accept(number,id,op)||items?.length!==n)return [];
+    const prior=state.logs?.[report.day]?.find(r=>r.id===id)?.index;
+    if(operation(id,prior)!==op)return [];
+    const reserved=new Set([prior,state.recent?.[id],...bank.wins(state,id),
+      ...(bank.chapterHolds?.(state,id,today)??[]),...(state.checkSeen?.[id]||[])]);
+    for(const row of state.skillMisses?.[id]||[])reserved.add(row.index);
+    for(let d=today-6;d<=today;d++)reserved.add(state.logs?.[d]?.find(r=>r.id===id)?.index);
+    for(const round of Object.values(state.sessions||{})){
+      if(!round||round.cards)continue;
+      if(round.ids?.[round.pos]===id)reserved.add(round.item);
+      reserved.add(round.variants?.[id]);
+    }
+    // The next allowed homework check may follow a cooldown or a completed day.
+    const next=Math.max(today+Number(state.days.includes(today)),report.day+(report.status==='independent'?3:2));
+    for(const d of new Set([today,next])){
+      reserved.add(bank.pick(state,id,d,n));
+      reserved.add(window.PaperFocus.example(state,id,d,n,undefined,i=>i!==prior&&operation(id,i)===op));
+    }
+    const review=state.reviews?.[id];
+    if(review){
+      reserved.add(review.sourceItem);reserved.add(review.lastItem);
+      for(const i of review.used||[])reserved.add(i);
+      if(Number.isInteger(review.due))reserved.add(bank.pick(state,id,Math.max(review.due,today),n));
+    }
+    const key=item=>item?.prompt?.replace(/\s+/g,' ').trim();
+    const seen=new Set(Array.from(reserved,i=>key(items[i])));
+    return items.filter((item,i)=>{
+      if(item.format!=='choice'||operation(id,i)!==op||!key(item)||seen.has(key(item)))return false;
+      seen.add(key(item));
+      return true;
+    });
   }
   // Both the public example link and private practice use these stable IDs.
   // The teacher bundle needs only the mapping, never a learner profile.
-  return Object.freeze({pick,resume,recent,related,accept,evidence});
+  return Object.freeze({pick,resume,recent,related,accept,evidence,examples});
 })();

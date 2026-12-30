@@ -1162,7 +1162,7 @@
     const box=add(host,'div','paper-check check-'+place+(good?' checked':''));
     if(place==='book'){
       add(box,'span','',(programming?'Daily three · ':'')+name+' · '+label);
-      return;
+      return report;
     }
     const title=place==='finish'?name:'Daily three · '+name;
     add(box,'strong','',title);
@@ -1192,10 +1192,26 @@
       const entry=refreshPapers;
       const refresh=window.G12Homework.mistakes(wrap,{add,button,open:openG12,total,other,report:report('work'),
         practice:(row,data,q)=>{
-          offerExample(row,q,{refresh:refreshQuick,review:()=>openG12({id:q.id,version:data.version,book:true})});
           const skill=window.G12Focus.recent(data,q,state,day());
-          if(skill!==null)paperCheck(row,skill,data.returnedDay,'book',undefined,
-            window.G12Week.items.findIndex(item=>item.id===q.id)+1);
+          const number=window.G12Week.items.findIndex(item=>item.id===q.id)+1;
+          const report=skill!==null&&paperCheck(row,skill,data.returnedDay,'book',undefined,number);
+          if(!Number.isInteger(report?.operation)){
+            offerExample(row,q,{refresh:refreshQuick,review:()=>openG12({id:q.id,version:data.version,book:true})});
+            return;
+          }
+          const owner=window.ClassCloud.code,profile=state,date=day();
+          const choices=()=>window.G12Focus.examples(state,skill,number,report,date,skillFor(skill).items);
+          if(!choices().length)return;
+          const line=add(row,'div','recall-link');
+          const start=button(line,'','Practise this skill',()=>{
+            if(!start.isConnected||state!==profile||window.ClassCloud?.code!==owner||date!==day())return;
+            const items=choices();
+            if(!items.length){start.hidden=true;return;}
+            const index=(nextExamples.get('skill/'+skill)??0)%items.length;
+            warmup(skill,index,'mistakes',{items,dailyExample:true});
+          });
+          start.setAttribute('aria-haspopup','dialog');
+          start.setAttribute('aria-label','Practise '+(window.GuestNetworks.choiceLabel?.(skill,report.operation)||skillFor(skill).name)+' for Q'+number);
         }});
       window.P3Round?.mount(wrap,{state,save,today:day,report:report('round')});
       const reportCards=report('cards');

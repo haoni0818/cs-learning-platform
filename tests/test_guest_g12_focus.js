@@ -129,6 +129,51 @@ test('setter checks repair each missed or assisted operation on two different ex
   }finally{window.GuestNetworks=original;}
 });
 
+test('Week 1 quick practice stays on the missed operation and protects pending prompts',()=>{
+  const net=window.GuestNetworks,recall=window.GuestRecall;
+  try{
+    const held=new Set(),bank=Array.from({length:20},(_,i)=>({format:'choice',prompt:'Example '+i}));
+    window.GuestNetworks={...net,variantCount:()=>20,programmingOperation:(_,i)=>i%4};
+    window.GuestRecall={...recall,chapterHolds:()=>held};
+    const s=progress(),g=grade({log:3});
+    s.days=[101];s.recent={86:3};
+    s.logs[101]=[{id:86,index:3,total:1,correct:false,hintUsed:false}];
+    const report=window.G12Focus.evidence(s,86,100,103,2);
+    const next=pick(g,s,103,plan).index;
+    const examples=(n=2,r=report)=>Array.from(window.G12Focus.examples(s,86,n,r,103,bank),t=>bank.indexOf(t));
+    const before=JSON.stringify([s,g,bank]);
+    const fresh=examples();
+    assert.ok(fresh.length>=2);
+    assert.ok(fresh.every(i=>[7,11,15,19].includes(i)&&i!==next));
+    assert.deepEqual(examples(3),[]);
+    assert.deepEqual(examples(2,{status:'none'}),[]);
+    assert.equal(JSON.stringify([s,g,bank]),before);
+    const [paused,duplicate,...rest]=fresh;
+    s.sessions.daily={ids:[60,86,64],pos:0,variants:{86:paused}};
+    bank[duplicate].prompt='  '+bank[paused].prompt+'  ';
+    assert.deepEqual(examples(),rest);
+    rest.forEach(i=>held.add(i));
+    assert.deepEqual(examples(),[]);
+    held.clear();
+    s.sessions.daily={ids:[60,86,64],pos:1,item:paused};
+    s.checkSeen={86:rest};
+    assert.deepEqual(examples(),[]);
+  }finally{window.GuestNetworks=net;window.GuestRecall=recall;}
+});
+
+test('a later success on a second skill cannot hide an unresolved Week 1 operation',()=>{
+  const net=window.GuestNetworks;
+  try{
+    const s=progress(),g=grade({book:4});
+    s.days=[101,102];
+    s.logs[101]=[{id:84,index:0,total:1,correct:true,hintUsed:true}];
+    s.logs[102]=[{id:85,index:1,total:1,correct:true,hintUsed:false}];
+    assert.equal(recent(g,items[0],s,103),85);
+    window.GuestNetworks={...net,variantCount:()=>20,programmingOperation:(_,i)=>i%4};
+    assert.equal(recent(g,items[0],s,103),84);
+  }finally{window.GuestNetworks=net;}
+});
+
 test('clause identification and rule construction do not share recall credit',()=>{
   const s=progress(),g=grade({clauses:0,rules:0});
   s.reviews={88:{due:108},90:{due:108}};
