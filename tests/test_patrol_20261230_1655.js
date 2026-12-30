@@ -30,7 +30,8 @@ test('search boxes match full-width queries typed with a Chinese IME', () => {
   for (const [file, pattern] of [
     [guest('concept-book.js'), /clean\(search\.value\)\.normalize\('NFKC'\)/],
     [guest('paper-card-teacher.js'), /search\.value\.trim\(\)\.normalize\('NFKC'\)/],
-    [school('paper-filter.js'), /f\.kw\.normalize\('NFKC'\)/],
+    // 18:25 patrol: keyword folding moved into normKw (still NFKC).
+    [school('paper-filter.js'), /normKw = s => String\(s \?\? ''\)\.normalize\('NFKC'\)/],
     [school('study-map.js'), /' ch'\+row\.chapter\)\.normalize\('NFKC'\)/],
     [guest('past-papers.js'), /words=value=>value\.normalize\('NFKC'\)/],
     [guest('personal-review.js'), /words=s=>s\.normalize\('NFKC'\)/],

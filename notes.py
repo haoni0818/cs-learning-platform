@@ -7,7 +7,6 @@ guest build. cn (teacher rationale) is stripped for everyone here;
 card answers are withheld until the student reveals after attempting
 the self-check question.
 """
-import copy
 import json
 import os
 from pathlib import Path
@@ -31,19 +30,15 @@ def load(chapter):
 
 def public(data):
     """Student view: no cn, no card or retrieval-check answers."""
-    out = copy.deepcopy(data)
-    for section in out.get('sections', []):
-        # Strip at every level, not just cards, so a future import shape
-        # cannot leak teacher rationale or answers to students.
-        section.pop('cn', None)
-        section.pop('answer', None)
-        for card in section.get('cards', []):
-            card.pop('cn', None)
-            card.pop('answer', None)
-        for check in section.get('checks', []):
-            check.pop('cn', None)
-            check.pop('answer', None)
-    return out
+    # Strip recursively at every level, not just the known
+    # section/card/check shape, so a future import shape cannot leak
+    # teacher rationale or answers to students.
+    if isinstance(data, dict):
+        return {key: public(value) for key, value in data.items()
+                if key not in ('cn', 'answer')}
+    if isinstance(data, list):
+        return [public(value) for value in data]
+    return data
 
 
 def answer_for(data, card_id):
