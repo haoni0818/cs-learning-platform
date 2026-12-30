@@ -288,8 +288,8 @@ window.OOPPractice=(()=>{
       if(weekly.length){
         const extra=add(panel,'details','oop-weekly');
         const count=weekly.filter(t=>read(t).best===t.tests.length).length;
-        add(extra,'summary','','Weekly practice · '+count+' / '+weekly.length+' passed at least once');
-        add(extra,'p','oop-note','Optional practice. Submit assigned work from Homework.');
+        add(extra,'summary','','Weekly practice · '+count+' / '+weekly.length+' passed');
+        add(extra,'p','oop-note','Optional. Your best results count here. Submit assigned work in Homework.');
         extra.open=weekly.includes(recent);
         rows(add(extra,'div','oop-paths'),weekly);
       }
