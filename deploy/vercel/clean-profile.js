@@ -74,6 +74,7 @@ window.CleanProfile = (() => {
       if (practice && (!int(m.via,16) || !m.via)) continue;
       const row = {index:m.index,corrected:m.corrected};
       if (practice) row.via = m.via;
+      if (practice && (m.via & 4) && own(m,'quickCheck')===true) row.quickCheck=true;
       if (practice && id<24 && window.RepairCoach?.valid(id,m.index,own(m,'repair'))) row.repair=m.repair;
       result.push(row);
     }

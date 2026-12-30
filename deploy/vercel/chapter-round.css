@@ -45,6 +45,10 @@ dialog.cc-dialog::backdrop{background:#0a312f88}
   border-radius:13px;background:var(--leaf);box-shadow:0 3px #07503f;color:white;font-weight:700
 }
 .cc-dialog button:disabled{cursor:default;background:#e4ebe7;color:#526962;box-shadow:none}
+.cc-dialog button.cc-book{
+  display:block;width:100%;min-height:44px;margin-top:6px;padding:8px;
+  color:var(--leaf);font-weight:700;background:transparent;box-shadow:none
+}
 @media(hover:hover){
   .mm-topics>button.cc-start:hover,.cc-dialog button.cc-close:hover{background:#d7efe4}
   .cc-dialog :is(.cc-check,.cc-next,.cc-retry,.cc-again):enabled:hover{background:#075b49}

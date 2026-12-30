@@ -11,7 +11,7 @@ const [first,advanced]=JSON.parse(execFileSync(process.env.PYTHON||
 ],{cwd:root,encoding:'utf8',maxBuffer:8*1024*1024}));
 const window={};
 for(const name of ['as-hardware-bank','as-processor-bank','g11-theory','g11-algorithms','g11-extension',
-  'exam-points','networks','recall','paper-focus','chapter-bank']){
+  'exam-points','networks','recall','paper-focus','chapter-bank','chapter-round','week-one','clean-profile']){
   const source=read('deploy/vercel/'+name+'.js')
     .replace('/*NETWORK_TOPICS*/[]',()=>JSON.stringify(advanced))
     .replace('/*EXAM_BANK*/null',()=>read('bank_data/exam_points_v1.json'));
@@ -22,6 +22,41 @@ const {GuestNetworks:net,GuestRecall:recall,ChapterBank:{build},ChapterCheck:{pl
 const topics=first.concat(net.topics),day=21000;
 const item=(id,i)=>topics[Math.floor(id/4)].skills[id%4].items[i];
 const plain=value=>JSON.parse(JSON.stringify(value));
+
+test('a quick check feeds Mistakes across courses, only an exact retry repairs the original',()=>{
+  for(const chapter of [1,2,19]){
+    const first=build({topics,chapter,day}).items[0];
+    const id=first.skill,record=window.ChapterRound.record;
+    const state={days:[],sessions:{},recent:{},tries:{},cards:{},passed:{}};
+    record(state,first,false,undefined,day);
+    const stored=window.CleanProfile.copy(state);
+    assert.deepEqual(plain(stored.skillMisses[id]),[{index:0,via:4,quickCheck:true,corrected:false}]);
+    assert.equal(stored.recent[id],0);
+    assert.equal(recall.book(stored,day).find(r=>r.id===id).status,'extra');
+    assert.ok(build({topics,state:stored,chapter,day}).weak.includes(id));
+    record(stored,{skill:id,variant:1},true,undefined,day);
+    assert.equal(stored.skillMisses[id][0].corrected,false);
+    record(stored,first,true,undefined,day);
+    assert.equal(stored.skillMisses[id][0].corrected,true);
+    assert.equal(stored.skillMisses[id][0].quickCheck,true);
+    assert.equal(recall.queue(stored,day).length,0);
+    assert.deepEqual(plain(stored.days),[]);
+    assert.deepEqual(plain(stored.tries),{});
+    assert.deepEqual(plain(stored.passed),{});
+    assert.equal(recall.wins(stored,id).length,0);
+  }
+});
+
+test('a chapter miss keeps an in-flight daily variant and the existing error source',()=>{
+  const daily={day,ids:[0,1,2],item:5,pos:0,results:[]};
+  const state={sessions:{daily},recent:{0:3}};
+  recall.remember(state,0,0,false,1);
+  window.ChapterRound.record(state,{skill:0,variant:0},false,undefined,day);
+  assert.equal(state.skillMisses[0].length,1);
+  assert.equal(state.skillMisses[0][0].via,5);
+  assert.equal(state.recent[0],3);
+  assert.deepEqual(state.sessions.daily,{day,ids:[0,1,2],item:5,pos:0,results:[]});
+});
 
 test('all real chapter prompts map back to the same skill and variant, with no solution data',()=>{
   const totals=[370,120,84,84,60,60,45,84,42,69,45,54,21,21,21,21,21,27,9,45];

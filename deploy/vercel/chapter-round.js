@@ -50,7 +50,21 @@ window.ChapterRound=(()=>{
     }
     return changed;
   }
-  function mount(host,{chapter,topics,state,add,button,save,day,terms,networks,coach,check,daily}){
+  // Reuse the existing optional-practice channel. An exact correction
+  // can close a miss, but passing another variant cannot rewrite it.
+  function record(state,{skill,variant},right,repair,today){
+    const recall=window.GuestRecall;
+    recall.remember(state,skill,variant,right,4,repair);
+    if(right)return;
+    const miss=state.skillMisses?.[skill]?.find(m=>m.index===variant);
+    if(!miss)return;
+    miss.quickCheck=true;
+    // Nudge a future practice pick to a different variant without changing
+    // a live session, a due question, a teacher's check or any mastery wins.
+    const reserved=Object.values(state.sessions||{}).some(s=>s?.day===today&&s.ids?.includes(skill));
+    if(!reserved&&!state.reviews?.[skill])(state.recent??={})[skill]=variant;
+  }
+  function mount(host,{chapter,topics,state,add,button,save,day,terms,networks,coach,check,daily,review}){
     const {plan,summary}=window.ChapterCheck;
     const load=()=>{
       const today=day();
@@ -104,7 +118,11 @@ window.ChapterRound=(()=>{
       bank=load();
       dialog=add(host,'dialog','cc-dialog');
       dialog.setAttribute('aria-label','Chapter '+chapter+' quick check');
-      dialog.onclose=()=>{dialog.remove();launch.focus({preventScroll:true});};
+      const current=dialog;
+      current.onclose=()=>{
+        current.remove();
+        if(current===dialog&&launch.isConnected)launch.focus({preventScroll:true});
+      };
       if(!first)begin(false);
       else if(refresh(active(),bank,retry?first.items:[]))persist();
       dialog.showModal();paint();
@@ -128,20 +146,29 @@ window.ChapterRound=(()=>{
       el.focus({preventScroll:true});
     }
     function finish(run){
-      const {correct,total,missedTopics,missedSkills}=report(run);
+      const {correct,total,missedSkills}=report(run);
       frame('div',retry?'Follow-up':'Quick check',total,total);
       body.classList.add('cc-result');
       focus(add(body,'h2','cc-score',correct+' / '+total+' correct'));
       if(retry)add(body,'p','cc-note','First check · '+report(first).correct+' / '+first.items.length);
-      if(missedTopics.length){
-        add(body,'p','cc-description','Revisit these topics');
+      if(missedSkills.length){
+        add(body,'p','cc-description','What to practise');
         const ul=add(body,'ul','cc-missed');
-        for(const name of missedTopics)add(ul,'li','',name);
+        for(const skill of missedSkills){
+          const pos=run.items.findIndex(row=>row.skill===skill);
+          const name=topics[Math.floor(skill/4)].skills[skill%4].name||run.items[pos].topic;
+          add(ul,'li','','Q'+(pos+1)+' · '+name);
+        }
       }else add(body,'p','cc-description',retry?'You got every follow-up right.':'You got every question right.');
       bank=load();
       const n=!retry&&missedSkills.length?select(true).length:0;
       if(n)button(body,'cc-retry','Try '+n+' similar '+(n===1?'question':'questions'),()=>{if(begin(true))paint();});
       else if(select(false).length)button(body,'cc-again','Start another check',()=>{if(begin(false))paint();});
+      const missed=[run,...(retry?[first]:[])].flatMap(r=>r.items.filter((q,i)=>!r.results[i]));
+      const original=missed.find(q=>state.skillMisses?.[q.skill]?.some(m=>m.index===q.variant&&!m.corrected));
+      if(original&&review)button(body,'cc-book','View in Mistakes',()=>{
+        dialog.close();review(original.skill,original.variant);
+      });
     }
     function paint(answer){
       const run=active();
@@ -192,13 +219,15 @@ window.ChapterRound=(()=>{
         if(!form.isConnected||run.feedback)return;
         let raw,right;
         try{
-          raw=choice?networks.read(form,item):input.value;
+          raw=choice?networks.read(form,item):coach.normalise(item,input.value);
           right=check(item,raw);
         }catch(err){message.textContent=err.message;return;}
+        const repair=!right&&!choice?coach.match(skill,variant,raw):undefined;
+        record(state,run.items[pos],right,repair,day());
         run.results.push(right);run.feedback=true;persist();paint(raw);
       };
       focus(title);
     }
   }
-  return Object.freeze({clean,mount,refresh});
+  return Object.freeze({clean,mount,refresh,record});
 })();
