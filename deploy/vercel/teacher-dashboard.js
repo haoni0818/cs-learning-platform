@@ -224,6 +224,7 @@ window.TeacherDashboard=(()=>{
           api.reset();el('weekly-teacher').open=true;
           const entry=selectedWeek?{key:selectedWeek.key}:undefined;
           if(course==='g11'&&selectedWeek?.revision)entry.revision=selectedWeek.revision;
+          if(selectedWeek?.reviewItem)entry.reviewItem=selectedWeek.reviewItem;
           api.start(course,entry);
           selectedWeek=null;
         }
@@ -434,36 +435,85 @@ window.TeacherDashboard=(()=>{
     if(key==='mastery')hint(card,weeks.filter(w=>w.checked).map(w=>'W'+w.week+' '+ratio(w.demonstrated,w.checked)).join('  ·  '));
     if(weeks.some(w=>w.checksUnavailable))hint(card,'Some in-class checks could not be loaded.');
   }
-  // Only the private class overview gets this prompt. Opening a week uses
-  // the normal teacher route, never a projector or a learner's submission.
+  // These labels describe the printed tasks in paper-parts.js. They do not
+  // claim that any one subpart accounted for the lost marks.
+  const firstTopics={
+    '9618_s24_13_q1':'Hexadecimal, overflow and character codes',
+    '9618_w22_13_q9':'Hexadecimal, denary and BCD',
+    '9618_w23_12_q3':'Storage units, two’s complement and BCD',
+    '9618_s25_12_q2':'Binary, hexadecimal and 8-bit ranges',
+    '9618_s22_11_q1':'Storage units and binary addition',
+    '9618_s23_12_q4':'One’s complement and logical shifts',
+    '9618_s26_13_q6':'Number matching and binary addition',
+    '9618_w25_11_q1':'BCD and 8-bit addition'
+  };
+  function gapLabel(w,g){
+    const marks=Number.isInteger(g.max)&&g.max>0?word(g.max,'mark'):'';
+    if(w.week!==1)return marks;
+    const index=g.question-1;
+    if(w.course==='g12'){
+      const item=window.G12Week?.items[index];
+      return item?.marks===g.max&&item?.topic?[item.topic,item.title,marks].filter(Boolean).join(' · '):marks;
+    }
+    const id=Object.keys(window.ClassCloud.paperMaxima||{})[index];
+    if(!Object.hasOwn(firstTopics,id)||window.ClassCloud.paperMaxima[id]!==g.max)return marks;
+    return [firstTopics[id],window.G11Plan?.label(id),marks].filter(Boolean).join(' · ');
+  }
+  // A custom sheet can change every question without changing the title.
+  // Use a recognised title only as context for the entire week.
+  function weekLabel(w){
+    const plan=w.course==='g11'&&window.G11Plan?.weeks[w.week-1];
+    const title=plan&&plan.title===w.title?plan.title:
+      Object.values(window.Weekly?.focuses?.[w.course]||{}).find(title=>title===w.title)||
+      window.WeeklyCodeBank?.list(w.course).find(item=>item.title===w.title)?.title;
+    return [w.year,'Week '+w.week,title].filter(Boolean).join(' · ');
+  }
+  // Only visit already-rendered Week 1 controls. Do not click an answer,
+  // load original images or select a student on the teacher's behalf.
+  function openReview(week){
+    if(!live()||page!=='overview'||person||week.course!==course||locked())return;
+    const reviewItem=week.gaps[0].question;
+    go('homework',null,{key:week.key,week:week.week,reviewItem});
+    if(week.week!==1)return;
+    const junior=course==='g11';
+    const panel=junior?el('paper-insights'):el('g12-teacher')?.querySelector('.g12-preview');
+    if(!panel||panel.hidden)return;
+    const target=junior?panel.querySelector('[data-assignment-item="'+reviewItem+'"]'):
+      panel.querySelectorAll('details')[reviewItem-1];
+    if(!target)return;
+    panel.open=true;
+    if(!junior)target.open=true;
+    (junior?target:target.querySelector('summary'))?.focus({preventScroll:true});
+    target.scrollIntoView({block:'center'});
+  }
   function reteach(rows){
     const weeks=rows.filter(w=>w.course===course&&w.graded>=2&&w.gaps?.length).reverse();
     if(!weeks.length)return;
     let week=weeks.find(w=>w.key===reviewKey)||weeks[0];
-    const card=section(reports,'5-minute review · '+course.toUpperCase(),'Open homework',()=>{
-      if(live()&&page==='overview'&&!person&&week.course===course&&!locked())go('homework',null,week);
-    });
+    const card=section(reports,'5-minute review · '+course.toUpperCase(),'Open homework',()=>openReview(week));
     card.classList.add('td-reteach');
-    const label=w=>w.year+' · Week '+w.week;
     const picker=weeks.length>1?add(card,'select'):null;
     if(picker){
       picker.setAttribute('aria-label','Homework weeks with shared gaps');
-      for(const w of weeks)add(picker,'option','',label(w)).value=w.key;
+      for(const w of weeks)add(picker,'option','',weekLabel(w)).value=w.key;
       picker.value=week.key;
       picker.onchange=()=>{
         const next=weeks.find(w=>w.key===picker.value);
         if(!next||next.course!==course)return;
         week=next;reviewKey=week.key;show();
       };
-    }else add(card,'strong','',label(week));
+    }else add(card,'strong','',weekLabel(week));
     const summary=add(card,'div');
     summary.setAttribute('aria-live','polite');
     function show(){
       summary.replaceChildren();
+      card.querySelector('button').setAttribute('aria-label','Open homework at Q'+week.gaps[0].question);
       for(const gap of week.gaps){
         const line=add(summary,'div','td-row td-measure');
         add(line,'strong','','Q'+gap.question);
-        add(line,'span','',gap.below+' of '+week.graded+' students lost marks');
+        const label=gapLabel(week,gap);
+        if(label)add(line,'span','td-question-label',label);
+        add(line,'span','td-loss-count',gap.below+' of '+week.graded+' students lost marks');
       }
       hint(summary,week.graded+' of '+week.submitted+' latest submissions graded. '+
         'Most common first. At least two students per question.');

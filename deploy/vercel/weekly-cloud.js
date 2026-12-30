@@ -442,7 +442,7 @@ function weekly(course){
           }
           return {code:roster.get(uid),version,mark,demonstrated:checks?.get(uid)??null};
         });
-        return {...s,total:W.total({maxima}),received,checksUnavailable:checks===null,
+        return {...s,total:W.total({maxima}),maxima,received,checksUnavailable:checks===null,
           sharedBelow:below.map(n=>n>=2?n:null)};
       }catch{
         // A single unavailable week is a gap in the chart, never a zero.

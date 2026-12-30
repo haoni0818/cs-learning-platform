@@ -66,7 +66,7 @@ window.WeeklyTeacher=(()=>{
       if(entry?.python&&course==='g12')return pythonTasks(all);
       if(entry?.bank)return browse(all);
       const selected=entry&&all.find(s=>W.key(s)===entry.key);
-      if(selected)return open(selected,entry.code,entry.review);
+      if(selected)return open(selected,entry.code,entry.review,{},entry.reviewItem);
       if(course==='g11'&&entry?.revision){
         const plan=window.G11Plan?.draft(entry.revision);
         if(plan&&W.key(plan)===entry.key)return compose(all,'',plan);
@@ -387,7 +387,7 @@ window.WeeklyTeacher=(()=>{
     },true);
   }
 
-  async function open(s,initialCode,review=false,state={}){
+  async function open(s,initialCode,review=false,state={},reviewItem){
     const token=screen();
     const bar=add(host,'div','wk-bar');
     add(bar,'h2','',W.titleOf(s));
@@ -528,8 +528,16 @@ window.WeeklyTeacher=(()=>{
       const preview=add(records,'details','wk-box');
       add(preview,'summary','','Review assigned questions');
       s.questions.forEach((q,i)=>{
-        add(preview,'p','wk-text','Q'+(i+1)+' · '+q);
+        const line=add(preview,'p','wk-text','Q'+(i+1)+' · '+q);
         window.G11Revision?.original(preview,s,i);
+        // An overview link targets the printed prompt, never a submission
+        // or the private original image (which loads only on demand).
+        if(!initialCode&&!review&&reviewItem===i+1&&panel.open){
+          preview.open=true;
+          line.tabIndex=-1;
+          line.focus({preventScroll:true});
+          line.scrollIntoView({block:'center'});
+        }
       });
     }catch{
       if(active(token))note('Could not load this class. Refresh to verify the submissions.',true);

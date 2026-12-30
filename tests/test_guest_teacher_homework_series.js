@@ -76,7 +76,7 @@ test('shared gaps count only the latest graded versions, excluding test accounts
   const complete=await read(),latest=complete.at(-1);
   assert.equal(db.log.length,2*reads);
   assert.equal(latest.graded,2);
-  assert.deepEqual(JSON.parse(JSON.stringify(latest.gaps)),[{question:2,below:2}]);
+  assert.deepEqual(JSON.parse(JSON.stringify(latest.gaps)),[{question:2,below:2,max:4}]);
   assert.doesNotMatch(JSON.stringify(latest.gaps),/CS-|private|marks|version|answers/);
   assert.ok(!JSON.stringify(latest).includes(c)&&!JSON.stringify(latest).includes(preview));
   for(const code of [a,b])assert.equal(filter(complete,code).at(-1).gaps,undefined);
@@ -101,7 +101,7 @@ test('Week 1 follows question order, caps ties at two and uses the same non-prev
     {code:b,version:1,marks:{...marks,first:0}},
     {code:preview,version:1,marks:{...marks,first:0}}];
   const first=(await load({course:'g11'}))[0];
-  assert.deepEqual(JSON.parse(JSON.stringify(first.gaps)),[{question:2,below:2},{question:3,below:2}]);
+  assert.deepEqual(JSON.parse(JSON.stringify(first.gaps)),[{question:2,below:2,max:3},{question:3,below:2,max:5}]);
   assert.equal(first.graded,2);
 });
 
@@ -109,7 +109,7 @@ test('shared gaps are ordered by distinct learners below full marks, with no bla
   const {submit,load}=setup([{uid:'third',code:'CS-FFFFFFFF',course:'g11',role:'student'}]);
   submit(0,2,[0,3]);submit(5,1,[2,3]);
   const latest=async()=>(await load({course:'g11'})).at(-1);
-  assert.deepEqual(JSON.parse(JSON.stringify((await latest()).gaps)),[{question:2,below:3},{question:1,below:2}]);
+  assert.deepEqual(JSON.parse(JSON.stringify((await latest()).gaps)),[{question:2,below:3,max:4},{question:1,below:2,max:2}]);
   submit(5,2,['',2]);
   const malformed=await latest();
   assert.equal(malformed.unavailable,true);

@@ -202,6 +202,21 @@ async function ui(db,who,DateType=Date){
   await settle();
   return {...user,...dom,window};
 }
+test('the teacher overview opens the assigned prompt without selecting any learner',async()=>{
+  const db=fixture(),teacher=await ui(db,3);
+  await teacher.api.publish(sample(),cards);
+  const pupil=await client(db),draft=await pupil.api.save(sample(),1,answers,null);
+  await pupil.api.submit(sample(),1,answers,draft.stamp,help);
+  const api=teacher.window.WeeklyTeacher;
+  api.reset();teacher.panel.open=true;
+  api.start('g11',{key:'2026-w2',reviewItem:2});
+  await settle();
+  const target=teacher.nodes('p').find(n=>n.focused);
+  assert.equal(target?.textContent,'Q2 · Pixel data');
+  assert.equal(target.parent.open,true);
+  assert.equal(teacher.contains('1600 bytes'),false);
+});
+
 test('the two screens publish, submit, return marks, and record a delayed classroom check without changing the mark',async()=>{
   const db=fixture();
   const teacher=await ui(db,3);
