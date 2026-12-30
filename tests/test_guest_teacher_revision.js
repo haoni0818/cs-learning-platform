@@ -94,7 +94,7 @@ test('a class warm-up projects only a public topic ID and counts voluntary share
   const result=(result,day=date)=>({day,result});
   const shares=[
     ...['retry','retry','first'].map(value=>({course:'g11',topics:{stack:result(value),queue:result('corrected')}})),
-    {course:'g11',topics:{stack:result('retry',date-7),trace:result('first'),'bad?private':result('retry')}},
+    {course:'g11',topics:{stack:result('retry',date-7),trace:result('first',date-1),'bad?private':result('retry')}},
     ...[1,2].map(()=>({course:'g12',topics:{stack:result('retry'),floating:result('corrected')}}))
   ];
   let reads=0;
@@ -111,6 +111,8 @@ test('a class warm-up projects only a public topic ID and counts voluntary share
   }
   check('stack',/Stacks 2 of 3 missed when shared/);
   el('class-sidebar').all().find(n=>n.dataset.section==='topics').onclick();
+  assert.match(el('class-reports').all().map(n=>n.textContent).join(' '),/4 students · 7 results · Last 7 days/);
+  assert.ok(el('class-reports').querySelectorAll('svg').some(n=>n.attributes.class==='td-chart'));
   const urls=()=>find('tbody').querySelectorAll('a').map(n=>n.href);
   assert.deepEqual(urls(),['stack','queue','trace'].map(id=>'./?v=99#topic/'+id));
   assert.equal(reads,1);
@@ -205,6 +207,8 @@ test('Topics keeps weekly losses separate from voluntary shares and reuses the s
     assert.equal(reads,loaded);
     assert.equal(find('.td-reteach').querySelector('select').value,'2026-w2');
     assert.match(text(),/Q2 5 marks 2 of 4 students lost marks.*Shared topic results/);
+    assert.match(text(),/1 student · 1 result · .*1 first try · 0 corrected · 0 missed when shared/);
+    assert.ok(!el('class-reports').querySelectorAll('svg').some(n=>n.attributes.class==='td-chart'));
     assert.deepEqual(find('tbody').querySelectorAll('td').map(td=>td.textContent),[1,0,0,'100%']);
     assert.match(text(),/1 student shared voluntarily/);
     assert.doesNotMatch(text(),/private title|CS-/);
