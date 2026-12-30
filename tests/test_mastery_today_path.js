@@ -137,7 +137,7 @@ test('Today opens the current AS lesson or G12 path and leaves required work fir
   const open=study.match(/^  function openPathTopic\(node\)\{[\s\S]*?^  \}/m)[0];
   const build=study.match(/^      const buildTodayList=\(\)=>\{[\s\S]*?^      \};/m)[0];
   const homeworkBySource=new Map([['weekly',{kind:'homework',title:'Weekly homework',id:'week'}]]);
-  for(const [key,planned,chapter,expectedKey] of [[3,null,13,3],[2,null,2,2],[1,4,3,4]]){
+  for(const [key,planned,chapter,expectedKey] of [[3,null,13,3],[3,2,13,3],[2,null,2,2],[1,4,3,4]]){
     const state={chapter:key,sessions:{},days:[]};
     let started,slot,paused;
     const get=vm.runInNewContext(open+'\n'+build+'\nbuildTodayList',{
@@ -164,6 +164,20 @@ test('Today opens the current AS lesson or G12 path and leaves required work fir
     assert.deepEqual(Array.from(get().list,r=>r.kind),['homework','daily']);
     delete window.StudyResume;
   }
+});
+
+test('the optional task follows the map forward, then revisits earlier gaps within the same course',()=>{
+  const {MasteryMap}=load();
+  const path=model([node(1,'Binary','unseen'),node(2,'Networks','delayed'),
+    node(3,'Hardware','completed'),node(13,'Data representation','unseen')]);
+  const pick=()=>MasteryMap.pathCandidate(path,null,{guestFrom:2});
+  assert.equal(pick().pathNode.chapter,3);
+  path.nodes[2].state='independent';
+  assert.equal(pick().pathNode.chapter,1);
+  assert.equal(pick().pathNode,MasteryMap.guestCourse(path,2).current);
+  path.nodes[0].state='delayed';
+  assert.equal(pick(),null);
+  assert.equal(MasteryMap.pathCandidate(path,null,{guestFrom:13}).pathNode.chapter,13);
 });
 
 test('a finished AS path never switches to A2 and missing P3 history is not a recommendation',()=>{

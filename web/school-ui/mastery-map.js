@@ -143,6 +143,20 @@ window.MasteryMap=(()=>{
     const current=nodes.find(n=>RANK[n.state]<3)||null;
     return {chapters:list,nodes,counts,total:nodes.length,current};
   }
+  // Keep both years browsable. Only the current pointer is scoped to the
+  // active course. Older gaps follow the last chapter, never the next year.
+  function guestCourse(model,from,resume){
+    const advanced=from>=13;
+    const course=model.nodes.filter(n=>(n.chapter>=13)===advanced);
+    const pending=course.filter(n=>RANK[n.state]<RANK.independent);
+    const saved=Number.isInteger(resume?.topic)&&pending.find(n=>n.topicIndex===resume.topic);
+    const current=saved||pending.find(n=>n.chapter===resume?.chapter)||
+      pending.find(n=>n.chapter>=from)||pending[0]||null;
+    if(current)return {...model,current};
+    const name=advanced?'A Level':'AS';
+    return {...model,current,completionChapter:course.at(-1)?.chapter??from,
+      completionLabel:course.length?name+' · All practice topics mastered':'No '+name+' practice topics yet'};
+  }
   // Display collapses the five evidence states into three colours
   // (Aaron 2026-12-30): mastered = independent/delayed, learning =
   // completed/corrected, unseen = not started. Data keeps five states.
@@ -207,9 +221,10 @@ window.MasteryMap=(()=>{
   // have no nodes and are skipped. Returns null when there is no
   // model, no topics, or everything is Mastered, so callers fall
   // back to their existing recommendation.
-  function nextOnPath(model,{from=1,to=20}={}){
+  function nextOnPath(model,{from=1,to=20,guestFrom}={}){
     if(!model||!Array.isArray(model.nodes))return null;
-    const node=model.nodes.find(n=>n.chapter>=from&&n.chapter<=to&&displayOf(n.state).key!=='mastered');
+    const node=guestFrom!==undefined?guestCourse(model,guestFrom).current:
+      model.nodes.find(n=>n.chapter>=from&&n.chapter<=to&&displayOf(n.state).key!=='mastered');
     // An unavailable Paper 3 overview is not evidence of an untouched topic.
     if(!node||node.historyUnavailable)return null;
     const entry=(model.chapters||[]).find(c=>c.chapter===node.chapter);
@@ -272,7 +287,7 @@ window.MasteryMap=(()=>{
     add(head,'h2','','Mastery map');
     add(head,'p','mm-summary',model.current?
       'Now: Ch '+model.current.chapter+' '+model.current.name:
-      model.total?'All mastered':'No topics yet');
+      model.total?model.completionLabel||'All mastered':'No topics yet');
     const list=add(wrap,'div','mm-list');
     for(const entry of model.chapters){
       const block=add(list,'div','mm-chapter');
@@ -292,18 +307,19 @@ window.MasteryMap=(()=>{
   // Homepage thumbnail: only the current chapter's bar, so the whole
   // syllabus never looms as one long grey total. Tap to open the map.
   function thumbnail(host,model,{add,button,onOpen}={}){
-    const chapter=model.current?model.current.chapter:20;
+    const chapter=model.current?.chapter??model.completionChapter??20;
     const entry=model.chapters.find(c=>c.chapter===chapter)||model.chapters[0];
     const wrap=button(host,'mm-thumb','',()=>onOpen&&onOpen());
     add(wrap,'span','mm-thumb-title','Mastery map');
     if(entry)chapterBar(wrap,entry,{add,current:true});
     if(model.current)add(wrap,'span','mm-thumb-note',
       'Now: Ch '+model.current.chapter+' '+model.current.name+' · tap for all chapters');
+    else if(model.completionLabel)add(wrap,'span','mm-thumb-note',model.completionLabel);
     wrap.setAttribute('aria-label','Open mastery map'+(entry?
       '. Chapter '+entry.chapter+', '+chapterSummary(entry).proven+' of '+
       entry.nodes.length+' topics mastered':'')+
-      (model.current?'. Now: '+model.current.name:''));
+      (model.current?'. Now: '+model.current.name:model.completionLabel?'. '+model.completionLabel:''));
     return wrap;
   }
-  return {RANK,META,DISPLAY,CHAPTER_NAMES,medianState,guestSkill,buildGuest,buildSchool,chapterSummary,displayOf,nextOnPath,pathCandidate,topicList,render,thumbnail};
+  return {RANK,META,DISPLAY,CHAPTER_NAMES,medianState,guestSkill,buildGuest,guestCourse,buildSchool,chapterSummary,displayOf,nextOnPath,pathCandidate,topicList,render,thumbnail};
 })();

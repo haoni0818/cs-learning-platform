@@ -1691,13 +1691,13 @@
       // pushed back in; no map data falls back to Choose a topic.
       // The map spans both year groups. Follow the lesson or selected
       // course so an optional task cannot switch a G12 learner back to AS.
-      const from=window.MasteryMap&&networks.notesChapter(scope.chapter);
+      const from=window.MasteryMap&&networks.notesChapter(state.chapter===3?3:scope.chapter);
       // With a saved continuation under the map, a second optional topic
       // competes with the exact question the learner can already resume.
       const resuming=window.StudyResume?.find(state,topics,today);
       const pathCandidate=!resuming&&window.MasteryMap?.pathCandidate(
         window.MasteryMap.buildGuest(state,topics,i=>networks.notesChapter(null,i),recall),
-        openPathTopic,{from,to:from>=13?20:12});
+        openPathTopic,{guestFrom:from});
       if(pathCandidate&&Number.isInteger(pathCandidate.pathNode.topicIndex)&&
         (list.length||!daily.allDone))list.push(pathCandidate);
       else if(!resuming&&!done&&!daily.candidate)list.push({kind:'explore',id:'choose-topic',
@@ -1745,8 +1745,7 @@
       };
     }
     completedLinks(today,done,planToday);
-    if(window.MasteryMap&&!step)window.MasteryMap.thumbnail(app,
-      window.MasteryMap.buildGuest(state,topics,i=>networks.notesChapter(null,i),recall),
+    if(window.MasteryMap&&!step)window.MasteryMap.thumbnail(app,studyMap(window.StudyResume?.find(state,topics,today)),
       {add,button,onOpen:()=>{location.hash='#map';}});
     const signedWeek=profiles.cloud&&window.WeeklyGoal;
     if(signedWeek)checkInWeek(today,done||state.sessions.daily?.ids.length||planToday?.ids.length);
@@ -2726,13 +2725,19 @@
     }
   }
   const inActivity=()=>!!(session||homeworkOpen||app.querySelector('.lesson,.first-answer,.oop-space'));
+  function studyMap(resume){
+    const model=window.MasteryMap.buildGuest(state,topics,i=>networks.notesChapter(null,i),recall);
+    const today=day();
+    const scope=state.chapter===3?state:plannedDay(today)?.scope||state;
+    return window.MasteryMap.guestCourse(model,networks.notesChapter(scope.chapter),resume);
+  }
   function openMap(){
     clear();session=null;reset.hidden=true;homeworkOpen=false;renderedDay=day();
     document.title='Mastery map · CS Learning';
     const bar=add(app,'div','head');
     button(bar,'exit','‹ Home',()=>{location.hash='#today';});
     if(window.EvidenceSignal)window.EvidenceSignal.legend(app);
-    window.MasteryMap.render(app,window.MasteryMap.buildGuest(state,topics,i=>networks.notesChapter(null,i),recall),{
+    window.MasteryMap.render(app,studyMap(window.StudyResume?.find(state,topics,day())),{
       add,button,
       // Chapter headings are in-map anchors; picking one returns to the
       // existing chapter practice view (old #chapter-N/#g12 links and
