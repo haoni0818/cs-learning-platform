@@ -33,6 +33,11 @@ button.insight-plant span:first-of-type{text-decoration:underline;text-underline
 .insight-garden p{font-size:13px;color:#426359}
 .insight-score{flex-wrap:wrap}
 .insight-score strong:last-child{color:var(--leaf);font-variant-numeric:tabular-nums}
+.week-insight .insight-fixed{color:var(--leaf);font-weight:650}
+.week-insight .insight-retry:not(.primary){
+  min-height:44px;padding:6px 0;text-align:left;color:var(--leaf);
+  font:inherit;font-weight:650;text-decoration:underline;text-underline-offset:3px;
+}
 .week-insight .insight-gain{margin-top:13px}
 .insight-gain strong{font-size:15px}
 .insight-gain p{margin:0}

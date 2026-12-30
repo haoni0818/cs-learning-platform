@@ -42,8 +42,9 @@ window.GoalRecap = (() => {
     note.setAttribute('role','status');
     // Unsubmitted work is private to this tab. Share a draft only between
     // retries of the exact same question, never with a scored attempt.
-    const clearDraft=draft&&window.PromptDraft?.bind(form,{
-      ...draft,id:row.id,index:row.index,item:row.item,pos:0,submit
+    const ref=typeof draft==='function'?draft(row):draft;
+    const clearDraft=ref&&window.PromptDraft?.bind(form,{
+      ...ref,id:row.id,index:row.index,item:row.item,pos:0,submit
     });
     form.onsubmit = e => {
       e.preventDefault();
@@ -106,7 +107,8 @@ window.GoalRecap = (() => {
     add(summary,'span','',skill.name);
     const status = add(summary,'small',correct?'was-right':fixed?'was-fixed':'was-missed',
       correct?(row.hintUsed?'With hint':'Correct'):fixed?'Corrected':'Missed');
-    if (skill.number) add(detail,'small','recap-note','Practice only · Homework unchanged');
+    if (row.sourceDate) add(detail,'small','recap-note',row.sourceDate+(skill.number?' · Homework unchanged':''));
+    else if (skill.number) add(detail,'small','recap-note','Practice only · Homework unchanged');
     else if (row.scheduled) add(detail,'small','recap-note','Scheduled review');
     const prompt=add(detail,'div','recap-question');
     terms(add(prompt,'p','recap-prompt'),item.prompt);
@@ -187,6 +189,7 @@ window.GoalRecap = (() => {
       if(corrected(row))return question(body,row,options,{fixed:true,expanded:true});
       return corrections(body,options,rows,new Set(),close);
     }
+    if(options.fromWeek&&focus==='fix')return corrections(body,options,rows,new Set(),close);
     const caption = add(body,'div','recap-caption');
     add(caption,'strong','',rows?.length<3?'Daily practice':'Daily three');
     if (!rows?.length) {

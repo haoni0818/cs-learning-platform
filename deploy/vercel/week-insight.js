@@ -58,6 +58,29 @@ window.WeekInsight = (() => {
       unknown:right.length-solo-helped,gain};
   }
 
+  // Only complete, validated Daily logs can supply questions. Take the
+  // latest attempt at each exact prompt, then spread up to three retries
+  // across skills before repeating one. No scores or answers are copied.
+  function corrections(options,days=summary(options).days) {
+    const {state,pending,corrected}=options;
+    const seen=new Map(),skills=new Set(),first=[],rest=[];
+    let fixed=0;
+    for (const {day,total} of days.slice().reverse()) {
+      if (!total) continue;
+      for (const {id,index,correct} of state.logs[day]) {
+        if (!seen.has(id)) seen.set(id,new Set());
+        if (seen.get(id).has(index)) continue;
+        seen.get(id).add(index);
+        if (correct) continue;
+        if (corrected?.({id,index})) { fixed++; continue; }
+        if (!pending(id,index)) continue;
+        (skills.has(id)?rest:first).push({day,id,index});
+        skills.add(id);
+      }
+    }
+    return {batch:first.concat(rest).slice(0,3),fixed};
+  }
+
   function next({state,today,topics,upcoming,daily,card,review,practice,suggestion,change,resume}) {
     const first = upcoming?.find(row=>Number.isInteger(row.due));
     if (daily && !state.days.includes(today)) {
@@ -132,6 +155,13 @@ window.WeekInsight = (() => {
 
   function open(options) {
     const info=summary(options), {today}=options;
+    const {batch,fixed}=options.retry?corrections(options,info.days):{batch:[],fixed:0};
+    const fix=batch.length?{
+      label:'Retry '+batch.length+' missed question'+(batch.length===1?'':'s'),
+      go:()=>options.retry(batch)
+    }:null;
+    const action=next(options);
+    const retryFirst=fix&&action===options.suggestion&&action.retryToday;
     const dialog=add(document.body,'dialog','week-insight');
     const head=add(dialog,'div','insight-head');
     const title=add(head,'div');
@@ -157,6 +187,13 @@ window.WeekInsight = (() => {
       if (info.solo) detail.push(info.solo+(info.solo===1?' without a hint':' without hints'));
       if (info.helped) detail.push(info.helped+(info.helped===1?' with a hint':' with hints'));
       add(body,'p','',['First tries',...detail].join(' · '));
+      if (fixed) add(body,'p','insight-fixed',fixed+' missed question'+(fixed===1?'':'s')+' corrected');
+      if (fix&&!retryFirst) {
+        const retry=add(body,'button','insight-retry',fix.label);
+        retry.type='button';
+        retry.setAttribute('aria-haspopup','dialog');
+        retry.onclick=fix.go;
+      }
       if (info.unknown) add(body,'p','','Hint use unknown for '+info.unknown+' correct '+(info.unknown===1?'answer.':'answers.'));
     }
     if (info.missing) {
@@ -171,13 +208,17 @@ window.WeekInsight = (() => {
       add(gain,'p','','You '+(helped?'used a hint':'missed one')+' on '+weekday(from)+'. '+
         (to===today?'Today':'On '+weekday(to))+' you solved a new question without '+(helped?'one.':'a hint.'));
     }
-    const action=next(options);
     const cta=add(body,'div','insight-next');
-    if (action.note) add(cta,'strong','',action.note);
-    const go=add(cta,'button','primary',action.label);
+    if (action.note&&!retryFirst) add(cta,'strong','',action.note);
+    const go=add(cta,'button','primary',retryFirst?fix.label:action.label);
     go.type='button';
+    if(retryFirst){
+      go.classList.add('insight-retry');
+      go.setAttribute('aria-haspopup','dialog');
+    }
     go.onclick=()=>{
       if (!dialog.open) return;
+      if (retryFirst) return fix.go();
       dialog.close();
       action.go();
     };
@@ -185,5 +226,5 @@ window.WeekInsight = (() => {
     dialog.showModal();
     return dialog;
   }
-  return Object.freeze({open,summary,next});
+  return Object.freeze({open,summary,next,corrections});
 })();
