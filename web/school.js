@@ -307,8 +307,9 @@ function buildAttempt(row) {
   text(head,'h3','My answer');
   head.title=row.question_id;
   const date = new Date(row.created_at);
-  const stamp=text(head,'time',date.toLocaleString('en-GB',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'}));
-  if(!Number.isNaN(date.getTime()))stamp.dateTime=date.toISOString();
+  const valid=!Number.isNaN(date.getTime());
+  const stamp=text(head,'time',valid?date.toLocaleString('en-GB',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',timeZone:'Asia/Shanghai'}):'');
+  if(valid)stamp.dateTime=date.toISOString();
   const answer = text(card,'details','');
   answer.className='attempt-answer';
   const source=navigation.describe({id:row.question_id}).label;

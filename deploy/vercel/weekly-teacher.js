@@ -288,9 +288,10 @@ window.WeeklyTeacher=(()=>{
     const grid=add(host,'div','wk-grid');
     const now=new Date(Date.now()+28800000);
     const year=field(grid,'School year starts in','input',String(now.getUTCFullYear()-(now.getUTCMonth()<7?1:0)));
-    const weeks=all.filter(s=>s.year===Number(year.value));
-    const week=field(grid,'Week number','input',String(1+Math.max(1,...weeks.map(s=>s.week))));
+    const nextWeek=y=>String(Math.min(53,1+Math.max(1,...all.filter(s=>s.year===y).map(s=>s.week))));
+    const week=field(grid,'Week number','input',nextWeek(Number(year.value)));
     year.type=week.type='number';year.min=2025;year.max=2099;week.min=2;week.max=53;
+    year.onchange=()=>{week.value=nextWeek(Number(year.value));};
     const title=field(host,'Title','input',first?W.focuses[course][first]||C.get(course,first).title:example.title,90);
     const options=add(host,'div','wk-grid');
     const due=field(options,'Due date · 23:59 Shanghai (optional)','input');due.type='date';

@@ -227,7 +227,7 @@ window.PaperCardShelf=(()=>{
         const row=add(group,'article','mistake memory-miss');
         const line=add(row,'div','book-line'),copy=add(line,'div');
         add(copy,'strong','',card.front);
-        add(copy,'span','book-date','Ch. '+chapterOf(card)+' · '+when(prior(state,card.id).due));
+        add(copy,'span','book-date','Ch. '+Number(chapterOf(card))+' · '+when(prior(state,card.id).due));
         const retry=button(line,'small-btn','Recall',()=>load(card.id));
         retry.setAttribute('aria-label','Recall · '+card.front);
         retry.setAttribute('aria-haspopup','dialog');
@@ -255,7 +255,7 @@ window.PaperCardShelf=(()=>{
         const filter=add(bar,'select','paper-shelf-filter');
         filter.setAttribute('aria-label','Choose a chapter');
         add(filter,'option','','All chapters').value='all';
-        for(const c of chapters)add(filter,'option','','Chapter '+c).value=c;
+        for(const c of chapters)add(filter,'option','','Chapter '+Number(c)).value=c;
         filter.value=chapter;
         // Build choices solely from the teacher's current publication.
         const topics=add(bar,'select','paper-shelf-topics');
