@@ -63,10 +63,14 @@ window.AttemptHistory=(()=>{
     const diff=changes(now,prior);
     const delta=now.value-prior.value;
     const key=JSON.stringify([prior.id,prior.source,prior.value,now.source,now.value,now.max,diff]);
-    if(view.comparison?.key===key)return;
+    // The panel shows the current score, so it follows the delayed reveal
+    // in the staged feedback below it (school.js scoreStage unhides it).
+    const revealed=!!view.outcome.querySelector(':scope > .fb-stage .fb-score-box:not([hidden])');
+    if(view.comparison?.key===key){view.comparison.panel.hidden=!revealed;return;}
     view.comparison?.panel.remove();
     const panel=document.createElement('div');
     panel.className='grade-compare';
+    panel.hidden=!revealed;
     view.outcome.before(panel);
     view.comparison={key,panel};
     const heading=text(panel,'div','');
