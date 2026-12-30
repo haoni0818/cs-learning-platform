@@ -368,6 +368,66 @@ async def _read(db, tenant, learner, summary=False, warmup=False, networks=False
     return result
 
 
+def classify(entry, day):
+    """One teacher-facing state per scheduled check. Pure; no new evidence.
+
+    Priority keeps the queue quiet: only a failed check or one left undone
+    past its due week needs the teacher. A check due this week is pending,
+    a passed check waiting for its next stage is evidence, and a corrected
+    mistake with no check yet is simply scheduled. During a holiday _entry
+    reports waiting, so nothing here can turn overdue inside the break.
+    """
+    if entry["last_correct"] is False:
+        return "failed"
+    monday = day - timedelta(days=day.weekday())
+    if entry["status"] == "due":
+        return "overdue" if entry["due_on"] < monday else "due"
+    if entry["status"] == "kept" or entry["last_correct"] is True:
+        return "passed"
+    return "scheduled"
+
+
+async def teacher_queue(db, tenant, state):
+    """Verification states for the teacher's own class, minimal fields only.
+
+    Reuses the same derived schedule as the student notebook; no answers,
+    prompts or learner ids leave the server. Rows are keyed by the opaque
+    roster view the diagnostics report already uses, and the local-slot
+    visibility rule matches diagnostics exactly.
+    """
+    from student_accounts import account_slot
+    day = await db.fetchval(TODAY_SQL)
+    names = getattr(state, "local_names", {})
+    slots = getattr(state, "local_slots", None)
+    allowed = None if slots is None else [
+        key[1] for key in slots if key[0] == tenant and key in names
+    ]
+    roster = await db.fetch("""
+        SELECT p.learner_id FROM school_revision_profiles p
+        WHERE p.tenant_id=$1 AND ($2::text[] IS NULL OR p.learner_id=ANY($2))
+        ORDER BY p.learner_id""", tenant, allowed)
+    rows = []
+    for member in roster:
+        learner = member["learner_id"]
+        view = account_slot(tenant, learner) if slots is None else slots[tenant, learner]
+        sources, history = await _state(db, tenant, learner, day)
+        for key, source in sources.items():
+            entry = _entry(key, source, history.get(key), day)
+            rows.append(dict(
+                view=view,
+                label=entry["label"] if entry["source"] == "paper"
+                      or entry["label"] == entry["topic"]
+                      else entry["topic"] + " · " + entry["label"],
+                state=classify(entry, day),
+                stage=entry["stage"],
+                due_on=entry["due_on"],
+                last_on=entry["last_on"],
+            ))
+    order = {"failed": 0, "overdue": 1, "due": 2, "scheduled": 3, "passed": 4}
+    rows.sort(key=lambda r: (order[r["state"]], r["due_on"] or date.max, r["label"]))
+    return dict(day=day, holiday=_in_holiday(day), rows=rows)
+
+
 def _stale():
     return HTTPException(409,"Review schedule updated. Return to Mistakes.")
 
@@ -576,6 +636,19 @@ async def _check(db, tenant, learner, body):
           tenant,learner,body.request_id,topic,skill,source["request_id"],source["day"],
           view["day"],variant,correct,stage,digest,code)
     return _result(topic,skill,view["day"],q,correct,stage,code)
+
+
+def teacher_routes(teacher,budget):
+    router = APIRouter()
+
+    @router.get("/v1/teacher/verification-queue")
+    async def verification_queue(request:Request,who=Depends(teacher)):
+        await budget(request,who,"teacher-verification-queue",60)
+        state=request.app.state
+        async with state.pool.acquire() as db, db.transaction(isolation="repeatable_read",readonly=True):
+            return await teacher_queue(db,who["tenant_id"],state)
+
+    return router
 
 
 def routes(student,budget):

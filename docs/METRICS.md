@@ -60,6 +60,19 @@ the break, a due date inside it moves to the first Monday after
 (2027-02-15), nothing counts as overdue, and the weekly goal shrinks by
 the holiday days in that week.
 
+Teacher verification queue (school surface, Class insights →
+Verification): `GET /v1/teacher/verification-queue` derives each
+student's check states from the same recall schedule the student sees —
+`failed` (latest check wrong) and `overdue` (undone past its due week)
+are the only states shown open; `due`, `scheduled` and `passed` stay
+folded. Rows carry only the opaque roster view, a topic/skill label,
+state, stage and due/last-check dates — no answers, prompts or learner
+ids, no ranking, and no new collection (metrics stay off by default).
+Parity debt: the class (Firebase) teacher dashboard has no per-student
+verification source — guest/class recall state is device-local and topic
+shares are anonymous by design — so the queue is school-surface only
+until a class-level sharing decision is made.
+
 Not wired yet: `return_after_gap` and
 `due_backlog_snapshot` need a server-side/class-level source decision
 (lag definition, gap definition, headcount source) before any client

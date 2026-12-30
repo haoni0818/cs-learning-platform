@@ -93,3 +93,47 @@ class Recall(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(board["reviewed_today"],1)
                 self.assertEqual(board["items"][0]["review"]["worked"],item.explanation)
         self.assertEqual(await self.db.fetchval("SELECT COUNT(*) FROM school_recall_checks"),4)
+
+
+class TeacherQueueClassify(unittest.TestCase):
+    # Wednesday 2026-12-30; this week's Monday is 2026-12-28.
+    day = date(2026, 12, 30)
+
+    def entry(self, **kw):
+        base = dict(status="waiting", due_on=date(2027, 1, 4),
+                    last_correct=None, stage=0)
+        return {**base, **kw}
+
+    def test_states(self):
+        c = recall.classify
+        self.assertEqual(c(self.entry(last_correct=False), self.day), "failed")
+        # A failure stays attention even when its next check is due again.
+        self.assertEqual(c(self.entry(last_correct=False, status="due",
+                                      due_on=date(2026, 12, 28)), self.day), "failed")
+        self.assertEqual(c(self.entry(status="due", due_on=date(2026, 12, 21)), self.day), "overdue")
+        self.assertEqual(c(self.entry(status="due", due_on=date(2026, 12, 28)), self.day), "due")
+        self.assertEqual(c(self.entry(), self.day), "scheduled")
+        self.assertEqual(c(self.entry(last_correct=True, stage=1), self.day), "passed")
+        self.assertEqual(c(self.entry(status="kept", due_on=None, stage=3,
+                                      last_correct=True), self.day), "passed")
+        # Passed last week, next stage due this week: pending, not passed.
+        self.assertEqual(c(self.entry(status="due", due_on=date(2026, 12, 28),
+                                      last_correct=True, stage=1), self.day), "due")
+
+    def test_holiday_never_overdue(self):
+        # Inside the Spring Festival break _entry reports waiting even for
+        # a past due date, so classify cannot produce overdue there.
+        holiday = date(2027, 2, 10)
+        entry = self.entry(status="waiting", due_on=date(2027, 2, 1))
+        self.assertEqual(recall.classify(entry, holiday), "scheduled")
+
+    def test_holiday_boundaries_through_entry(self):
+        # Mistake in the week of Mon 2027-02-01: due Mon 2027-02-08, inside
+        # the Spring Festival break, so it defers to Mon 2027-02-15.
+        source = dict(request_id=uuid4(), day=date(2027, 2, 3), source="chapter")
+        key = chapter_run.TOPICS[0], 0
+        for day, want in [(date(2027, 2, 10), "scheduled"),
+                          (date(2027, 2, 15), "due"),
+                          (date(2027, 2, 22), "overdue")]:
+            entry = recall._entry(key, source, None, day)
+            self.assertEqual(recall.classify(entry, day), want, day)
