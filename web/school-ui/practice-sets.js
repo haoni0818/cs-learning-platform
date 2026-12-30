@@ -131,7 +131,7 @@ window.PracticeSets=(()=>{
     // different self-check, and the old prompt/answers must not linger.
     // Same question + same check keeps the student's typed input.
     const key=item.question_id+'\n'+JSON.stringify(data);
-    if(checks.has(key))return checks.get(key);
+    if(checks.has(key)){const hit=checks.get(key);checks.delete(key);checks.set(key,hit);return hit;}
     const wrap=document.createElement('details');
     wrap.className='set-check';
     node(wrap,'summary','Try new values · Not marked');
@@ -168,6 +168,7 @@ window.PracticeSets=(()=>{
     node(why,'summary','See working');
     node(why,'p',typeof data.feedback==='string'?data.feedback:'');
     checks.set(key,wrap);
+    while(checks.size>40)checks.delete(checks.keys().next().value);
     return wrap;
   }
   function guide(active,id){

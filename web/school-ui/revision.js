@@ -370,7 +370,7 @@ window.Revision=(()=>{
           mark.disabled=true;
           const value=!revisited.has(item.id);
           try{
-            const res=await api('/v1/revision/items/'+item.id,'PUT',{revisited:value});
+            const res=await api('/v1/revision/items/'+encodeURIComponent(item.id),'PUT',{revisited:value});
             if(res.revisited)revisited.add(item.id);else revisited.delete(item.id);
             apply();refreshStats();
             if(filter==='later'&&res.revisited)renderRecords();

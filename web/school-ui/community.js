@@ -998,7 +998,7 @@ window.Community=(()=>{
           post.querySelectorAll('button').forEach(b=>b.disabled=false);
     }
   }
-  const action=(item,type,active)=>api('/v1/community/'+item.id+'/action','PUT',{action:type,active});
+  const action=(item,type,active)=>api('/v1/community/'+encodeURIComponent(item.id)+'/action','PUT',{action:type,active});
   function react(e,item,type,active=true){
     return mutate(e.currentTarget,async()=>{
       await action(item,type,active);
@@ -1006,7 +1006,7 @@ window.Community=(()=>{
     },{save:active?'Saved':'Removed from saved items',helpful:active?'Thanks for the feedback!':'Helpful vote removed',withdraw:'Post withdrawn',report:'Hidden pending teacher review'}[type],item,type==='report'||type==='withdraw');
   }
   function review(e,item,type,reason){
-    return mutate(e.currentTarget,()=>api('/v1/teacher/community/'+item.id,'PUT',{action:type,reason,revision:item.revision}),
+    return mutate(e.currentTarget,()=>api('/v1/teacher/community/'+encodeURIComponent(item.id),'PUT',{action:type,reason,revision:item.revision}),
       {approve:'Published',reject:'Returned',remove:'Removed',feature:'Featured',unfeature:'No longer featured'}[type],item,['approve','remove','reject'].includes(type));
   }
   // Only confirmations and references tied to a visible post participate.

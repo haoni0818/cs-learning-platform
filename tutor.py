@@ -121,17 +121,13 @@ CREATE TABLE IF NOT EXISTS voice_sessions(
 """
 
 def _combined_turns(c,learner,question_id,limit=None):
-    if limit is not None:
-        # Only the bounded most recent exchanges are read for a model request.
-        rows=c.execute('''SELECT seq,question,reply,source,created FROM (
-            SELECT seq,question,reply,'text' AS source,created FROM question_tutor_turns WHERE learner=? AND question_id=?
-            UNION ALL SELECT 0,'Voice session transcript (browser-reported, may be incomplete):'||char(10)||transcript,'','voice_unverified',created
-            FROM voice_sessions WHERE learner=? AND question_id=? AND transcript IS NOT NULL AND transcript<>''
-            ) ORDER BY created DESC,source DESC,seq DESC LIMIT ?''',(learner,question_id,learner,question_id,limit)).fetchall()
-        return [{k:v for k,v in dict(r).items() if k!='created' and not(k=='source' and v=='text')} for r in reversed(rows)]
-    text=[dict(r) for r in c.execute('SELECT seq,question,reply,created FROM question_tutor_turns WHERE learner=? AND question_id=?',(learner,question_id))]
-    voice=[{'seq':0,'question':'Voice session transcript (browser-reported, may be incomplete):\n'+r['transcript'],'reply':'', 'source':'voice_unverified','created':r['created']} for r in c.execute("SELECT created,transcript FROM voice_sessions WHERE learner=? AND question_id=? AND transcript IS NOT NULL AND transcript<>''",(learner,question_id))]
-    return [{k:v for k,v in t.items() if k!='created'} for t in sorted(text+voice,key=lambda t:t['created'])]
+    if limit is None:limit=200  # history page reads the most recent exchanges, never an unbounded transcript pile
+    rows=c.execute('''SELECT seq,question,reply,source,created FROM (
+        SELECT seq,question,reply,'text' AS source,created FROM question_tutor_turns WHERE learner=? AND question_id=? AND typeof(created) IN ('integer','real') AND typeof(question)='text' AND typeof(reply)='text'
+        UNION ALL SELECT 0,'Voice session transcript (browser-reported, may be incomplete):'||char(10)||transcript,'','voice_unverified',created
+        FROM voice_sessions WHERE learner=? AND question_id=? AND typeof(created) IN ('integer','real') AND typeof(transcript)='text' AND transcript<>''
+        ) ORDER BY created DESC,source DESC,seq DESC LIMIT ?''',(learner,question_id,learner,question_id,limit)).fetchall()
+    return [{k:v for k,v in dict(r).items() if k!='created' and not(k=='source' and v=='text')} for r in reversed(rows)]
 
 def live_context(path,learner,question_id,draft=None,*,structured=None):
     if draft is not None and (not isinstance(draft,str) or len(draft)>12000):raise ValueError('Invalid draft')

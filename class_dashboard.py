@@ -12,7 +12,7 @@ STATES=('needs_practice','verify_independence','awaiting_review','not_assessed',
 
 
 def overview(path, roster=DEMO_ROSTER):
-    if not roster or len(set(roster))!=len(roster) or any(not isinstance(x,str) or not x for x in roster):
+    if isinstance(roster,(str,bytes)) or not roster or len(set(roster))!=len(roster) or any(not isinstance(x,str) or not x for x in roster):
         raise ValueError('An explicit unique roster is required')
     # One read transaction: teacher review and class cells represent the same snapshot.
     with db(path) as c:

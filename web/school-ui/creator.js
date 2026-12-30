@@ -19,7 +19,10 @@ window.CardStudio=(()=>{
   function remember(rows){
     const en=text=>window.CSEnglish?.text(text)??text;
     const str=v=>typeof v==='string'?v:'';
-    items=(Array.isArray(rows)?rows:[]).filter(r=>r&&typeof r==='object'&&typeof r.topic==='string'&&r.topic)
+    // A malformed/empty refresh must not wipe the catalog other surfaces use.
+    if(!Array.isArray(rows)||!rows.some(r=>r&&typeof r==='object'&&typeof r.topic==='string'&&r.topic))
+      return items;
+    items=rows.filter(r=>r&&typeof r==='object'&&typeof r.topic==='string'&&r.topic)
       .map(r=>({topic:r.topic,label:en(str(r.label)||r.topic),
         chapter:Number.isInteger(r.chapter)&&r.chapter>=1&&r.chapter<=12?r.chapter:1,
         prompt:en(str(r.prompt)),
@@ -54,7 +57,8 @@ window.CardStudio=(()=>{
   }
   function draw(parent,data,write,browse){
     data=data&&typeof data==='object'?data:{};
-    const topics=remember(data.topics).map(t=>({...data.topics.find(r=>r&&r.topic===t.topic),...t}));
+    const rawTopics=Array.isArray(data.topics)?data.topics:[];
+    const topics=remember(rawTopics).map(t=>({...rawTopics.find(r=>r&&r.topic===t.topic),...t}));
     const root=box(parent,'cs-root'),top=box(root,'cs-top');
     const lookup=new Map(topics.map(t=>[t.topic,t]));
     const ideas=(Array.isArray(data.suggestions)?data.suggestions:[])

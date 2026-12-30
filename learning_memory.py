@@ -4,7 +4,7 @@ No inferred emotion, personality, raw audio or biometric data. Independent
 assessment is only a teacher-confirmed candidate, not proof of exam conditions.
 """
 from __future__ import annotations
-import time
+import math,time
 from contextlib import nullcontext
 from retention import schedule,daily_progress
 
@@ -62,6 +62,8 @@ def capture(c,attempt_id,learner,question_id,help_report):
     # writing the provenance only after insertion. Return the immutable snapshot.
     return (attempt_id,help_report,int(seen),int(contact),0)
 
+def _finite(v):return type(v) in (int,float) and math.isfinite(v)
+
 def eligible(row):
     return bool(row and row['help_report']=='none_reported' and row['prior_variant_seen']==0 and row['prior_tutor_contact']==0)
 
@@ -102,6 +104,9 @@ def plan(path,learner,*,connection=None,now=None,include_context=False):
         k=(q['type_id'],q['variant_id'])
         if a['score'] is None:
             pending.add(k);continue
+        # Corrupt rows (text/NaN score, marks or timestamp) degrade to no
+        # evidence instead of crashing the whole plan for the learner.
+        if not (_finite(a['score']) and _finite(q['max_marks']) and q['max_marks']>0 and _finite(a['created'])):continue
         e={'attempt_id':a['id'],'question_id':q['question_id'],'variant_id':q['variant_id'],'ratio':a['score']/q['max_marks'],'created':a['created']}
         is_independent=a['teacher_confirmed']==1 and eligible(a)
         if include_context:

@@ -17,7 +17,7 @@ window.SkillProgress=(()=>{
   const date=d=>{const t=new Date(d+'T00:00:00Z');return Number.isNaN(t.getTime())||t.toISOString().slice(0,10)!==d?'—':calendar.format(t);};
   const points=e=>e.score+'/'+e.max_marks;
   function score(parent,e){
-    const parts=e.basis==='parts'?e.parts:[e];
+    const parts=e.basis==='parts'?(Array.isArray(e.parts)?e.parts.filter(p=>p&&typeof p==='object'):[]):[e];
     for(const part of parts){
       parent.append(' · ');
       add(parent,'span','gp-point',(part.part||'Full question')+' '+points(part));
@@ -51,6 +51,7 @@ window.SkillProgress=(()=>{
       if(!visible())return;
       if(!value||typeof value!=='object'||!Array.isArray(value.topics)||
          !value.summary||typeof value.summary!=='object')throw new Error('Malformed progress response');
+      value.topics=value.topics.filter(t=>t&&typeof t==='object');
       const next=JSON.stringify(value);
       root.querySelector('.gp-note')?.remove();
       if(stamp!==next||wanted){data=value;render();stamp=next;}
@@ -119,9 +120,9 @@ window.SkillProgress=(()=>{
         'Start check',b=>start(exam,b)];
     }
     if(n?.kind==='chapter'&&(spot||n.unit===7)){
-      const mixed=n.unit===7,started=mixed?activity.mixed.passed:spot.checked.first+spot.checked.retry;
+      const mixed=n.unit===7,checked=spot?.checked&&typeof spot.checked==='object'?spot.checked:{},started=mixed?(Number.isFinite(activity.mixed?.passed)?activity.mixed.passed:0):(Number.isFinite(checked.first)?checked.first:0)+(Number.isFinite(checked.retry)?checked.retry:0);
       const where=mixed?'Mixed challenge':name(spot);
-      return [mixed?'Mixed challenge':'Chapter 1',n.label,where+' · Question '+(started+1)+' of '+(mixed?activity.mixed.total:spot.checked.total),
+      return [mixed?'Mixed challenge':'Chapter 1',n.label,where+' · Question '+(started+1)+' of '+(mixed?(Number.isFinite(activity.mixed?.total)?activity.mixed.total:'—'):(Number.isFinite(checked.total)?checked.total:'—')),
         started?'Continue set':mixed?'Start challenge':'Start set',()=>goToSet(n.unit)];
     }
     if(n?.kind==='cards'&&spot){

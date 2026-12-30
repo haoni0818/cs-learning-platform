@@ -132,7 +132,7 @@ def capture(c,learner,qid,seq,decision,now):
            FROM attempts a JOIN questions q ON q.id=a.question_id JOIN question_tags g ON g.question_id=a.question_id
            LEFT JOIN reviews r ON r.attempt_id=a.id LEFT JOIN attempt_provenance p ON p.attempt_id=a.id
            WHERE a.learner=? AND a.question_id=? AND a.created<=? ORDER BY a.created DESC,a.id DESC LIMIT 1''',(learner,qid,now)).fetchone()
-    if not a or a['score'] is None or a['updated']>now or a['teacher_confirmed']!=1 or not eligible(a) or a['score']/a['max_marks']>=.8:return
+    if not a or a['score'] is None or not _finite(a['updated']) or a['updated']>now or a['teacher_confirmed']!=1 or not eligible(a) or not _finite(a['score']) or not _finite(a['max_marks']) or a['max_marks']<=0 or a['score']/a['max_marks']>=.8:return
     # Prevent overlapping attribution windows and reuse of a baseline.
     if c.execute('SELECT 1 FROM teaching_episodes WHERE baseline_id=? OR (learner=? AND type_id=? AND started>?) LIMIT 1',(a['id'],learner,a['type_id'],now-WINDOW)).fetchone():return
     # Do not label a later turn as the first intervention.

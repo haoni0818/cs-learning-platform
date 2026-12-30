@@ -895,13 +895,17 @@ window.StudyPlan=(()=>{
         topics:asTopics,initialTopic:node.name,
         button:(host,label,cls,fn)=>mapButton(host,cls,label,fn),
         stateLabel:node.historyUnavailable?'Unavailable':window.MasteryMap.displayOf(node.state).label,
-        onBack:()=>{masteryPromise=null;masteryAt=0;loadMastery(true);},
+        onBack:()=>{masteryPromise=null;masteryAt=0;loadMastery(true)?.then(()=>{if(document.activeElement===document.body)masteryHost?.querySelector('button,summary,[tabindex]')?.focus({preventScroll:true});});},
         // AS practice returns to the Today focus for this topic; A2
         // opens the Past papers filter preselected to the section
         // currently being read (falling back to the plain link).
         onPractice:(section,topic)=>node.chapter<=12?returnToFocus(topic):
           window.PaperFilter?window.PaperFilter.show(node.chapter,section?.syllabus):
           document.getElementById('paper-filter-link')?.click()});
+      // Keyboard users activated a topic control that no longer exists;
+      // land focus on the notes back button instead of the body.
+      if(document.activeElement===document.body)
+        masteryHost.querySelector('.tn-back')?.focus({preventScroll:true});
     }catch{
       if(epoch!==masteryEpoch)return;
       masteryHost.replaceChildren();

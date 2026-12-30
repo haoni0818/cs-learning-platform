@@ -1,5 +1,5 @@
 """Loopback HTTP service. Legacy demo or authenticated synthetic pilot; no public deployment."""
-import argparse,json,sqlite3
+import argparse,json,math,sqlite3
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
 from http.cookies import SimpleCookie
@@ -26,6 +26,14 @@ def _loads_no_duplicates(data):
         return dict(pairs)
     return json.loads(data,object_pairs_hook=unique)
 
+def _json_safe(value):
+    # Corrupt rows can carry inf/NaN; emit null for those fields instead of
+    # invalid JSON (Infinity/NaN) that breaks the client's whole parse.
+    if isinstance(value,float):return value if math.isfinite(value) else None
+    if isinstance(value,dict):return {k:_json_safe(v) for k,v in value.items()}
+    if isinstance(value,(list,tuple)):return [_json_safe(v) for v in value]
+    return value
+
 def handler(default_db, port, gateway=None, identity=None):
     if identity is not None and gateway is not None:raise ValueError('External API disabled in authenticated pilot')
     class_locks=defaultdict(RLock)
@@ -36,7 +44,7 @@ def handler(default_db, port, gateway=None, identity=None):
         timeout=30
         def allowed(self):return self.headers.get('Host','').lower() in {f'127.0.0.1:{port}',f'localhost:{port}'}
         def respond(self,code,payload,ctype='application/json; charset=utf-8',extra=()):
-            b=payload if isinstance(payload,bytes) else json.dumps(payload,ensure_ascii=False).encode()
+            b=payload if isinstance(payload,bytes) else json.dumps(_json_safe(payload),ensure_ascii=False,allow_nan=False).encode()
             self.send_response(code);self.send_header('Content-Type',ctype);self.send_header('Content-Length',str(len(b)));self.send_header('Cache-Control','no-store');self.send_header('X-Content-Type-Options','nosniff');self.send_header('Referrer-Policy','no-referrer');self.send_header('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self'; frame-ancestors 'none'; base-uri 'none'")
             for k,v in extra:self.send_header(k,v)
             self.end_headers();self.wfile.write(b)

@@ -185,7 +185,7 @@ form.addEventListener('submit', async event => {
         source.buffer = buffer;
         source.connect(context.destination);
         call.nextOutput = Math.max(context.currentTime, call.nextOutput);
-        if (!call.turn || call.nextOutput > context.currentTime + 120) throw Error('Playback queue full.');
+        if (!call.turn || call.nextOutput > context.currentTime + 120 || call.timeline.length>=600 || call.playing.size>=600) throw Error('Playback queue full.');
         source.start(call.nextOutput);
         call.timeline.push({start:call.nextOutput,duration:buffer.duration});
         call.nextOutput += buffer.duration;

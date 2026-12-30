@@ -3,8 +3,8 @@ const NS='http://www.w3.org/2000/svg';
 function svg(tag,attrs={}){const n=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);return n;}
 function diagramPreview(payload,directed=false){
  const canvas=svg('svg',{viewBox:'0 0 600 340',class:'diagram-canvas','data-tutor-diagram':'true',role:'img','aria-label':'Network or logic diagram'});
- const nodes=(Array.isArray(payload?.nodes)?payload.nodes:[]).filter(n=>n&&typeof n==='object'&&Number.isFinite(n.x)&&Number.isFinite(n.y));
- const edges=Array.isArray(payload?.edges)?payload.edges:[];
+ const nodes=(Array.isArray(payload?.nodes)?payload.nodes:[]).filter(n=>n&&typeof n==='object'&&Number.isFinite(n.x)&&Number.isFinite(n.y)).slice(0,30);
+ const edges=(Array.isArray(payload?.edges)?payload.edges:[]).slice(0,100);
  const byId=new Map(nodes.map(n=>[n.id,n]));const px=n=>40+n.x*520,py=n=>30+n.y*280;
  for(const edge of edges){if(!Array.isArray(edge))continue;const [from,to]=edge;const a=byId.get(from),b=byId.get(to);if(!a||!b)continue;canvas.append(svg('line',{x1:px(a),y1:py(a),x2:px(b),y2:py(b),stroke:'#64748b','stroke-width':2,'data-tutor-edge':`${from}:${to}`}));if(directed){const dx=px(b)-px(a),dy=py(b)-py(a),len=Math.hypot(dx,dy);if(len>1){const ux=dx/len,uy=dy/len,x=px(a)+dx*.65,y=py(a)+dy*.65;canvas.append(svg('path',{d:`M ${x} ${y} L ${x-12*ux+6*uy} ${y-12*uy-6*ux} L ${x-12*ux-6*uy} ${y-12*uy+6*ux} Z`,fill:'#64748b'}));}}}
  for(const n of nodes){const x=px(n),y=py(n);canvas.append(svg('rect',{x:x-34,y:y-16,width:68,height:32,rx:5,fill:'#e7f0ed',stroke:'#146c58','data-tutor-node':n.id}));const label=svg('text',{x,y:y+4,'text-anchor':'middle','font-size':11,fill:'#1e293b'});label.textContent=typeof n.type==='string'?n.type:'';canvas.append(label);const detail=svg('text',{x,y:y+29,'text-anchor':'middle','font-size':10,fill:'#1e293b'});detail.textContent=`${n.id}: ${typeof n.label==='string'?n.label:''}`;canvas.append(detail);}
@@ -53,8 +53,8 @@ function focusTutorTarget(ed,target){
 function editorReadOnlyPreview(q,payload,plain){
  if(!payload||typeof payload!=='object')return el('pre',plain||'No answer yet.');
  if(payload.kind==='diagram')return diagramPreview(payload,q?.answer_format?.directed);
- if(payload.kind==='working')return el('pre',`Working: ${payload.working||'—'}\nFinal answer: ${payload.result||'—'}`);
- if(payload.kind==='truth_table'){const cfg=q?.answer_format;if(!cfg||!Array.isArray(cfg.columns)||!Number.isInteger(cfg.inputs)||!Array.isArray(payload.outputs))return el('p','No preview available.');const table=el('table',undefined,'truth-table'),head=el('tr');for(const col of cfg.columns){const th=el('th',col);th.scope='col';head.append(th);}table.append(head);for(let i=0;i<payload.outputs.length;i++){const row=el('tr');for(const bit of i.toString(2).padStart(cfg.inputs,'0'))row.append(el('td',bit));for(const v of Array.isArray(payload.outputs[i])?payload.outputs[i]:[])row.append(el('td',v===null?'—':String(v)));table.append(row);}return table;}
+ if(payload.kind==='working')return el('pre',`Working: ${typeof payload.working==='string'&&payload.working?payload.working.slice(0,9000):'—'}\nFinal answer: ${typeof payload.result==='string'&&payload.result?payload.result.slice(0,1000):'—'}`);
+ if(payload.kind==='truth_table'){const cfg=q?.answer_format;if(!cfg||!Array.isArray(cfg.columns)||cfg.columns.length>8||!cfg.columns.every(c=>typeof c==='string')||!Number.isInteger(cfg.inputs)||cfg.inputs<1||cfg.inputs>4||cfg.inputs>=cfg.columns.length||!Array.isArray(payload.outputs)||payload.outputs.length>16)return el('p','No preview available.');const table=el('table',undefined,'truth-table'),head=el('tr');for(const col of cfg.columns){const th=el('th',col);th.scope='col';head.append(th);}table.append(head);for(let i=0;i<payload.outputs.length;i++){const row=el('tr');for(const bit of i.toString(2).padStart(cfg.inputs,'0'))row.append(el('td',bit));for(const v of (Array.isArray(payload.outputs[i])?payload.outputs[i]:[]).slice(0,8))row.append(el('td',v===null?'—':String(v).slice(0,20)));table.append(row);}return table;}
  return el('p','No preview available.');
 }
 
