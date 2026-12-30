@@ -1,98 +1,88 @@
 'use strict';
-// Phase 1 aggregate dashboard: four whole-class cards, small-sample
-// suppression below 5, snapshot fallback while metrics collection is
-// off, and graceful empty-data degradation. No per-student output.
 const assert=require('node:assert/strict');
 const {readFileSync}=require('node:fs');
 const path=require('node:path');
 const test=require('node:test');
 const vm=require('node:vm');
 const window={};
-vm.runInNewContext(readFileSync(path.join(__dirname,'../web/school-ui/aggregate-stats.js'),'utf8'),{window});
+const source=name=>readFileSync(path.join(__dirname,'../web/school-ui/'+name+'.js'),'utf8');
+vm.runInNewContext(source('aggregate-stats'),{window});
 const {compute,median,weekStart,MIN_SAMPLE}=window.AggregateStats;
-const members=n=>Array.from({length:n},(_,i)=>({view:'s'+i,name:'Student '+i}));
-const row=(view,state,last_on=null)=>({view,state,label:'Topic',due_on:'2026-12-28',last_on,stage:0});
+const day='2026-12-30';
+const members=n=>Array.from({length:n},(_,i)=>({view:'view-'+i,name:'Private name '+i}));
+const row=(i,state,last_on=day)=>({view:'view-'+i,state,last_on,label:'Private topic'});
+const sample=(queueRows,extra={})=>compute({day,members:members(10),queueRows,...extra});
 const byKey=result=>Object.fromEntries(result.cards.map(c=>[c.key,c]));
+const hidden=c=>{
+  assert.equal(c.display,'Sample too small',c.key);
+  assert.equal(c.value,null,c.key);
+  assert.equal(c.sample,null,c.key);
+  assert.equal(c.suppressed,true,c.key);
+};
 
-test('weekly counters drive all four cards when present',()=>{
-  const result=compute({day:'2026-12-30',members:members(20),queueRows:[],
-    metrics:{enabled:true,weeks:[
-      {week:'2026-W52',active_students:18,north_star_delayed_wins_per_active_student:0.1,
-        correction_completion_rate:0.5,delayed_success_rate:0.4,backlog_median:3,
-        counts:{correction_start:10,delayed_check_result:10}},
-      {week:'2027-W01',active_students:16,north_star_delayed_wins_per_active_student:0.42,
-        correction_completion_rate:0.75,delayed_success_rate:0.8,backlog_median:1.5,
-        counts:{correction_start:12,delayed_check_result:20}}]}});
-  const cards=byKey(result);
-  assert.equal(result.week,'2027-W01');
-  assert.deepEqual(Array.from(result.cards,c=>c.display),['0.42','75%','80%','1.5']);
-  assert.ok(result.cards.every(c=>c.available&&!c.suppressed));
-  assert.match(cards.northStar.source,/2027-W01/);
-  assert.equal(cards.correction.sample,12);
-});
-
-test('snapshot fallback while collection is off; correction stays honest',()=>{
-  // 2026-12-30 is a Wednesday; its Mon-Sun week starts 2026-12-28.
-  const rows=[
-    ...members(6).map((m,i)=>row(m.view,'passed','2026-12-29')),
-    row('s6','passed','2026-12-20'),          // earlier week: not a win this week
-    row('s7','failed'),row('s8','overdue'),row('s9','due'),
-    row('s9','scheduled'),row('ghost','passed','2026-12-29'),row('s0','mystery')];
-  const result=compute({day:'2026-12-30',members:members(10),queueRows:rows,
-    metrics:{enabled:false,weeks:[]}});
-  const cards=byKey(result);
-  assert.equal(cards.northStar.display,'0.6');       // 6 wins / 10 engaged
-  assert.equal(cards.northStar.source,'Verification snapshot');
-  assert.equal(cards.delayedPass.display,'88%');     // 7 passed / 8 with a result
-  assert.equal(cards.backlogMedian.display,'0');     // open counts: seven 0s, three 1s
-  assert.equal(cards.correction.display,'—');
-  assert.match(cards.correction.detail,/privacy review/);
-  assert.equal(result.collectionEnabled,false);
-  assert.equal(result.queueRows,11);                 // ghost + unknown state dropped
-});
-
-test('samples below five are suppressed and the value is dropped',()=>{
-  const rows=[row('s0','passed','2026-12-29'),row('s1','passed','2026-12-29'),
-    row('s2','failed'),row('s3','due')];
-  const cards=byKey(compute({day:'2026-12-30',members:members(4),queueRows:rows,
-    metrics:{enabled:false,weeks:[]}}));
-  for(const key of ['northStar','delayedPass','backlogMedian']){
-    assert.equal(cards[key].display,'Sample too small',key);
-    assert.equal(cards[key].value,null,key);
-    assert.equal(cards[key].suppressed,true,key);
+test('Disabled, unscoped and teacher-only weeks never supply class results',()=>{
+  const rows=members(5).map((_,i)=>row(i,'passed'));
+  const totals={week:'2026-W52',active_students:15,correction_completion_rate:1,
+    delayed_success_rate:0.7,north_star_delayed_wins_per_active_student:0.3,backlog_median:42,
+    counts:{correction_start:10,delayed_check_result:50}};
+  const teacher={week:'2027-W01',teacher_time:{overall:42}};
+  const snapshot=sample(rows);
+  for(const enabled of [false,true,undefined]){
+    const metrics={enabled,weeks:[totals,teacher]};
+    assert.deepEqual(sample(rows,{metrics}),snapshot);
+    assert.deepEqual(sample(undefined,{metrics}),sample(undefined));
   }
-  assert.equal(MIN_SAMPLE,5);
-  // Exactly five is shown.
-  const five=byKey(compute({day:'2026-12-30',members:members(5),
-    queueRows:members(5).map(m=>row(m.view,'passed','2026-12-29')),
-    metrics:{enabled:false,weeks:[]}}));
-  assert.equal(five.northStar.display,'1');
-  assert.equal(five.delayedPass.display,'100%');
+  assert.doesNotMatch(source('insights'),/\/v1\/teacher\/metrics/);
+  assert.deepEqual(Array.from(snapshot.cards,c=>c.display),['1','100%','0','0']);
+  assert.doesNotMatch(JSON.stringify(snapshot),/Private|view-|2027-W01|teacher_time|correction/i);
 });
 
-test('a small weekly sample is not circumvented by the snapshot',()=>{
-  const cards=byKey(compute({day:'2026-12-30',members:members(10),
-    queueRows:members(10).map(m=>row(m.view,'passed','2026-12-29')),
-    metrics:{enabled:true,weeks:[{week:'2027-W01',active_students:4,
-      north_star_delayed_wins_per_active_student:0.5,correction_completion_rate:1,
-      delayed_success_rate:1,backlog_median:2,
-      counts:{correction_start:3,delayed_check_result:4}}]}}));
-  for(const card of Object.values(cards)){
-    assert.equal(card.display,'Sample too small',card.key);
-    assert.equal(card.value,null,card.key);
-  }
-});
-
-test('empty and malformed inputs degrade to dashes, never throw',()=>{
-  for(const input of [undefined,{},null,{members:null,queueRows:'x',metrics:42}]){
-    const result=compute(input);
+test('A missing, invalid, failed or unrelated queue cannot masquerade as zero open checks',()=>{
+  for(const result of [compute(),compute(null),sample(undefined),sample(''),sample(null),
+    sample([row(99,'passed')]),sample([row(0,'unknown')]),sample([],{queueFailed:true})]){
+    assert.equal(result.available,false);
     assert.equal(result.cards.length,4);
-    assert.ok(result.cards.every(c=>!c.available&&c.value===null));
+    assert.ok(result.cards.every(c=>c.display==='—'&&c.value===null&&!c.available));
   }
-  const noDay=byKey(compute({members:members(9),
-    queueRows:members(9).map(m=>row(m.view,'passed','2026-12-29'))}));
-  assert.equal(noDay.northStar.display,'—');   // no anchor day, no invented week
-  assert.equal(noDay.delayedPass.display,'100%');
+  const empty=sample([]);
+  assert.ok(empty.available);
+  assert.deepEqual(Array.from(empty.cards,c=>c.display),['—','—','0','0']);
+  for(const c of sample([],{members:members(4)}).cards.slice(2))hidden(c);
+});
+
+test('Five checks from one person cannot clear a five-student floor',()=>{
+  assert.equal(MIN_SAMPLE,5);
+  for(const state of ['passed','failed']){
+    const rows=[...Array(5).fill(row(0,state)),row(99,state)];
+    for(const c of sample(rows).cards)hidden(c);
+  }
+  const duplicated=[...members(4),...members(4)];
+  const cards=sample(duplicated.map((_,i)=>row(i%4,'failed')),{members:duplicated}).cards;
+  for(const c of cards)hidden(c);
+});
+
+test('Small weekly and open groups stay hidden even when the overall class is large',()=>{
+  const rows=[...members(5).map((_,i)=>row(i,'passed','2026-12-27')),row(5,'passed'),row(6,'due')];
+  const cards=byKey(sample(rows));
+  assert.equal(cards.delayedPass.display,'100%');
+  hidden(cards.northStar);hidden(cards.openChecks);hidden(cards.backlogMedian);
+  rows.push(...Array(7).fill(row(6,'overdue')));
+  const next=byKey(sample(rows));
+  hidden(next.openChecks);hidden(next.backlogMedian);
+});
+
+test('Snapshot counts check states and includes zeroes for the whole-class median',()=>{
+  const rows=[...members(5).map((_,i)=>row(i,'failed')),row(0,'passed'),row(0,'passed'),
+    row(7,'passed','2026-12-27'),row(1,'overdue'),row(2,'due'),row(3,'scheduled'),row(99,'due')];
+  const cards=byKey(sample(rows));
+  assert.equal(cards.northStar.display,'0.4');
+  assert.equal(cards.delayedPass.display,'38%');
+  assert.equal(cards.openChecks.display,'7');
+  assert.equal(cards.backlogMedian.display,'0.5');
+  const noDate=byKey(sample(rows,{day:null}));
+  assert.equal(noDate.northStar.display,'—');
+  assert.equal(noDate.delayedPass.display,'38%');
+  assert.equal(byKey(sample([...rows,row(8,'passed','2026-12-31')])).northStar.display,'—');
 });
 
 test('median and weekStart helpers',()=>{
@@ -100,18 +90,8 @@ test('median and weekStart helpers',()=>{
   assert.equal(median([3,1,2]),2);
   assert.equal(median([0,0,1,2]),0.5);
   assert.equal(weekStart('2026-12-30'),'2026-12-28');
-  assert.equal(weekStart('2027-01-03'),'2026-12-28');  // Sunday, same week
-  assert.equal(weekStart('2027-01-04'),'2027-01-04');  // Monday
+  assert.equal(weekStart('2027-01-03'),'2026-12-28');
+  assert.equal(weekStart('2027-01-04'),'2027-01-04');
   assert.equal(weekStart('2026-02-30'),null);
   assert.equal(weekStart(null),null);
-});
-
-test('backlog median counts the whole roster, zeros included',()=>{
-  // Open per student: 3,2,1,0,0,0 -> median 0.5, not the median of the busy.
-  const rows=[row('s0','failed'),row('s0','overdue'),row('s0','due'),
-    row('s1','failed'),row('s1','due'),row('s2','due'),
-    row('s3','scheduled'),row('s4','passed'),row('s5','passed')];
-  const cards=byKey(compute({day:'2026-12-30',members:members(6),queueRows:rows}));
-  assert.equal(cards.backlogMedian.display,'0.5');
-  assert.equal(cards.backlogMedian.sample,6);
 });

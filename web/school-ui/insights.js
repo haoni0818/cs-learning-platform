@@ -11,7 +11,7 @@ window.Insights=(()=>{
     questions:'Latest valid mark per student for the whole question. Marks below 80% need correction. Unmarked answers are excluded.',
     daily:'Latest day per topic. A later pass means a first-try pass after an earlier miss within 30 days. The questions may cover different skills.',
     verification:'Mistakes from daily, chapter and paper work are checked again, unassisted, in a later week. Only a failed check or one left undone past its week needs you; everything else stays folded away.',
-    aggregate:'Whole-class totals for the week — no ranking and no student list. Samples under five are hidden. Weekly counters stay off until the privacy review approves collection; until then cards marked as a snapshot come from the Verification queue.',
+    aggregate:'Current verification results for this class. Figures based on fewer than five students are hidden.',
     transfer:'Try a new question the day after passing. Pass it at the first attempt to check again seven days later. Only submitted and linked work can establish whether a question is new. A later pass alone does not prove independent mastery.',
     tasks:'Only your assignments appear here. Compare each student’s last full mark before assignment with their first and latest valid marks afterwards.'
   };
@@ -26,7 +26,6 @@ window.Insights=(()=>{
   const dailyReviewURL='/v1/teacher/daily-review';
   const transferURL='/v1/teacher/transfer';
   const queueURL='/v1/teacher/verification-queue';
-  const metricsURL='/v1/teacher/metrics';
   const node=(p,tag,cls='',value)=>{
     const n=document.createElement(tag);if(cls)n.className=cls;
     if(value!=null)n.textContent=value;p.append(n);return n;
@@ -115,11 +114,17 @@ window.Insights=(()=>{
     if(briefing())return loadBrief(run);
     if(soft&&tab==='transfer'&&report)loadTransfer();
     if(soft&&tab==='verification'&&report)loadQueue();
-    if(soft&&tab==='aggregate'&&report)loadAggregate();
     try{
       const [d,f,s]=await Promise.all(['diagnostics','followups','peer-progress'].map(x=>api('/v1/teacher/'+x)));
       if(run!==sequence||leaving||page.hidden||dialog.open)return;
-      const sign=JSON.stringify([d,f,s]);if(soft&&sign===previous)return;
+      const sign=JSON.stringify([d,f,s]);
+      if(soft&&sign===previous){
+        if(tab==='aggregate')loadAggregate();
+        return;
+      }
+      if(tab==='aggregate'){
+        aggregateRequest++;aggregateData=null;aggregateLoading=false;
+      }
       const first=!report;
       const scroll=page.scrollTop;
       report=d;assignments=f.items;impact=s;
@@ -130,7 +135,7 @@ window.Insights=(()=>{
       draw();if(soft)page.scrollTop=scroll;
       if(tab==='transfer'&&(first||!soft))loadTransfer();
       if(tab==='verification'&&(first||!soft))loadQueue();
-      if(tab==='aggregate'&&(first||!soft))loadAggregate();
+      if(tab==='aggregate')loadAggregate();
     }catch(e){
       if(run!==sequence||page.hidden||leaving)return;
       previous='';report=null;body.replaceChildren();el('ix-stats').replaceChildren();el('ix-new').disabled=true;
@@ -143,7 +148,7 @@ window.Insights=(()=>{
   }
   function highlight(){
     const view=briefing();
-    el('ix-stats').hidden=view;el('ix-new').hidden=view;
+    el('ix-stats').hidden=view||tab==='aggregate';el('ix-new').hidden=view;
     page.classList.toggle('ix-briefing',view);
     el('ix-mobile').value=tab;
     for(const b of tabs.children){
@@ -324,22 +329,17 @@ window.Insights=(()=>{
       queueRows(fold,group);
     }
   }
-  // Aggregate board: whole-class cards only. Both sources already exist
-  // (weekly counters, verification queue); either may fail or be empty
-  // without taking the other down, and no new collection is started.
+  // Compute the class snapshot as soon as the queue arrives. Keep only
+  // safe card values here, and discard responses for a previous roster.
   async function loadAggregate(){
-    if(!report?.members.length||aggregateLoading)return;
+    if(!report?.members.length||aggregateLoading||!window.AggregateStats)return;
     aggregateLoading=true;
     const run=++aggregateRequest;
-    const current=()=>run===aggregateRequest&&tab==='aggregate'&&report&&!leaving&&!page.hidden&&!dialog.open;
     try{
-      const [queue,weekly]=await Promise.allSettled([api(queueURL),api(metricsURL)]);
-      if(!current())return;
-      const next={
-        queue:queue.status==='fulfilled'?queue.value:null,
-        weekly:weekly.status==='fulfilled'?weekly.value:null,
-        queueFailed:queue.status!=='fulfilled',
-        weeklyFailed:weekly.status!=='fulfilled'};
+      const queue=await api(queueURL).catch(()=>null);
+      if(run!==aggregateRequest||tab!=='aggregate'||!report||leaving||page.hidden||dialog.open)return;
+      const next=window.AggregateStats.compute({
+        members:report.members,day:queue?.day,queueRows:queue?.rows});
       if(JSON.stringify(next)===JSON.stringify(aggregateData))return;
       aggregateData=next;
     }finally{if(run===aggregateRequest)aggregateLoading=false;}
@@ -352,38 +352,26 @@ window.Insights=(()=>{
     if(!aggregateData){
       node(body,'p','ix-sub','Adding up the class totals…').setAttribute('role','status');return;
     }
-    if(aggregateData.queueFailed&&aggregateData.weeklyFailed){
+    if(!aggregateData.available){
       const failure=box(body,'ix-empty');
-      node(failure,'p','','Class totals could not load. Other reports are available.');
+      node(failure,'p','','The verification snapshot is unavailable. Other reports are available.');
       btn(failure,'Retry',()=>{aggregateData=null;draw();loadAggregate();},'ix-quiet','refresh');return;
     }
-    const result=window.AggregateStats.compute({
-      day:aggregateData.queue?.day,members:report.members,
-      queueRows:aggregateData.queue?.rows,metrics:aggregateData.weekly});
     const grid=box(body,'ix-aggregate');
-    for(const card of result.cards){
+    for(const card of aggregateData.cards){
       const cell=box(grid,'ix-panel ix-aggregate-card');
       node(cell,'span','ix-aggregate-label',card.label);
       node(cell,'b','ix-aggregate-value'+(card.suppressed?' ix-aggregate-small':''),card.display);
       node(cell,'p','ix-sub',card.detail);
-      const basis=card.available&&card.sample!=null?' · based on '+card.sample:'';
-      node(cell,'small','ix-aggregate-source',card.source+basis);
     }
-    const notes=[];
-    if(aggregateData.queue?.day)notes.push('Shanghai date '+aggregateData.queue.day);
-    if(result.collectionEnabled===false)
-      notes.push('Anonymous weekly collection is off, so snapshot cards come from the Verification queue');
-    else if(result.collectionEnabled===true)
-      notes.push('Weekly counters are anonymous class totals; no per-student data is stored');
-    if(aggregateData.queueFailed)notes.push('Verification queue could not load, so snapshot cards may be missing');
-    if(aggregateData.weeklyFailed)notes.push('Weekly counters could not load');
-    if(notes.length)node(body,'p','ix-sub ix-aggregate-note',notes.join(' · ')+'.');
+    const date=aggregateData.day?' · '+aggregateData.day+' Shanghai':'';
+    node(body,'p','ix-sub ix-aggregate-note','Verification snapshot'+date);
   }
   function draw(){
     const stats=el('ix-stats');stats.replaceChildren();
     const weak=report.tracking.filter(t=>t.rows.some(x=>x.status==='Needs Review')).length;
     const pending=assignments.filter(x=>x.active).length;
-    const metrics=[[report.members.length,'school','Students',''],[weak,'bulb','Topics to review',''],
+    const metrics=tab==='aggregate'?[]:[[report.members.length,'school','Students',''],[weak,'bulb','Topics to review',''],
       [report.questions.length,'clipboard-check','Questions marked',''],[pending,'clock','Open follow-ups','']];
     if(tab==='transfer'&&transferData){
       const roster=new Set(report.members.map(m=>m.view)),due=new Set(),ready=new Set();

@@ -73,19 +73,26 @@ verification source — guest/class recall state is device-local and topic
 shares are anonymous by design — so the queue is school-surface only
 until a class-level sharing decision is made.
 
-Aggregate board (school surface, Class insights → Aggregate, `#aggregate`):
-four whole-class cards — delayed wins per active student (north star),
-corrections completed, delayed checks passed, and the median open-check
-backlog per student. No ranking, no student list, no per-student filter.
-Each card is labelled with its source: the anonymous weekly counters
-(`GET /v1/teacher/metrics`) when that week carries the events behind it,
-otherwise a snapshot folded from the verification queue (current states,
-not attempt history). Correction completion has no snapshot version — the
-queue does not carry correction starts — so it reads "—" while collection
-is off. Samples under five are suppressed behind "Sample too small" and
-the value is dropped (`web/school-ui/aggregate-stats.js`, stricter than
-the server floor of three); a small weekly sample is never circumvented
-by falling back to the snapshot.
+The school **Class insights → Aggregate** tab (`#aggregate`) uses the
+teacher’s verification queue filtered to the current roster. It shows
+current check states only. The tab makes no request for weekly counters,
+which lack distinct student counts for these measures. Collection remains
+off by default.
+
+- Passes per student this week counts current passes dated since Monday
+  divided by distinct students with a passed or failed result in that
+  period. Dates use the queue’s Shanghai calendar day.
+- Current pass rate divides passed checks by all passed and failed checks.
+- Open checks counts entries marked failed, overdue or due. A scheduled
+  entry is excluded until it is due. The median includes the whole roster,
+  including students with zero open checks.
+
+Each figure requires at least five distinct students in its group.
+Both open figures stay hidden when one to four students have open checks.
+For zero open checks the minimum applies to students represented in the
+queue, or to the roster if the queue is empty. A valid empty queue can
+establish zero open checks. An unavailable queue offers a retry. Neither
+case supplies a pass rate. Suppressed values and group sizes are dropped.
 
 Not wired yet: `return_after_gap` and
 `due_backlog_snapshot` need a server-side/class-level source decision
