@@ -4,12 +4,13 @@
 // Values are the question maximum and an allowlist of Daily skill / variant IDs.
 window.WeeklyTargets=(()=>{
   const setter=[86,0,1,2,3];
-  // Published separately from the original prefix comparisons and
-  // bitmaps with a file header. Older installations keep guided practice.
+  // Last row: installed skill size and the new examples of this operation.
+  // KiB index 15 repeats the worksheet's 7168 bytes, so it cannot provide
+  // an independent transfer. The two bitmap units have separate blocks.
   const storage={
-    kib1:[2,[0,9,10,11,12]],
-    pixels1:[2,[14,16,17,18,19]],
-    bits1:[3,[14,20,21,22,23]]
+    kib1:[2,[0,9,10,11,12],[17,13,14,16]],
+    pixels1:[2,[14,16,17,18,19],[32,24,25,26,27]],
+    bits1:[3,[14,20,21,22,23],[32,28,29,30,31]]
   };
   const presets={
     g11:{
@@ -34,9 +35,11 @@ window.WeeklyTargets=(()=>{
     if((course!=='g11'&&course!=='g12')||typeof key!=='string')return null;
     key=canonical(key);
     if(course==='g11'&&Object.hasOwn(storage,key)){
-      const row=storage[key],[id,...indices]=row[1];
-      const count=window.GuestRecall?.size?.(id);
-      return Number.isInteger(count)&&indices.every(i=>i<count)?row:null;
+      const [marks,[id,...indices],[expanded,...extra]]=storage[key];
+      const recall=window.GuestRecall,count=recall?.size?.(id);
+      if(!Number.isInteger(count)||indices.some(i=>i>=count))return null;
+      if(count===expanded)indices.push(...extra.filter(i=>!recall.sameOperation||recall.sameOperation(id,indices[0],i)));
+      return [marks,[id,...indices]];
     }
     return Object.hasOwn(presets[course],key)?presets[course][key]:null;
   }

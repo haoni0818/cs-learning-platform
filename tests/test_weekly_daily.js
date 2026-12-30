@@ -91,13 +91,14 @@ test('an independent result in bits cannot close a bytes review or substitute fo
   t.after(()=>{window.GuestRecall=real;window.PaperFocus=focus;});
   // On the original bank supply the two capabilities from the expanded
   // bank. In the combined build exercise its actual log validator.
-  if(real.size?.(14)!==24){
+  if(!real.size||real.size(14)<24){
     window.GuestRecall={...real,size:id=>id===14?24:13};
     window.PaperFocus={...focus,complete:rows=>rows?.length===1&&rows[0].id===14&&
       rows[0].total===1&&[16,17].includes(rows[0].index)};
   }
   const x=example();
   x.topics=structuredClone(topics);
+  x.topics[0].skills[0].items.length=13;
   x.topics[3].skills[2].items=Array(24).fill({prompt:'Pixel data'});
   x.plan.ids=[0,5,14];
   x.rows[0].returnedDay=today-6;
@@ -115,6 +116,49 @@ test('an independent result in bits cannot close a bytes review or substitute fo
   assert.equal(k.id,0);assert(k.index>=9&&k.index<=12);
   x.topics[0].skills[0].items.length=9;
   assert.equal(choose(x),null);
+});
+test('new storage examples count for the matching weekly operation and prevent a redundant assignment',t=>{
+  const real=window.GuestRecall,focus=window.PaperFocus;
+  // The original build predates these indices. Only simulate its missing
+  // size and index bounds here. Installed 17/32 banks use the real validator.
+  if(real.size?.(14)!==32||real.size(0)!==17){
+    t.after(()=>{window.GuestRecall=real;window.PaperFocus=focus;});
+    const size=id=>id===0?17:id===14?32:16;
+    window.GuestRecall={...real,size};
+    window.PaperFocus={...focus,complete:rows=>rows.every(r=>r.index<size(r.id))&&
+      focus.complete(rows.map(r=>r.id===0||r.id===14?{...r,index:0}:r))};
+  }
+  for(const [key,id,first,next,other] of [
+    ['pixels1',14,16,24,28],['bits1',14,20,28,24],['kib1',0,9,13,15]
+  ]){
+    const x=example();
+    x.plan.ids=[0,5,14];
+    x.topics=structuredClone(topics);
+    x.topics[Math.floor(id/4)].skills[id%4].items=Array(window.GuestRecall.size(id)).fill({prompt:'File size'});
+    x.rows[0]={week:3,number:2,returnedDay:today-6,key};
+    for(const [ago,index] of [[4,first],[2,next]]){
+      record(x,ago,id,index);
+      x.state.logs[today-ago].push({id:1,index:0,correct:true,hintUsed:false},{id:9,index:1,correct:true,hintUsed:false});
+    }
+    assert.equal(evidence(x).status,'retained',key);
+    assert.equal(evidence(x).day,today-2);
+    assert.equal(choose(x),null,key);
+    const latest=x.state.logs[today-2][0];
+    latest.index=other;
+    assert.equal(evidence(x).day,today-4);
+    const assigned=choose(x);
+    assert.equal(assigned.id,id);
+    assert.notEqual(assigned.index,other);
+    latest.index=next;
+    latest.correct=false;
+    assert.equal(evidence(x).status,'miss');
+    latest.correct=true;latest.hintUsed=true;
+    assert.equal(evidence(x).status,'helped');
+    x.state.skillMisses={[id]:[0,1,2,3].map(n=>({index:first+n,corrected:false}))};
+    const fresh=choose(x);
+    assert.equal(fresh.id,id);
+    assert.ok(fresh.index>next&&fresh.index<next+4&&fresh.index!==other);
+  }
 });
 test('a due slot cannot hide another selected personal review from the weekly planner',()=>{
   const x=example();

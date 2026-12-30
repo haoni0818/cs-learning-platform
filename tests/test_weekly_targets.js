@@ -162,6 +162,23 @@ test('file calculations use the returned unit and only a complete installed prac
       [{id,indices:[first,first+1,first+2,first+3]}]);
   }
 });
+test('expanded storage sets keep units separate and exclude the original worksheet value',()=>{
+  const window=load(['weekly-targets']);
+  const targets=key=>Array.from(window.WeeklyTargets.targets('g11',key)[0].indices);
+  assert.match(B.get('g11','kib1').prompt,/7168/);
+  for(const [key,id,size,base,extra] of [
+    ['kib1',0,17,[9,10,11,12],[13,14,16]],
+    ['pixels1',14,32,[16,17,18,19],[24,25,26,27]],
+    ['bits1',14,32,[20,21,22,23],[28,29,30,31]]
+  ]){
+    for(const count of [size-1,size,size+1]){
+      window.GuestRecall={size:n=>n===id?count:0};
+      assert.deepEqual(targets(key),count===size?[...base,...extra]:base);
+    }
+    window.GuestRecall={size:()=>size,sameOperation:(n,source,i)=>n===id&&source===base[0]&&i!==extra[0]};
+    assert.deepEqual(targets(key),[...base,...extra.slice(1)]);
+  }
+});
 test('the expanded bank adds only traces for the assigned operation, per installed skill',()=>{
   const window=load(['weekly-targets']);
   const indices=key=>Array.from(window.WeeklyTargets.targets('g11',key),t=>[t.id,...t.indices]);
