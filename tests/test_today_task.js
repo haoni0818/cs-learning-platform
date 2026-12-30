@@ -52,6 +52,16 @@ test('caller copy overrides defaults; invalid kinds are ignored',()=>{
   assert.equal(r.primary.etaMinutes,4);
   assert.equal(r.secondary.length,0);
 });
+test('daily completion does not confirm homework while the receipt is unavailable',()=>{
+  const item=()=>({children:[],dataset:{},append(n){this.children.push(n);},setAttribute(){}});
+  const host=item();host.ownerDocument={createElement:item};
+  const progress='Today’s goals 2 / 2';
+  const card=window.TodayTask.render(host,plan({context:{allDone:true,progress}}),()=>{});
+  const [kicker,title,message]=card.children.map(n=>n.textContent);
+  assert.equal(kicker,progress);
+  assert.equal(title,'Daily goals complete');
+  assert.match(message,/Check Homework/);
+});
 const {dailyState}=window.TodayTask;
 test('paused Daily is a Continue candidate even with zero answers',()=>{
   const r=dailyState({done:false,sessionSize:3,sessionAnswered:0,planSize:0});

@@ -91,7 +91,8 @@ window.TodayTask=(()=>{
     return {allDone:true,candidate:null};
   }
   const STATE_COPY={
-    done:{title:'Today is complete',reason:'Everything due is done. Rest counts too.'},
+    // Daily progress is known before homework receipts finish loading.
+    done:{title:'Daily goals complete',reason:'Check Homework for your submission status.'},
     new:{title:'Start with one small thing',reason:'Your first task will appear here once practice is ready.'},
     empty:{title:'Nothing due right now',reason:'New work will appear here when it is scheduled.'},
     returning:{prefix:'Welcome back — start here'},
@@ -115,13 +116,13 @@ window.TodayTask=(()=>{
     const p=result.primary;
     if(!p){
       const copy=STATE_COPY[result.state]||STATE_COPY.empty;
-      add(card,'p','tt-kicker','Today'+(result.progress?' · '+result.progress:''));
+      add(card,'p','tt-kicker',result.progress||'Today');
       add(card,'h2','tt-title',copy.title);
       add(card,'p','tt-reason',result.nextVerify?
         'Tomorrow’s check: '+result.nextVerify+'.':copy.reason);
       return card;
     }
-    add(card,'p','tt-kicker',(STATE_COPY[result.state]?.prefix||'Now')+' · one thing'+
+    add(card,'p','tt-kicker',(STATE_COPY[result.state]?.prefix||'Now')+
       (result.progress?' · '+result.progress:''));
     add(card,'h2','tt-title',p.title);
     add(card,'p','tt-reason',p.reason);
@@ -151,7 +152,7 @@ window.TodayTask=(()=>{
     }
     if(result.deferred){
       add(card,'p','tt-deferred',result.deferred+' more check'+(result.deferred===1?'':'s')+
-        ' moved to later days so today stays doable.');
+        ' outside today’s suggested set.');
     }
     return card;
   }
