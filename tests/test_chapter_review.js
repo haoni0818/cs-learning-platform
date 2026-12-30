@@ -139,6 +139,15 @@ test('immediate practice leaves the final distinct prompt for the next school we
   assert.equal(duePractice({...state,reviewHints:{0:{day:102,index:6}}},0,topics,102),undefined);
 });
 
+test('early practice on a correction stays on the same operation and leaves a spare',()=>{
+  const {topics,practice,pick}=mixed('Read C');
+  const state=stateOf({...missed(0),corrected:true});
+  state.chapterChecks={1:{first:{items:[{skill:0,variant:0}],results:[false]}}};
+  state.checkSeen={0:[0,3]};
+  assert.equal(practice(state,0,topics,101).index,3);
+  assert.equal(pick(state,0,102,topics).index,6);
+});
+
 test('with two variants ordinary practice can revisit the original but cannot consume the check',()=>{
   const {topics,practice,practiceIndex,similar,duePractice}=mixed();
   const state=stateOf(missed());
