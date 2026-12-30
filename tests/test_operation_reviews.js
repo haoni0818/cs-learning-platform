@@ -124,13 +124,96 @@ test('profile cleaning keeps one numeric row per operation without copying arbit
   assert.deepEqual(copy(s), s);
 });
 
+function mixed(){
+  let s=answer({},3,20979);
+  for(const index of [7,11,15])s=answer(s,index,s.reviews[id].due,true,true);
+  return answer(s,2,21000);
+}
+
+for(const helped of [true,false]){
+  test('distinct scheduled passes survive a prior '+(helped?'hint':'failed check')+' and profile cleaning',()=>{
+    let s=answer(mixed(),6,21004,helped,true,helped);
+    const passed=[];
+    for(let i=0;i<3;i++){
+      const day=progress(s,2,21004).due;
+      const index=pick(s,day);
+      assert.notEqual(index,2);
+      if(net.variantCount(id)>=20)assert.notEqual(index,6);
+      assert.ok(!passed.includes(index));
+      passed.push(index);
+      s=answer(s,index,day,true,true);
+      const head=s.reviews[id];
+      const row=[head,...head.others].find(r=>r.sourceItem===2);
+      assert.deepEqual(row.passes,passed);
+      assert.equal(row.independent,passed.length);
+      assert.equal(r.mastered(s,id,2),i===2);
+      assert.ok(r.mastered(s,id,3));
+    }
+    assert.equal(progress(s,2,21040).status,'kept');
+    assert.deepEqual(copy(s),s);
+  });
+}
+
+test('a repeated pass and the source cannot complete an operation even with three distinct exposures',()=>{
+  let s=answer(mixed(),6,21004,true,true,true);
+  for(const i of [10,14,10,2]){
+    s=answer(s,i,s.reviews[id].due,true,true);
+  }
+  assert.deepEqual(s.reviews[id].passes,[10,14]);
+  assert.equal(s.reviews[id].stage,2);
+  assert.equal(s.reviews[id].independent,2);
+  assert.equal(r.mastered(s,id,2),false);
+  assert.equal(r.mastered(s,id),false);
+  const day=s.reviews[id].due;
+  const next=pick(s,day);
+  assert.equal(next,net.variantCount(id)>=20?18:6);
+  s=answer(s,next,day,true,true);
+  assert.equal(r.mastered(s,id,2),true);
+});
+
+test('a new ordinary miss preserves the pending rotation but restarts its passes',()=>{
+  let s=answer(mixed(),6,21004,true,true,true);
+  s=answer(s,10,21005,true,true);
+  s=answer(s,14,21006);
+  const row=s.reviews[id];
+  assert.equal(row.sourceItem,14);
+  assert.deepEqual(row.used,[2,6,10]);
+  assert.equal(row.passes,undefined);
+  assert.equal(row.independent,0);
+  assert.equal(row.stage,0);
+  assert.equal(row.due,21011);
+  assert.equal(pick(s,row.due),net.variantCount(id)>=20?18:2);
+  assert.ok(r.mastered(s,id,3));
+});
+
+test('a mixed review accepts only distinct, verified numeric passes from its own rotation',()=>{
+  const s=mixed();
+  const row=s.reviews[id].others[0];
+  assert.deepEqual(row.passes,[7,11,15]);
+  for(const passes of [[7,7,15],[7,11],[7,11,15,19],[7,11,3],[7,11,14],[7,11,999],
+                       [7,11,'private'],[7,11,{answer:'private'}],[7,,15],{private:true}]){
+    row.passes=passes;
+    const clean=copy(s);
+    assert.equal(r.mastered(s,id,3),false);
+    assert.equal(r.mastered(clean,id,3),false);
+    assert.equal(clean.reviews[id].others[0].passes,undefined);
+    assert.ok(!JSON.stringify(clean).includes('private'));
+    assert.deepEqual(copy(clean),clean);
+  }
+  delete row.passes;
+  assert.ok(r.mastered(copy(s),id,3));
+});
+
 test('an older book offers a new question without inferring a review from an undated miss',()=>{
   const s=answer({},3,21000);
   r.remember(s,id,2,false,2);
   s.sessions={daily:{ids:[id],pos:0,item:6,variants:{72:6}}};
   s.recent[id]=10;
   const before=JSON.stringify(s);
-  assert.equal(r.another(s,id,2,21001),14);
+  const choices=[14,18].filter(i=>i<net.variantCount(id));
+  for(const day of [21001,21002]){
+    assert.equal(r.another(s,id,2,day),choices[(day+id)%choices.length]);
+  }
   assert.equal(r.another(s,id,3,21001),undefined);
   assert.equal(progress(s,2,21001),undefined);
   assert.equal(JSON.stringify(s),before);

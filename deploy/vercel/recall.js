@@ -97,7 +97,17 @@
         if(used.length)clean.used=used;
       }
       if(row.assisted===true&&stage<intervals.length)clean.assisted=true;
-      if(verified(row)!==undefined)clean.independent=row.independent;
+      if(verified(row)!==undefined){
+        if(row.passes===undefined)clean.independent=row.independent;
+        else {
+          // A malformed list must not become a legacy claim after cleaning.
+          const passes=operationPasses(id,row);
+          if(passes.length){
+            clean.independent=passes.length;
+            clean.passes=passes;
+          }
+        }
+      }
       return clean;
     });
     if(rest.length)first.others=rest;
@@ -114,6 +124,31 @@
       i!==row.sourceItem && i!==row.lastItem));
     if (row.lastItem!==row.sourceItem&&sameOperation(id,row.sourceItem,row.lastItem)) used.add(row.lastItem);
     return [...used];
+  }
+
+  // A registered operation can earn three distinct passes without its
+  // original question. Smaller banks retain their existing retry rules.
+  function tracksPasses(id,source){
+    if(root.GuestNetworks?.choiceOperation?.(id,source)===undefined)return false;
+    let count=0;
+    for(let i=0;i<size(id);i++){
+      if(i!==source&&sameOperation(id,source,i)&&++count===target)return true;
+    }
+    return false;
+  }
+
+  // Rotation includes hints and misses. Store only public indices that
+  // actually earned credit. Older rows can prove a complete set only
+  // when the independent count accounts for the entire rotation.
+  function operationPasses(id,row){
+    const count=verified(row);
+    if(!count)return [];
+    const used=rotation(id,row);
+    if(row.passes===undefined)return used.length===count?used:[];
+    const ids=row.passes;
+    if(!Array.isArray(ids)||ids.length!==count||new Set(ids).size!==count||
+       !tracksPasses(id,row.sourceItem)||![...ids].every(i=>used.includes(i)))return [];
+    return ids.slice();
   }
 
   // An omitted hint flag is unknown on older clients. Only explicit false
@@ -135,7 +170,10 @@
     // A correct answer with help keeps earlier passes. Move to a fresh
     // variant tomorrow, even if the current interval is three or seven days.
     const helped = correct && assisted === true;
-    const stage = correct ? prior.stage + Number(!helped) : 0;
+    const tracked=prior?.due!=null&&tracksPasses(id,prior.sourceItem);
+    const passes=tracked&&correct?operationPasses(id,prior):[];
+    const repeat=tracked&&correct&&(itemIndex===prior.sourceItem||passes.includes(itemIndex));
+    const stage = correct ? prior.stage + Number(!helped&&!repeat) : 0;
     const due = stage === intervals.length ? null : helped ? deferHoliday(day + 1) : nextWeekDue(day);
     if (due !== null && !natural(due)) return false;
     if (!map(state.reviews)) state.reviews = {};
@@ -143,15 +181,22 @@
       day, stage, due, lastItem: itemIndex,
       sourceItem: scheduled ? prior.sourceItem : itemIndex,
     };
-    if (scheduled) {
+    if (scheduled || tracked) {
       const used = rotation(id, prior).filter(i=>i!==itemIndex);
+      // An ordinary miss restarts this pending operation. Its old source
+      // remains a seen example even when a different source takes over.
+      if(!scheduled&&prior.sourceItem!==itemIndex)used.unshift(prior.sourceItem);
       if (itemIndex!==next.sourceItem) used.push(itemIndex);
       if (used.length) next.used = used;
     }
     if (helped) next.assisted = true;
     const passed = verified(prior);
     if (assisted !== undefined || passed !== undefined) {
-      next.independent = correct ? (passed ?? 0) + Number(assisted === false) : 0;
+      next.independent = correct ? (passed ?? 0) + Number(assisted === false&&!repeat) : 0;
+      if(tracked&&correct&&passes.length===(passed??0)){
+        if(assisted===false&&!repeat)passes.push(itemIndex);
+        if(passes.length)next.passes=passes;
+      }
     }
     state.reviews[id]=pack(id,[...rows.filter(row=>row!==prior),next]);
     return true;
@@ -219,19 +264,16 @@
     // Only take a legacy rotation when every distinct item is accounted
     // for by an independently passed stage, with no extra assisted tries.
     const review = entry(state,id);
-    const passed = verified(review);
-    const used = passed ? rotation(id,review) : [];
-    return used.length===passed ? used : [];
+    return operationPasses(id,review);
   }
   function mastered(state,id,source){
     const passed=wins(state,id);
     const rows=schedules(state,id);
     if(source!==undefined){
       if(!variant(id,source))return false;
-      // A mixed list is capped at three wins. Only a full rotation with
-      // three known unaided passes can stand in for missing per-item wins.
+      // The shared wins list may already be full of other operations.
       const row=rows.find(r=>sameOperation(id,r.sourceItem,source));
-      if(rows.length>1&&row)return row.due===null&&verified(row)===target&&rotation(id,row).length===target;
+      if(rows.length>1&&row)return row.due===null&&operationPasses(id,row).length===target;
       return passed.length===target&&passed.every(i=>sameOperation(id,source,i));
     }
     return passed.length===target&&(rows.length<2||rows.every(row=>row.due===null));
@@ -267,8 +309,14 @@
     const tries = state?.tries?.[id];
     let choices = Array.from({length:count},(_,i)=>i);
     // A trace of two independent objects cannot verify an aliasing mistake.
-    if(row&&row.due!==null&&count===size(id))
+    if(row&&row.due!==null&&count===size(id)){
       choices=choices.filter(i=>sameOperation(id,row.sourceItem,i));
+      if(tracksPasses(id,row.sourceItem)){
+        const passes=operationPasses(id,row);
+        const remaining=choices.filter(i=>i!==row.sourceItem&&i!==row.lastItem&&!passes.includes(i));
+        if(remaining.length)choices=remaining;
+      }
+    }
     // A three-item skill needs the original miss for the last independent
     // pass. Only revisit it once both alternative applications have passed.
     if(row&&count===3&&size(id)===count&&row.sourceItem!==row.lastItem){
