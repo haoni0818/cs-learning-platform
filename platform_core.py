@@ -118,9 +118,10 @@ def teacher_view(path):
         return rows
 
 def review(path, aid, score, feedback, independent=False, *, actor=None):
-    if type(score) is not int or not isinstance(feedback,str) or len(feedback)>12000: raise ValueError('Invalid mark or feedback')
+    if type(score) is not int or not isinstance(feedback,str) or len(feedback)>12000 or type(independent) is not bool: raise ValueError('Invalid mark or feedback')
     with db(path) as c:
         c.execute('BEGIN IMMEDIATE')
+        if not isinstance(aid,str):raise ValueError('Invalid attempt or mark outside rubric')
         q=c.execute('SELECT q.max_marks FROM attempts a JOIN questions q ON q.id=a.question_id WHERE a.id=?',(aid,)).fetchone()
         if q is None or not 0<=score<=q['max_marks']: raise ValueError('Invalid attempt or mark outside rubric')
         if actor is not None:

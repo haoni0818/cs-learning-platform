@@ -196,7 +196,7 @@ def handler(default_db, port, gateway=None, identity=None):
                         review(db_path,d.get('id'),d.get('score'),d.get('feedback',''),d.get('independent',False),actor=self.principal['username'] if identity else None);return self.respond(200,{'saved':True})
                     return self.respond(403,{'error':'Not permitted'})
             except GatewayError as e:return self.respond(503,{'error':str(e)})
-            except (ValueError,TypeError,KeyError) as e:return self.respond(400,{'error':str(e)})
+            except (ValueError,TypeError,KeyError,OverflowError,RecursionError) as e:return self.respond(400,{'error':'Invalid request fields' if isinstance(e,(OverflowError,RecursionError)) else str(e)})
     return Handler
 
 def validate_synthetic_start(db_path,questions,taxonomy):
