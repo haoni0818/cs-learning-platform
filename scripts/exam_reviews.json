@@ -3,6 +3,7 @@
     "layout_references": [
       "9618/12/M/J/21 Q6(a)",
       "9618/12/M/J/21 Q6(b)",
+      "9618/13/M/J/24 Q1(a)",
       "9618/13/M/J/24 Q2(b)(ii)",
       "9618/01/SP/21 Q1(a)",
       "9618/12/M/J/25 Q2(a)",
@@ -21,7 +22,7 @@
       "9618/11/O/N/25 Q1(a)(ii)",
       "9618/11/O/N/25 Q1(a)(iii)"
     ],
-    "sha256": "95ea13ff23a8872c6c7c08fc856581b7ecb4ebe3aff09a9e4827555d122e293e"
+    "sha256": "b4ade1ddb325dd04b5b8768c05074fcc795adbc1b2337794b1ca4c54c988ca57"
   },
   "choice": {
     "layout_references": [
@@ -125,7 +126,7 @@
       "9618/11/O/N/25 Q1(a)(iii)",
       "9618/13/O/N/23 Q2(b)"
     ],
-    "sha256": "af02e7b1b50e4f5bc21ebb4a1f184f42f0838dbd4501a41947172bc318b97c45"
+    "sha256": "640a540e6a61ecd02d5aa9281846bf12c2f4af048def6f710c8021ff89a31c63"
   },
   "corrections": {
     "layout_references": [
