@@ -184,7 +184,7 @@ function mockDOM(){
   };
   return {root,document,panel,tools,contains,nodes,click,change};
 }
-async function ui(db,who,DateType=Date){
+async function ui(db,who,DateType=Date,options={}){
   const dom=mockDOM(),user=await client(db,who,{document:dom.document,Date:DateType});
   const {window}=user.ctx;
   Object.assign(window,{confirm:()=>true,addEventListener(){},removeEventListener(){}});
@@ -198,7 +198,7 @@ async function ui(db,who,DateType=Date){
   if(who===3)vm.runInContext(read('weekly-brief'),user.ctx);
   vm.runInContext(read(who===3?'weekly-teacher':'weekly-student'),user.ctx);
   if(who===3){dom.panel.open=true;window.WeeklyTeacher.start();}
-  else window.WeeklyStudent.mount(dom.root,()=>{});
+  else window.WeeklyStudent.mount(dom.root,()=>{},undefined,undefined,undefined,options);
   await settle();
   return {...user,...dom,window};
 }
@@ -217,6 +217,46 @@ test('the teacher overview opens the assigned prompt without selecting any learn
   assert.equal(teacher.contains('1600 bytes'),false);
 });
 
+test('a released loss shows a later Daily first attempt without changing the mark or reading new documents',async()=>{
+  const {db,release}=await reviewClass(0);
+  const teacher=await ui(db,3);
+  const preset=teacher.window.WeeklyBank.get('g11','signed1');
+  await release(2,4,true,preset);
+  let pupil;
+  const state={days:[dailyDay],logs:{[dailyDay]:[{id:6,index:6,total:1,correct:true,hintUsed:false}]}};
+  const calls=[];
+  pupil=await ui(db,0,Date,{dailyEvidence(course,key,after){
+    calls.push([course,key,after]);
+    return pupil.window.WeeklyDaily.evidence(course,key,state,after,dailyDay);
+  }});
+  const pending=[];
+  pupil.ctx.TextEncoder=TextEncoder;
+  pupil.ctx.crypto={subtle:{digest(...args){
+    const task=require('node:crypto').webcrypto.subtle.digest(...args);
+    pending.push(task);return task;
+  }}};
+  for(const name of ['recall','paper-focus','weekly-targets','weekly-daily'])vm.runInContext(read(name),pupil.ctx);
+  async function open(){
+    await pupil.click('Open assignment →');
+    const reads=db.log.length;
+    for(let i=0;i<pending.length;i++)await pending[i];
+    await settle();
+    assert.equal(db.log.length,reads);
+    assert.ok(pupil.contains('Q1 · 0 / 2'));
+  }
+  await open();
+  assert.deepEqual(calls,[['g11','signed1',dailyDay-4]]);
+  assert.ok(pupil.contains('Correct without a hint'));
+  await pupil.click('‹ All weeks');
+  state.logs[dailyDay][0].hintUsed=true;
+  await open();
+  assert.ok(pupil.contains('Correct with a hint'));
+  await pupil.click('‹ All weeks');
+  state.days=[];
+  await open();
+  assert.ok(!pupil.contains('Daily ·'));
+  assert.ok(pupil.contains('Practise this skill'));
+});
 test('only verified misses on the latest receipt offer private practice and return to the same question',async()=>{
   for(const [who,offset] of [[0,0],[0,4],[2,0],[2,4]]){
     const db=fixture(),teacher=await ui(db,3),{course,code}=db.members[who];

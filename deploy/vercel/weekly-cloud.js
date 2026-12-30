@@ -127,6 +127,10 @@ function weekly(course){
     await Promise.all(versions.map(async v=>{
       const d=await one(base+'/returns/'+docKey(a.uid,v.version));
       v.feedback=parseReturn(s,d,a.uid,v.version);
+      // Match the date used by dailyItems. Older receipts without a
+      // reliable release timestamp are still readable, without a Daily label.
+      const stamp=Date.parse(d?.fields?.received?.timestampValue);
+      if(v.feedback&&stamp>=Date.parse(v.received))v.feedback.returnedDay=Math.floor((stamp+28800000)/86400000);
     }));
     guard();return {versions,draft};
   }

@@ -1147,7 +1147,8 @@
     window.WeeklyStudent.mount(app,()=>leaveHomework(false),key,check,id=>{
       if(homeworkOpen&&location.hash.startsWith('#weekly')&&location.hash!==routeFor(id))
         history.replaceState(history.state,'',routeFor(id));
-    },{pythonProgress:pythonWorkspace(),openPython});
+    },{pythonProgress:pythonWorkspace(),openPython,
+      dailyEvidence:(course,key,after)=>window.WeeklyDaily?.evidence?.(course,key,state,after,day())});
   }
   function homeworkEntry(refreshPlan){
     const signed=profiles.cloud&&window.WeeklyStudent?.today;
