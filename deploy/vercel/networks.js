@@ -46,6 +46,30 @@ window.GuestNetworks=((topics)=>{
   topics=topics.concat(exams);
   const examSkills=chapter=>[...(examIds.get(chapter)||[])];
   const variantCount=id=>Number.isInteger(id)?topics[Math.floor(id/4)-6]?.skills?.[id%4]?.items?.length:undefined;
+  // Keep the published skill and variant numbers. Each trace begins with
+  // the structure, then one operation per symbol. A minus removes an item.
+  const traces=new WeakMap();
+  const traceRows=[
+    ['QABC-','SABC--','QAB-C','SAB--','S835--','SKM-R','QFGH-','Q49-2'],
+    ['SABC-','QABC-','QAB-C-','SAB-C','SDEF-','S61-4-','Q73-5-','QLNP-'],
+    ['SABC-','QABC--','SAB-C','QAB-C','S27-9','SHJK--','Q528--','QXYZ--']
+  ];
+  traceRows.forEach((row,j)=>{
+    if(variantCount(232+j)!==row.length)return;
+    topics[58-6].skills[j].items.forEach((item,index)=>{
+      const [kind,...ops]=row[index],remaining=[],removed=[];
+      for(const op of ops){
+        if(op==='-')removed.push(kind==='S'?remaining.pop():remaining.shift());
+        else remaining.push(op);
+      }
+      if(kind==='S')remaining.reverse();
+      traces.set(item,{kind:kind==='S'?'stack':'queue',remaining,removed});
+    });
+  });
+  function traceKind(id,index){
+    if(!Number.isInteger(id)||id<232||id>234||!Number.isInteger(index))return;
+    return traces.get(topics[58-6]?.skills[id%4]?.items?.[index])?.kind;
+  }
   const isProgramming=i=>i>=21&&i<24||exams[i-firstExam]?.examChapter>=19;
   const course=key=>courses.find(c=>c.key===(key||1));
   const labelFor=key=>course(key)?.label;
@@ -233,6 +257,23 @@ window.GuestNetworks=((topics)=>{
     if(!selected||!item.options[selected.value])throw Error('Choose one answer.');
     return item.options[selected.value];
   }
+  function showTrace(host,item,add){
+    const trace=traces.get(item);
+    if(!trace)return;
+    const stack=trace.kind==='stack';
+    const box=add(host,'div','adt-trace');
+    function row(label,values){
+      const line=add(box,'div','adt-trace-row');
+      add(line,'span','adt-trace-label',label);
+      values.forEach((value,i)=>{
+        if(i)add(line,'span','adt-trace-next','→');
+        add(line,'span','adt-trace-cell'+(value===item.answer?' is-answer':''),value);
+      });
+      if(!values.length)add(line,'span','adt-trace-empty','Empty');
+    }
+    row(stack?'Popped':'Dequeued',trace.removed);
+    row(trace.remaining.length<2?(stack?'Stack':'Queue'):(stack?'Top → bottom':'Front → rear'),trace.remaining);
+  }
   function explain(host,item,answer,right,used,{add,button,terms}){
     host.classList.add('network-feedback');
     if(!right&&item.check)host.classList.add('repair-feedback');
@@ -240,6 +281,7 @@ window.GuestNetworks=((topics)=>{
     const correct=add(host,'strong','network-answer fb-answer',item.answer);
     window.ExamLayout?.option(correct,item.prompt);
     terms(add(host,'p','network-why fb-why'),item.explanation);
+    showTrace(host,item,add);
     if(!right&&answer!==undefined){
       add(host,'small','network-picked','Your answer');
       const picked=add(host,'p','network-miss',answer);
@@ -249,5 +291,5 @@ window.GuestNetworks=((topics)=>{
     }
     if(!right&&item.check)window.RepairCoach.step(host,item.check,{add,button,terms});
   }
-  return Object.freeze({topics,sketches,links,skills,course,inChapter,cycle,mixG12,heading,choices,read,explain,labelFor,hashFor,fromHash,roundLabel,notesChapter,examSkills,variantCount,isProgramming});
+  return Object.freeze({topics,sketches,links,skills,course,inChapter,cycle,mixG12,heading,choices,read,explain,labelFor,hashFor,fromHash,roundLabel,notesChapter,examSkills,variantCount,isProgramming,traceKind});
 })(/*NETWORK_TOPICS*/[]);
