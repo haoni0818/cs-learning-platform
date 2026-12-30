@@ -15,8 +15,8 @@ function fixture(){
   function send(...args){if(offline)throw Error('no connection');reported.push(args);}
   const api={code:'fixture',writeSteps:async(...args)=>send('step',...args),writeGoals:async(...args)=>send('done',...args)};
   const state=n=>n===3?{days:[day]}:{days:[],sessions:{daily:{day,ids:[1,2,3],results:[true,false].slice(0,n)}}};
-  const start=()=>window.GoalSync.start(api,'tab',()=>saved);
-  return {day,api,start,reported,state,queue,storage,confirm:s=>saved=s,offline:x=>offline=x};
+  const start=updated=>window.GoalSync.start(api,'tab',()=>saved,updated);
+  return {day,api,start,reported,state,queue,storage,pending:window.GoalSync.pending,confirm:s=>saved=s,offline:x=>offline=x};
 }
 test('only confirmed new answers reach the teacher, independently of correctness',async()=>{
   const f=fixture(),sync=f.start();
@@ -50,5 +50,72 @@ test('an interrupted count survives a reload and cannot overwrite completion',as
   resumed.capture(f.state(2),f.state(3));f.confirm(f.state(3));await resumed.flush();
   assert.deepEqual(f.reported.at(-1),['done',f.day,true,false]);
   finish();await slow;
+  assert.equal(f.storage.size,0);
+});
+test('a newer confirmed count or completion retires the old tab report without reporting another device’s answers',async()=>{
+  for(const n of [2,3]){
+    const f=fixture(),first=f.start(),updates=[];
+    first.capture(f.state(0),f.state(1));
+    f.confirm(f.state(1));f.offline(true);await first.flush();
+    f.queue.clear(); // Reload after a different device advanced the same day.
+    f.confirm(f.state(n));f.offline(false);
+    const resumed=f.start(ok=>updates.push([ok,f.pending()]));
+    assert.equal(f.pending(),true);
+    await resumed.flush();await resumed.flush();
+    assert.deepEqual(updates,[[true,false]]);
+    assert.deepEqual(f.reported,[]);
+    assert.equal(f.storage.size,0);
+  }
+});
+test('retiring a stale retry preserves an unconfirmed flashcard goal',async()=>{
+  const f=fixture(),sync=f.start();
+  sync.capture(f.state(0),{...f.state(1),goalCards:{[f.day]:0}});
+  f.confirm(f.state(1));f.offline(true);await sync.flush();
+  assert.equal(f.queue.size,1);
+  f.confirm(f.state(3));f.offline(false);await sync.flush();
+  assert.equal(f.queue.size,0);
+  assert.equal(f.pending(),true);
+  assert.deepEqual(JSON.parse(f.storage.get('tab')),{day:f.day,flags:2});
+  assert.deepEqual(f.reported,[]);
+  f.confirm({...f.state(3),goalCards:{[f.day]:0}});await sync.flush();
+  assert.deepEqual(f.reported,[['done',f.day,false,true]]);
+  assert.equal(f.pending(),false);
+});
+test('a failed flashcard receipt retains its retry timer and warning after the partial is retired',async()=>{
+  const f=fixture(),updates=[],sync=f.start(ok=>updates.push(ok));
+  const withCard=n=>({...f.state(n),goalCards:{[f.day]:0}});
+  sync.capture(f.state(0),withCard(1));
+  f.confirm(withCard(1));f.offline(true);await sync.flush();
+  assert.equal(f.queue.size,2);
+  f.confirm(withCard(3));await sync.flush();
+  assert.equal(f.queue.size,1);
+  assert.equal(updates.includes(true),false);
+  f.offline(false);await [...f.queue][0]();
+  assert.deepEqual(f.reported,[['done',f.day,false,true]]);
+  assert.equal(f.pending(),false);
+});
+test('an older snapshot, a different day and optional work cannot acknowledge a pending local count',async()=>{
+  const f=fixture(),sync=f.start();
+  sync.capture(f.state(1),f.state(2));
+  for(const snapshot of [null,f.state(1),{days:[f.day-1]}, {sessions:{daily:{...f.state(2).sessions.daily,optional:true}}}]){
+    f.confirm(snapshot);await sync.flush();
+    assert.equal(f.pending(),true);
+    assert.deepEqual(f.reported,[]);
+  }
+  f.confirm(f.state(2));await sync.flush();
+  assert.deepEqual(f.reported,[['step',f.day,2,3]]);
+});
+test('a late step failure cannot requeue superseded work or affect a different account',async()=>{
+  const f=fixture(),updates=[],sync=f.start(ok=>updates.push(ok));
+  let fail;
+  f.api.writeSteps=()=>new Promise((_,reject)=>{fail=reject;});
+  sync.capture(f.state(0),f.state(1));f.confirm(f.state(1));
+  const slow=sync.flush();
+  f.confirm(f.state(3));await sync.flush();
+  assert.deepEqual(updates,[true]);
+  assert.equal(f.pending(),false);
+  f.api.code='different';fail(Error('offline'));await slow;
+  assert.deepEqual(updates,[true]);
+  assert.equal(f.queue.size,0);
   assert.equal(f.storage.size,0);
 });
