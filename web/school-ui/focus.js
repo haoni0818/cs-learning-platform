@@ -259,7 +259,7 @@ window.FocusBlock=(()=>{
     weekText.textContent=total
       ?total+(total===1?' block · ':' blocks · ')+minutes+' min'
       :'No blocks yet';
-    dotsEl.setAttribute('aria-label','Blocks in the last seven days: '+days
+    dotsEl.setAttribute('role','img');dotsEl.setAttribute('aria-label','Blocks in the last seven days: '+days
       .map((d,i)=>d.slice(5).replace('-','/')+' '+counts[i]).join(', '));
   }
   // --- shell --------------------------------------------------------------

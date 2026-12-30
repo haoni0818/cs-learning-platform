@@ -132,3 +132,4 @@
 }
 /* iOS zooms the page when a focused field is under 16px. */
 @media(pointer:coarse){.cs-search input{font-size:16px}}
+@media(pointer:coarse){.cs-select{font-size:16px}}

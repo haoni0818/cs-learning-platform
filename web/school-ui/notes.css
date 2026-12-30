@@ -1,5 +1,5 @@
 .topic-notes{max-width:720px;margin:0 auto;padding:8px 0 32px}
-.tn-back{background:none;border:0;padding:6px 0;cursor:pointer;font:inherit;color:var(--accent,#0b6e4f);font-weight:600}
+.tn-back{background:none;border:0;padding:6px 0;cursor:pointer;font:inherit;color:#0b6e4f;font-weight:600}
 .tn-status{color:var(--muted,#5a6b62);font-size:.88em;margin:2px 0 12px}
 .tn-chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 16px}
 .tn-chip{font:inherit;font-size:.88em;border:1px solid var(--border,#d8e2dc);background:var(--surface,#fff);color:inherit;border-radius:999px;padding:6px 12px;cursor:pointer}
@@ -23,4 +23,5 @@
 .tn-attempt{width:100%;box-sizing:border-box;min-height:56px;font:inherit;border:1px solid var(--border,#d8e2dc);border-radius:8px;padding:8px;margin:6px 0}
 .tn-reveal{font:inherit;font-weight:600;background:none;border:1px solid #0b6e4f;color:#0b6e4f;border-radius:8px;padding:7px 14px;cursor:pointer}
 .tn-answer{background:#eef7f2;border-radius:8px;padding:10px 12px}
-button:focus-visible,summary:focus-visible,textarea:focus-visible{outline:3px solid var(--accent,#0b6e4f);outline-offset:2px}
+button:focus-visible,summary:focus-visible,textarea:focus-visible{outline:3px solid #0b6e4f;outline-offset:2px}
+@media(pointer:coarse){.tn-attempt{font-size:16px}}

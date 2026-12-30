@@ -42,6 +42,7 @@ def import_bundle(identity,class_id,bundle,*,commit=False):
                 result['questions_added']+=1
         if 'taxonomy' in bundle:
             tags=bundle['taxonomy']
+            if not isinstance(tags,dict) or not isinstance(tags.get('question_tags'),list) or any(not isinstance(t,dict) or not isinstance(t.get('question_id'),str) for t in tags['question_tags']):raise ValueError('Invalid taxonomy: expected question_tags list of objects with question_id')
             # Retagging a previously answered untagged question would change the
             # interpretation of old evidence; require a separate reviewed migration.
             for t in tags['question_tags']:
