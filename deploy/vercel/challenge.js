@@ -275,7 +275,7 @@ window.PeerQuestion = (() => {
     if (!item || ![unit.name,item.prompt,item.hint,item.answer,item.explanation].every(text)) return null;
     if (skill>=24 ? !choice(item) : item.format==='choice') return null;
     const alternative = skill<24 ? approach[skill] : skill<60 ?
-      choiceHints[Math.floor(skill/4)-6][skill%4] : paperHints[skill]?.[index]??item.challengeHint;
+      item.challengeHint??choiceHints[Math.floor(skill/4)-6][skill%4] : paperHints[skill]?.[index]??item.challengeHint;
     if(style===1&&!text(alternative))return null;
     return {skill,index,style,name:unit.name,item,hint:style===0 ? item.hint : alternative};
   }

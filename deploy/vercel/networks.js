@@ -48,7 +48,7 @@ window.GuestNetworks=((topics)=>{
   const variantCount=id=>Number.isInteger(id)?topics[Math.floor(id/4)-6]?.skills?.[id%4]?.items?.length:undefined;
   // Only an explicitly registered question can extend a published operation.
   function choiceOperation(id,index){
-    if(!Number.isInteger(id)||id<60||id>=96||!Number.isInteger(index)||index<0)return;
+    if(!Number.isInteger(id)||!operations[id]||!Number.isInteger(index)||index<0)return;
     const items=topics[Math.floor(id/4)-6]?.skills?.[id%4]?.items;
     const original=index<4?index:items?.[index]?.parallelOf;
     if(Number.isInteger(original)&&original>=0&&original<4&&items?.[original]&&
@@ -58,6 +58,15 @@ window.GuestNetworks=((topics)=>{
   // Each row follows the four original prompts. Use a short title for a
   // group of examples, never the wording of a particular correct option.
   const operations={
+    32:['Receiving a bus frame','Bus termination','Signal direction','Station failure'],
+    33:['Central failure','Lost link','Single desk fault','Alternate route'],
+    34:['Total mesh links','Adding a node','Missing mesh link','Links after removal'],
+    36:['Known destination','Connecting segments','Learning a port','Unknown destination'],
+    37:['Connecting wireless clients','Joining Wi-Fi','Using a cable','Sending a frame'],
+    38:['First hop','Choosing a route','End-to-end destination','Gateway failure'],
+    48:['IPv4 notation','IPv6 width','IPv4 storage','IPv6 notation'],
+    49:['Reusing addresses','Address allocation','Provider assignment','Public reachability'],
+    50:['Same subnet','Usable host addresses','Host identifier','Address conflict'],
     60:['Named values','Grouping fields','Unique collections','References to records'],
     61:['File organisation','Finding a record','Hash collisions','Finding a free slot'],
     62:['Reading floating point','Normalising a mantissa','Range and precision','Exponent limits'],
