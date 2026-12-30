@@ -229,10 +229,11 @@ window.WeeklyGoal=(()=>{
     strip.replaceChildren();
     const actions=add(week,'div','weekly-actions');
     function show(data){
-      if(!isLive())return;
+      if(!isLive()||data.today!==today||day()!==today)return;
       const {normal,used,completed,missing,options}=eligibility(data);
       week.querySelector('.weekly-help')?.remove();
       const n=completed.size,reached=target>0&&n>=target;
+      window.StudyReminders?.checkIn?.(account,today,normal||reached||today<data.startsAt);
       title.textContent=target?(settings.pilot?'Weekly pilot':'This week')+' · '+n+'/'+target+' days':
         'No weekly goal · '+n+' recorded';
       title.classList.toggle('weekly-done',reached);
@@ -261,7 +262,11 @@ window.WeeklyGoal=(()=>{
         note.textContent='Your '+label(waiting.target)+' check-in needs confirmation.';
         button(actions,'weekly-make','Retry save',async e=>{
           e.currentTarget.disabled=true;
-          try{show(await send(api,waiting));}catch{update();}
+          const token=++generation;
+          try{
+            const saved=await send(api,waiting);
+            if(token===generation)show(saved);
+          }catch{if(token===generation)update();}
         });
         return;
       }
@@ -307,6 +312,7 @@ window.WeeklyGoal=(()=>{
       }catch{
         if(!isLive()||generation!==token)return;
         note.textContent='Check-ins unavailable. Your practice still works.';
+        window.StudyReminders?.checkIn?.(account,today,false);
         actions.replaceChildren();button(actions,'weekly-make','Retry',update);
       }
     }
