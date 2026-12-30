@@ -42,6 +42,19 @@ function original() {
   return state;
 }
 
+test('a displaced review keeps only its day, public variant and hint flag until the next result',()=>{
+  const state=original(),row=state.reviews[1],due=row.due;
+  row.paused={day:due,index:1,hintUsed:true,answer:'private',work:'private'};
+  const saved=copy(state);
+  assert.deepEqual(saved.reviews[1].paused,{day:due,index:1,hintUsed:true});
+  for (const pin of [{day:due-1,index:1},{day:due,index:9999},{day:due,index:-1}]) {
+    row.paused=pin;
+    assert.equal(copy(state).reviews[1].paused,undefined);
+  }
+  assert.ok(browser.GuestRecall.record(saved,1,1,due,true,true,true));
+  assert.equal(copy(saved).reviews[1].paused,undefined);
+});
+
 test('past paper practice syncs only bounded score pairs and never includes answers', () => {
   const valid = {'9618_s23_33_q12':[0,10],'9618_w22_41_q2':[31,31]};
   const state = {...original(),pastScores:{...valid,

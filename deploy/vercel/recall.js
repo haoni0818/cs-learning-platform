@@ -124,6 +124,12 @@
     const [first,...rest]=rows.map(row=>{
       const {day,stage,due,lastItem,sourceItem}=row;
       const clean={day,stage,due,lastItem,sourceItem};
+      const pin=row.paused;
+      if(map(pin)&&due!==null&&natural(pin.day)&&pin.day>=due&&pin.day<3000000&&
+         variant(id,pin.index)&&sameOperation(id,sourceItem,pin.index)){
+        clean.paused={day:pin.day,index:pin.index};
+        if(typeof pin.hintUsed==='boolean')clean.paused.hintUsed=pin.hintUsed;
+      }
       if(Array.isArray(row.used)){
         const used=rotation(id,row,true);
         if(used.length)clean.used=used;

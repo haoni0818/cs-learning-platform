@@ -2271,6 +2271,28 @@
     return run?.day===today&&!run.cards&&!run.optional&&run.scheduled?.includes(id)&&
       run.ids[run.pos]===id&&run.results.length===run.pos;
   }
+  // Opening another row reuses the single-question slot. Pin only the
+  // public variant on this due record. The answer stays in PromptDraft.
+  function pauseReviewRow(){
+    const run=state.sessions.single,id=run?.ids[0];
+    if(!Number.isInteger(id)||!pendingReview(run,id,day())||run.ids.length!==1||
+       !Number.isInteger(run.item)||run.title!=='Mistake review')return;
+    const row=state.reviews?.[id];
+    if(!Number.isInteger(row?.due)||row.due>run.day)return;
+    row.paused={day:run.day,index:run.item};
+    if(typeof run.hintUsed==='boolean')row.paused.hintUsed=run.hintUsed;
+  }
+  function resumeReviewRow(run,id,current,skill){
+    const row=state.reviews?.[id],pin=row?.paused;
+    if(!pin||pin.day!==day()||!pendingReview(run,id,pin.day)||current?.status!=='due'||
+       run.item!==undefined||run.variants?.[id]!==undefined||!Number.isInteger(pin.index)||
+       !skill.items[pin.index]||recall.sameOperation?.(id,row.sourceItem,pin.index)===false)return false;
+    run.item=pin.index;
+    run.hintUsed=pin.hintUsed;
+    (run.variants??={})[id]=pin.index;
+    delete row.paused;
+    return true;
+  }
   // Keep a question already on screen in its original session. A second
   // attempt would have a different draft key and could count a hint twice.
   function openPracticeSlot(id,today){
@@ -2416,6 +2438,7 @@
         if(pendingReview(state.sessions[name],ids[0],day()))return start(name);
       }
     }
+    if(key==='single')pauseReviewRow();
     slot=key;
     session=state.sessions[slot]={day:day(),ids,cards,pos:0,results:[],title,scheduled,optional};
     if(key==='daily'&&ids.length<3){
@@ -2856,6 +2879,7 @@
     const skill=skillFor(id),follow=followSkills.has(id);
     const current=reviewFor(id);
     if(slot==='scheduled'&&takeSingleReview(session,id,current,skill))save();
+    if((slot==='scheduled'||slot==='single')&&resumeReviewRow(session,id,current,skill))save();
     const scheduled=session.scheduled?.includes(id)&&current?.status==='due'&&
       (!follow||session.item===undefined||session.item===current.index);
     if(results.length===pos&&(slot==='single'||slot==='scheduled')&&session.scheduled?.includes(id)&&!scheduled){
