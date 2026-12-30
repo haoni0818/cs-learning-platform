@@ -78,5 +78,5 @@ window.TopicPlan = (() => {
     return candidates[0] || null;
   }
 
-  return Object.freeze({closest,pending});
+  return Object.freeze({closest,pending,resumable});
 })();

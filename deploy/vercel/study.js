@@ -178,7 +178,7 @@
       if(mine.length)state.studio={mine};
       if(original.marks)state.marks=original.marks;
       if(persistent&&!save())state=original;
-      else pythonWorkspace()?.reset();
+      else{window.PromptDraft?.clear();pythonWorkspace()?.reset();}
       home();
     }
   };
@@ -253,6 +253,32 @@
         opener?.focus({preventScroll:true});
       }});
   }
+  function continuation(today){
+    const pending=window.StudyResume?.find(state,topics,today);
+    if(!pending)return null;
+    const owner=state;
+    function go(){
+      if(owner!==state||today!==day())return home();
+      if(pending.kind==='practice'){
+        if(!state.sessions[pending.key])return home();
+        return start(pending.key,pending.topic);
+      }
+      const host=add(app,'div','cc-resume-host');
+      const mounted=window.ChapterRound.mount(host,{
+        chapter:pending.chapter,topics,state,add,button,save,day,terms,networks,coach,check:matches,
+        profile:profileKey,review:returnToBook,
+        daily:d=>state.sessions.daily?.day===d?state.sessions.daily:state.days.includes(d)?null:skillPlan(d,false),
+        resume:()=>{
+          if(!host.isConnected||owner!==state)return;
+          const y=window.scrollY;
+          home();window.scrollTo(0,y);
+          app.querySelector('.cc-continue,.mm-thumb')?.focus({preventScroll:true});
+        }
+      });
+      if(!mounted)home();
+    }
+    return {...pending,go};
+  }
   function openWeek(){
     const today=day();
     if(renderedDay!==today)home();
@@ -261,6 +287,7 @@
       .map(row=>({name:skillFor(row.id).name,due:row.due}))
       .sort((a,b)=>a.due-b.due);
     return window.WeekInsight.open({state,today,topics,upcoming,review:backToMistakes,suggestion:dailyReview?.(),
+      resume:continuation(today),
       daily:state.sessions.daily||skillPlan(today,false).ids.length?
         ()=>today===day()&&!state.days.includes(today)?start('daily'):home():null,
       change:choosePractice,
@@ -1794,9 +1821,17 @@
       };
     }
     completedLinks(today,done,planToday);
-    if(window.MasteryMap&&!step)window.MasteryMap.thumbnail(app,
-      window.MasteryMap.buildGuest(state,topics,i=>networks.notesChapter(null,i),recall),
-      {add,button,onOpen:()=>{location.hash='#map';}});
+    if(window.MasteryMap&&!step){
+      const resume=continuation(today);
+      const host=resume?add(app,'section','cc-next-up'):app;
+      window.MasteryMap.thumbnail(host,studyMap(resume),{add,button,onOpen:()=>{location.hash='#map';}});
+      if(resume){
+        const go=button(host,'cc-continue','',resume.go);
+        add(go,'strong','',resume.label);
+        add(go,'small','',resume.note+' · Optional');
+        add(go,'span','','›').setAttribute('aria-hidden','true');
+      }
+    }
     const signedWeek=profiles.cloud&&window.WeeklyGoal;
     if(signedWeek)checkInWeek(today,done||state.sessions.daily?.ids.length||planToday?.ids.length);
     if(state.chapter!==3||profiles.cloud||window.G12Homework)homeworkEntry(refreshPlan);
@@ -1884,10 +1919,8 @@
     if(state.chapter===2)reviewList=window.NetworkExplain.picker(app,{state,save,today:day,add,button,total:counter,quick:grid,
       changed:()=>dailyReview?.()});
     app.append(grid);
-    const pausedFocus=pendingTopic();
     topicList(grid,(topic,i)=>{
-      const k='skills-'+i;
-      const key=pausedFocus?.topic===i&&!state.sessions[k]?'focus':k;
+      const key=window.StudyResume.topicKey(state,topics,i,today);
       const b=button(grid,'unit','',()=>start(key,i));
       const score=count('passed',i);
       const size=topic.skills.length;
@@ -2107,6 +2140,8 @@
   }
   function start(key,i,fromToday=false){
     const today=day();
+    // The map, weekly progress and practice grid can open the same topic.
+    if(Number.isInteger(i)&&key==='skills-'+i)key=window.StudyResume.topicKey(state,topics,i,today);
     if(state.sessions[key]){
       const paused=state.sessions[key];
       if(key==='daily'&&paused.day===today&&state.chapter===3&&profiles.cloud&&window.ClassCloud?.g12&&
@@ -2515,6 +2550,12 @@
       submit.disabled=true;
       form.onchange=()=>{submit.disabled=!form.querySelector('input:checked');msg.textContent='';};
     }
+    const keepDraft=!session.catchUp&&!peer&&!follow&&
+      (slot==='daily'||slot==='focus'||slot.startsWith('skills-')||slot==='extra'||slot==='single'||slot==='scheduled');
+    const clearDraft=keepDraft?window.PromptDraft?.bind(form,{
+      profile:profileKey(),day:day(),slot,id,index,item,pos,submit,
+      run:JSON.stringify([session.day,session.ids,session.results,session.title])
+    }):null;
     form.onsubmit=e=>{
       e.preventDefault();
       if(!form.isConnected)return;
@@ -2558,6 +2599,7 @@
           if(correct)state.passed[id]=true;
         }
       }
+      clearDraft?.();
       if(scheduled){
         session.reviewed=true;
         if(state.reviewHints)delete state.reviewHints[id];
@@ -2837,11 +2879,23 @@
         if(window.G12Homework?.hasPending?.(code)&&
           !window.confirm('Signing out will discard unsynced G12 answers in this tab. Sign out anyway?'))return;
         window.G12Homework?.clearPending?.(code);
+        window.PromptDraft?.clear();
         await window.ClassCloud.logout('student');location.reload();
       });
     }
   }
   const inActivity=()=>!!(session||homeworkOpen||app.querySelector('.lesson,.first-answer,.oop-space'));
+  function studyMap(resume){
+    const model=window.MasteryMap.buildGuest(state,topics,i=>networks.notesChapter(null,i),recall);
+    const pending=model.nodes.filter(n=>window.MasteryMap.RANK[n.state]<3);
+    const current=pending.find(n=>n.topicIndex===resume?.topic)||
+      pending.find(n=>n.chapter===resume?.chapter)||
+      pending.find(n=>currentTopic(n.topicIndex))||
+      pending.find(n=>(n.chapter>=13)===(state.chapter===3));
+    // The map still lists every chapter. Its starting point should reflect
+    // the active course even when an earlier AS chapter is incomplete.
+    return current?{...model,current}:model;
+  }
   function openMap(){
     // clear() releases the home view, including its teacher focus. Reserve
     // the same Daily questions before leaving that view.
@@ -2853,10 +2907,10 @@
     const bar=add(app,'div','head');
     button(bar,'exit','‹ Home',()=>{location.hash='#today';});
     if(window.EvidenceSignal)window.EvidenceSignal.legend(app);
-    window.MasteryMap.render(app,window.MasteryMap.buildGuest(state,topics,i=>networks.notesChapter(null,i),recall),{
+    window.MasteryMap.render(app,studyMap(continuation(opened)),{
       add,button,
       onChapterCheck:(host,chapter)=>window.ChapterRound?.mount(host,{
-        chapter,topics,state,add,button,save,day,terms,networks,coach,check:matches,review:returnToBook,
+        chapter,topics,state,add,button,save,day,terms,networks,coach,check:matches,review:returnToBook,profile:profileKey,
         daily:today=>today===opened?reserved:state.sessions.daily?.day===today?state.sessions.daily:
           state.days.includes(today)?null:skillPlan(today,false)
       }),
