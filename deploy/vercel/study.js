@@ -2290,8 +2290,9 @@
     const reviewPending=current&&(current.status==='due'||
       current.status==='waiting');
     if(assessed&&!scheduled&&!reviewPending&&results.length===pos&&
+      !session.scheduled?.includes(id)&&focus?.id!==id&&
       !(slot==='daily'&&state.guide==='daily')&&
-      window.WorkedExample&&window.MasteryMap){
+      window.WorkedExample&&window.MasteryMap&&!window.WorkedExample.reserved(state.sessions,slot,id)){
       const level=window.WorkedExample.levelFor(
         window.MasteryMap.guestSkill(state,id,recall).state);
       const picked=window.WorkedExample.pickExample(skill.items,index);
@@ -2302,6 +2303,7 @@
     }
     terms(add(question,'h2'),item.prompt);
     function feedback(answer,code){
+      question.querySelector('.we-card')?.remove();
       question.querySelector('.review-context')?.remove();
       const right=results[pos],block=add(question,'div','feedback '+(right?'yes':'no'));
       if(choice)networks.explain(block,item,answer,right,session.hintUsed,{add,button,terms});

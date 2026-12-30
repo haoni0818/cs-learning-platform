@@ -87,6 +87,38 @@ test('pickExample never returns the current question or an unexplained item',()=
   assert.equal(WorkedExample.pickExample(twins.slice(0,3),0),null);
 });
 
+test('A different example must not give away the answer in its question or reasoning',()=>{
+  const {pickExample}=load('web/school-ui/worked-example.js').WorkedExample;
+  const task={prompt:'Which protocol keeps folders in sync?',answer:'IMAP'};
+  const unsafe={prompt:'How do servers send mail?',answer:'SMTP',
+    explanation:'Students can later use imap to read messages.'};
+  const fresh={prompt:'Which protocol transfers files?',answer:'FTP',
+    explanation:'Commands and data are sent over separate connections.'};
+  assert.equal(pickExample([task,unsafe,fresh],0).index,2);
+  assert.equal(pickExample([task,unsafe],0),null);
+  assert.equal(pickExample([{...task,answer:'MAR ← [PC]'},
+    {...fresh,prompt:'What happens after MAR ← [PC]?'}],0),null);
+  assert.equal(pickExample([{...task,answer:'10110001'},
+    {...fresh,explanation:'In groups, 1011 0001.'}],0),null);
+  assert.equal(pickExample([{...task,answer:'PROM'},
+    {...fresh,explanation:'An EPROM is erasable.'}],0).index,1);
+  assert.equal(pickExample([task,fresh],42),null);
+});
+
+test('A paused practice or Daily session protects only unanswered skill slots and never card IDs',()=>{
+  const {reserved}=load('web/school-ui/worked-example.js').WorkedExample;
+  const sessions={daily:{ids:[0,64,85],results:[false],pos:1,item:0},
+    cards1:{ids:[0,1],cards:true,results:[]},'skills-16':{ids:[64,65],results:[]}};
+  assert.equal(reserved(sessions,'skills-16',64),true);
+  assert.equal(reserved(sessions,'daily',64),true);
+  assert.equal(reserved(sessions,'skills-16',85),true);
+  assert.equal(reserved(sessions,'skills-16',65),false);
+  assert.equal(reserved(sessions,'skills-16',0),false);
+  assert.equal(reserved(sessions,'skills-16',1),false);
+  sessions.daily.results.push(true);
+  assert.equal(reserved(sessions,'skills-16',64),false);
+});
+
 test('maskLastStep holds back only the final step',()=>{
   const {WorkedExample}=load('web/school-ui/worked-example.js');
   const masked=WorkedExample.maskLastStep(example.explanation);
@@ -223,6 +255,8 @@ test('both surfaces wire the shared module in',()=>{
   // Scheduled (delayed) checks must stay independent: no example first,
   // and none while a review of the skill is due or waiting either.
   assert.match(guest,/assessed&&!scheduled&&!reviewPending/);
+  assert.match(guest,/focus\?\.id!==id/);
+  assert.match(guest,/WorkedExample\.reserved\(state\.sessions,slot,id\)/);
   const build=fs.readFileSync('scripts/build_vercel.py','utf8');
   assert.match(build,/web\/school-ui\/worked-example\.js/);
   assert.match(build,/web\/school-ui\/worked-example\.css/);
