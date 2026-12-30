@@ -23,7 +23,7 @@ test('existing guest progress and unanswered exercises are never inferred to be 
 test('due attempts only, one advancement per visit, overdue intervals start on the answer day', () => {
   const state = {};
   assert.ok(record(state, 23, 6, 0, false));
-  assert.deepEqual(rows(state, 0), [{id:23, due:1, stage:0, lastItem:6, status:'waiting'}]);
+  assert.deepEqual(rows(state, 0), [{id:23, due:1, stage:0, lastItem:6, status:'waiting', day:0}]);
   assert.equal(record(state, 23, 3, 0, false, true), false);
   assert.equal(record(state, 23, 3, 1, true, false), false);
   assert.equal(rows(state, 1)[0].status, 'due');
@@ -33,10 +33,10 @@ test('due attempts only, one advancement per visit, overdue intervals start on t
   assert.ok(record(state, 23, 0, 7, true, true));
   assert.equal(rows(state, 7)[0].due, 14);
   assert.ok(record(state, 23, 1, 14, true, true));
-  assert.deepEqual(rows(state, 16), [{id:23, due:null, stage:3, lastItem:1, status:'kept'}]);
+  assert.deepEqual(rows(state, 16), [{id:23, due:null, stage:3, lastItem:1, status:'kept', day:14}]);
   assert.equal(record(state, 23, 2, 16, false, true), false);
   assert.ok(record(state, 23, 5, 16, false));
-  assert.deepEqual(rows(state, 16), [{id:23, due:17, stage:0, lastItem:5, status:'waiting'}]);
+  assert.deepEqual(rows(state, 16), [{id:23, due:17, stage:0, lastItem:5, status:'waiting', day:16}]);
 });
 
 test('review misses restart tomorrow, ordered by date and skill, with fresh variants', () => {
@@ -47,7 +47,7 @@ test('review misses restart tomorrow, ordered by date and skill, with fresh vari
   record(state, 2, 1, 6, false);
   record(state, 9, 1, 1, false);
   assert.deepEqual(rows(state, 6).map(q => q.id), [9, 2, 3]);
-  assert.deepEqual(rows(state, 6)[2], {id:3, due:7, stage:0, lastItem:4, status:'waiting'});
+  assert.deepEqual(rows(state, 6)[2], {id:3, due:7, stage:0, lastItem:4, status:'waiting', day:6});
   const seen = new Set();
   for (let i=0; i<7; i++) {
     state.tries[3] = i;

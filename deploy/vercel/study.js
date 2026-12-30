@@ -1628,7 +1628,7 @@
       // the "more checks moved to later days" note on a large backlog.
       for(const row of personalDue(today)){
         const skill=skillFor(row.id);
-        if(skill?.name)list.push({kind:'verification',id:row.id,title:skill.name,
+        if(skill?.name)list.push({kind:'verification',id:row.id,title:skill.name,lagDays:Number.isInteger(row.day)?today-row.day:undefined,
           open:()=>done?(openTab('mistakes'),home()):start('daily')});
       }
       // Daily lifecycle via the shared helper so the main card matches
@@ -2334,9 +2334,12 @@
       if(hint.open)markHint();
       const prior=sceneProgress();
       if(follow){
+        const priorDay=scheduled?reviewFor(id)?.day:undefined;
         if(!window.GuestFollowUp.record(state,id,index,today,correct,!!scheduled,session.hintUsed)){
           msg.textContent='This review has changed. Return home to see the current plan.';return;
         }
+        if(scheduled&&Number.isInteger(priorDay))
+          window.CSMetrics?.delayedCheckResult(today-priorDay,correct,session.hintUsed);
       }else{
         if(scheduled&&reviewFor(id)?.status!=='due'){home();return;}
         if(assessed)recall.assess(state,id,index,correct,session.hintUsed);
@@ -2344,7 +2347,10 @@
         state.tries[id]=(state.tries[id]||0)+1;
         window.GuestRecall.remember(state,id,index,correct,peer?8:slot==='daily'?1:session.optional?4:2,code);
         if(!session.optional){
-          window.GuestRecall.record(state,id,index,today,correct,!!scheduled,session.hintUsed);
+          const priorDay=scheduled?reviewFor(id)?.day:undefined;
+          const recorded=window.GuestRecall.record(state,id,index,today,correct,!!scheduled,session.hintUsed);
+          if(scheduled&&recorded&&Number.isInteger(priorDay))
+            window.CSMetrics?.delayedCheckResult(today-priorDay,correct,session.hintUsed);
           if(correct)state.passed[id]=true;
         }
       }

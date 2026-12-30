@@ -38,7 +38,7 @@ test('only actual submitted misses produce rows, across Shanghai midnight and in
   assert.deepEqual(all.map(r => r.number), [2,1,3,4,5,6,7,8]);
   assert.deepEqual(all.map(r => r.skill), [2,0,3,1,5,4,6,6]);
   assert.deepEqual(all[0], {id:id(2), number:2, skill:2, stage:0, due:10, status:'due',
-    index:0, corrected:false, misses:[]});
+    index:0, corrected:false, misses:[], day:9});
   assert.ok(all.slice(1).every(r => r.due === 11 && r.status === 'waiting'));
   assert.equal(JSON.stringify(state), before);
 });

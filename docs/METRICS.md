@@ -45,8 +45,16 @@ Wired on both surfaces; every call is a no-op while collection is off.
 | `feedback_open` | expanding the teacher-feedback check (`feedback-check.js`), once per feedback item | opening the Daily recap dialog |
 | `correction_start` | first feedback-check submit per item | first retry submit per recap open |
 | `correction_complete` | feedback check passed | first successful retry per recap open |
+| `delayed_check_result` | scheduled recall check answered (`recall.js`); lag = days since last pass/correction anchor | scheduled review answered (`study.js`); lag = days since prior review day |
 
-Not wired yet: `delayed_check_result`, `return_after_gap` and
+`delayed_check_result` definition (Phase 1): only an unhinted answer at
+least one calendar day after the correction/last pass counts — hinted or
+same-day answers are never sent. Lag buckets: `next_day` (1 day),
+`day_7` (2–7 days, including the day-3 stage), `later` (>7 days). The
+underlying schedule is the existing 1/3/7-day interval sequence on both
+surfaces; this event only measures it.
+
+Not wired yet: `return_after_gap` and
 `due_backlog_snapshot` need a server-side/class-level source decision
 (lag definition, gap definition, headcount source) before any client
 call site is added. The correction-funnel definitions above are an

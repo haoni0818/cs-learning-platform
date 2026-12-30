@@ -101,7 +101,7 @@
       if (!row) continue;
       const {due, stage, lastItem} = row;
       const status = due === null ? 'kept' : due <= day ? 'due' : 'waiting';
-      const item = {id, due, stage, lastItem, status};
+      const item = {id, due, stage, lastItem, status, day: row.day};
       if (row.assisted === true && due !== null) item.assisted = true;
       if (verified(row) !== undefined) item.independent = row.independent;
       rows.push(item);

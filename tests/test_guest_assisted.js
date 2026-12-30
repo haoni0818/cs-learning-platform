@@ -21,7 +21,7 @@ test('a correct hinted check holds earlier passes and gives a different question
   assert.equal(read(11).independent,1);
   assert.equal(read(11).due,14);
   assert.ok(practice.record(s,2,3,16,true,true,true));
-  assert.deepEqual(copy(read(16)),{id:2,lastItem:3,stage:1,due:17,status:'waiting',assisted:true,independent:1});
+  assert.deepEqual(copy(read(16)),{id:2,lastItem:3,stage:1,due:17,status:'waiting',day:16,assisted:true,independent:1});
   const sameDay = copy(s);
   assert.equal(practice.record(s,2,4,16,true,true,false),false);
   assert.equal(practice.record(s,2,4,17,true,false,true),false);

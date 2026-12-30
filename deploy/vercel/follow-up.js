@@ -58,7 +58,7 @@
         }
       }
     }
-    const row = {id, number, skill, stage, due, status, index, corrected, misses};
+    const row = {id, number, skill, stage, due, status, index, corrected, misses, day};
     if (helped) row.assisted = true;
     if (active && natural(prior.independent) && prior.independent <= stage) row.independent = prior.independent;
     return {day, row};

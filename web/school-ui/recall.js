@@ -450,6 +450,14 @@ window.Recall=(()=>{
             ref++;last=null;
             if(warmup)advance();else meter(skill,r.stage,progress);
           }
+          if(!practice){
+            // School dates arrive as ISO strings; convert to day numbers.
+            const num=v=>Number.isInteger(v)?v:
+              typeof v==='string'?Math.floor(Date.parse(v+'T00:00:00Z')/86400000):NaN;
+            const lag=num(r.day)-num(i.last_on||i.source_day);
+            if(Number.isFinite(lag))
+              window.CSMetrics?.delayedCheckResult(lag,r.correct,false);
+          }
           followup(panel,i,q,r,practice,more,warmup);
         }catch(e){
           if(!current(id))return;

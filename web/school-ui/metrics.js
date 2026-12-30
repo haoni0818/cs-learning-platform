@@ -81,6 +81,19 @@
       if (sent) flush();
       return sent;
     },
+    delayedCheckResult: function (lagDays, correct, hintUsed) {
+      /* Phase 1 delayed verification: only an unhinted answer on a later
+         day is independent evidence. Lag is days since the correction /
+         last pass, bucketed to the allowlisted enum (docs/METRICS.md):
+         <=1 next_day, 2-7 day_7 (within the week, incl. the day-3 stage),
+         >7 later. Hinted or same-day answers are not counted. */
+      if (hintUsed !== false || !Number.isFinite(lagDays) || lagDays < 1) return false;
+      var lag = lagDays <= 1 ? 'next_day' : lagDays <= 7 ? 'day_7' : 'later';
+      var sent = track('delayed_check_result',
+        { lag: lag, outcome: correct ? 'success' : 'fail' });
+      if (sent) flush();
+      return sent;
+    },
     feedbackOpen: function () { return track('feedback_open'); },
     correctionStart: function () { return track('correction_start'); },
     correctionComplete: function () {

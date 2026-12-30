@@ -147,3 +147,14 @@ test('render wires metrics call sites with mapped task types',()=>{
   assert.deepEqual(calls.at(-1),['first_action']);
   assert.deepEqual(opened,['followup','cards']);
 });
+test('due verification names its lag as an independent check',()=>{
+  const at=lagDays=>plan({candidates:[{kind:'verification',id:'v',title:'BCD',lagDays}]}).primary;
+  assert.match(at(7).reason,/Independent check, 7 days on/);
+  assert.match(at(9).reason,/Independent check, 9 days on/);
+  assert.match(at(3).reason,/Independent check, 3 days on/);
+  assert.match(at(1).reason,/Next-day independent check/);
+  assert.match(at(7).verify,/moves this skill further out/);
+  // Caller-provided reason wins; no lag keeps the generic copy.
+  assert.equal(plan({candidates:[{kind:'verification',id:'v',title:'BCD',lagDays:7,reason:'Custom'}]}).primary.reason,'Custom');
+  assert.match(plan({candidates:[c('verification')]}).primary.reason,/corrected this before/);
+});

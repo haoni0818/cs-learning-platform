@@ -62,6 +62,21 @@ assert.deepStrictEqual(sent.flatMap(s => s.body.events.map(e => e.type)),
   ['today_view', 'feedback_open', 'correction_start', 'correction_complete', 'daily_complete']);
 assert.strictEqual(sent[1].body.events[0].first_try_correct, 2);
 
+// Delayed verification (Phase 1): lag buckets, hinted/same-day excluded.
+({ api, sent } = load(true));
+assert.strictEqual(api.delayedCheckResult(1, true, false), true);
+assert.strictEqual(api.delayedCheckResult(3, false, false), true);
+assert.strictEqual(api.delayedCheckResult(7, true, false), true);
+assert.strictEqual(api.delayedCheckResult(9, true, false), true);
+assert.strictEqual(api.delayedCheckResult(7, true, true), false);
+assert.strictEqual(api.delayedCheckResult(0, true, false), false);
+assert.strictEqual(api.delayedCheckResult(7, true, undefined), false);
+assert.deepStrictEqual(sent.flatMap(x => x.body.events).map(e => [e.lag, e.outcome]),
+  [['next_day','success'],['day_7','fail'],['day_7','success'],['later','success']]);
+({ api, sent } = load(false));
+assert.strictEqual(api.delayedCheckResult(7, true, false), false);
+assert.strictEqual(sent.length, 0);
+
 // Call sites exist on both surfaces, and nothing enables collection.
 const root = path.join(__dirname, '..');
 const read = p => fs.readFileSync(path.join(root, p), 'utf8');
@@ -73,6 +88,8 @@ assert.ok(read('web/school-ui/feedback-check.js').includes('CSMetrics?.correctio
 assert.ok(read('web/school-ui/feedback-check.js').includes('CSMetrics?.correctionComplete()'));
 assert.ok(read('deploy/vercel/study.js').includes('CSMetrics?.dailyComplete('));
 assert.ok(read('deploy/vercel/study.js').includes('CSMetrics?.feedbackOpen()'));
+assert.ok(read('deploy/vercel/study.js').includes('CSMetrics?.delayedCheckResult('));
+assert.ok(read('web/school-ui/recall.js').includes('CSMetrics?.delayedCheckResult('));
 for (const p of ['web/school.html', 'web/school-ui/today-task.js', 'web/school-ui/daily.js',
   'web/school-ui/feedback-check.js', 'deploy/vercel/study.js', 'scripts/build_vercel.py']) {
   assert.ok(!/CS_METRICS_ENABLED\s*=\s*true/.test(read(p)),
