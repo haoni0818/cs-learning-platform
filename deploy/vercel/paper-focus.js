@@ -109,24 +109,33 @@ window.PaperFocus=(()=>{
     '9618_s26_13_q6':{a:[4],b:[2],c:[1,6],d:[1]},
     '9618_w25_11_q1':{ai:[1,2],aii:[1,3],aiii:[2,6],bi:[1],bii:[2,7]}
   };
-  function recommend(id,mark,max,comment=''){
-    if(typeof id!=='string'||!Object.hasOwn(parts,id)||!Number.isInteger(mark)||mark<0||mark>=max||
-       typeof comment!=='string'||comment.length>400)return;
-    const layout=parts[id];
-    if(Object.values(layout).reduce((n,[m])=>n+m,0)!==max)return;
-    const graded=new Map(),printed=id.split('_').at(-1);
+  // A printed submark is evidence only if the entire set fits this paper
+  // and the total, unless the teacher has yet to select a mark.
+  function feedback(id,mark,max,comment='',preview=false){
+    if(typeof id!=='string'||typeof comment!=='string'||comment.length>400||
+       (!preview&&(!Number.isInteger(mark)||mark<0||mark>max)))return;
+    const layout=Object.hasOwn(parts,id)?parts[id]:null;
+    const known=layout&&Object.values(layout).reduce((n,[m])=>n+m,0)===max;
+    const graded=new Map(),printed=id.split('_').at(-1),lines=[];
     let earned=0,missed=0;
     for(const line of comment.split(/\r\n?|\n/)){
-      const match=/^\s*(q\d{1,2})?\s*\(([a-z])\)(?:\s*\((i{1,3})\))?\s+(\d{1,2})\s*\/\s*(\d{1,2})(?:\s*[-–—:]\s*(.*))?\s*$/i.exec(line);
-      if(!match)continue;
-      const [,question,letter,numeral='',score,outOf,note='']=match;
+      const match=/^\s*((q\d{1,2})?\s*\(([a-z])\)(?:\s*\((i{1,3})\))?)\s+(\d{1,2})\s*\/\s*(\d{1,2})(?:\s*[-–—:]\s*(.*))?\s*$/i.exec(line);
+      if(!match){
+        if(/^\s*(?:q\d+\s*)?\(.*\d\s*\/\s*\d/i.test(line))return;
+        lines.push({text:line});
+        continue;
+      }
+      const [,label,question,letter,numeral='',score,outOf,note='']=match;
       const part=(letter+numeral).toLowerCase();
-      if(question&&question.toLowerCase()!==printed||graded.has(part)||
+      if(!known||question&&question.toLowerCase()!==printed||graded.has(part)||
          layout[part]?.[0]!==Number(outOf)||Number(score)>Number(outOf))return;
       graded.set(part,{score:Number(score),note});
+      lines.push({key:part,part:label.trim(),score:Number(score),max:Number(outOf),text:note});
       earned+=Number(score);missed+=Number(outOf)-Number(score);
     }
+    if(preview||!known)return {lines};
     if(earned>mark||missed>max-mark)return;
+    const bcd=(id==='9618_w23_12_q3'||id==='9618_s25_12_q2')&&graded.get('c')?.score<2;
     let best,loss=0;
     for(const [part,[points,topic]] of Object.entries(layout)){
       // Without a submark only count a loss that is mathematically certain:
@@ -142,7 +151,10 @@ window.PaperFocus=(()=>{
       }
       if(skill(target)){best=target;loss=shortfall;}
     }
-    return best;
+    return {lines,missed,bcd,skill:best};
+  }
+  function recommend(id,mark,max,comment=''){
+    return feedback(id,mark,max,comment)?.skill;
   }
   const free=(id,state,due,blocked)=>skill(id)&&!due.includes(id)&&!blocked.has(id)&&
     state.reviews?.[id]?.due==null;
@@ -302,5 +314,5 @@ window.PaperFocus=(()=>{
     }
     return operation(paper,id)?fallback??null:first;
   }
-  return Object.freeze({groups,name,label,projection,projectedSkill,variantLabel,practice,walkthrough,matches,recommend,choose,target,resume,slot,recall,example,complete});
+  return Object.freeze({groups,name,label,projection,projectedSkill,variantLabel,practice,walkthrough,matches,feedback,recommend,choose,target,resume,slot,recall,example,complete});
 })();

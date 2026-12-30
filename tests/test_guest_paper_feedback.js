@@ -7,6 +7,7 @@ const path=require('node:path');
 const vm=require('node:vm');
 const source=readFileSync(path.join(__dirname,'../deploy/vercel/paper-pack.js'),'utf8');
 const focusSource=readFileSync(path.join(__dirname,'../deploy/vercel/paper-focus.js'),'utf8');
+const schemeSource=readFileSync(path.join(__dirname,'../deploy/vercel/paper-scheme.js'),'utf8');
 const receiptSource=readFileSync(path.join(__dirname,'../deploy/vercel/week-one-student.js'),'utf8');
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 const ids=['9618_s24_13_q1','9618_w22_32_q2'];
@@ -27,6 +28,8 @@ async function mount(data,options={},store=new Map(),adapter){
   class Element{
     children=[];style={};clientWidth=0;isConnected=true;
     constructor(tag,cls='',text=''){this.tag=tag;this.classes=cls.split(' ');this.textContent=text;}
+    set className(value){this.classes=value.split(' ');}
+    append(child){this.children.push(child);}
     focus(){} setAttribute(){} scrollIntoView(){} getBoundingClientRect(){return {top:0};}
     click(){if(this.tag==='a')downloads.push({name:this.download,file:this.href});}
     remove(){}
@@ -41,6 +44,7 @@ async function mount(data,options={},store=new Map(),adapter){
   const host=new Element('main');
   const createImageBitmap=async()=>({width:1,height:1,close(){}});
   vm.runInNewContext(focusSource,{window});
+  vm.runInNewContext(schemeSource,{window,document:{createElement:tag=>new Element(tag)}});
   vm.runInNewContext(receiptSource,{window});
   vm.runInNewContext(source,{window,localStorage,Blob,atob,btoa,createImageBitmap,
     document:{body:new Element('body')},URL:{createObjectURL:file=>file,revokeObjectURL(){}},setTimeout(){},
@@ -330,6 +334,77 @@ test('a teacher pick launches its exact skill, including zero, without changing 
     assert.deepEqual(chosen.slice(0,3),[ids[1],1,skill]);
     assert.equal(chosen[3].number,2);
     assert.equal(get('.pp-submitted-answer').textContent,'second v1');
+    assert.equal(store.size,0);
+  }
+});
+
+async function returnedPart(id,marks,mark,comment,skill){
+  const row={mark,comment,...(skill===undefined?{}:{skill})};
+  const data={
+    pack:{...pack,items:[{id,marks,images:[png]}]},
+    versions:[{...version(1),answers:{[id]:'(c) Calculator display for accuracy'}}],
+    feedback:[{...returned(),items:{[id]:row}}]
+  };
+  const calls=[],recall=[];
+  const ui=await mount(data,{practise:(...args)=>calls.push(args),recall:(_,meta)=>recall.push(meta)});
+  ui.click('.pp-review-feedback');
+  return {...ui,calls,recall,row};
+}
+
+test('both BCD applications practise the explanation without changing the submission or Daily',async()=>{
+  for(const [id,max,score,part] of [['9618_s25_12_q2',7,1,'Q2(c)'],['9618_w23_12_q3',6,0,'Q3(c)']]){
+    const comment=part+' '+score+'/2 — Explain why the digits can be displayed separately.';
+    const {get,click,store,calls,recall,row}=await returnedPart(id,max,max-2+score,comment);
+    assert.match(get('.ps-lost').querySelector('strong').textContent,/· [01]\/2/);
+    assert.match(get('.ps-lost').querySelector('p').textContent,/displayed separately/);
+    assert.equal(get('.pp-practise'),undefined);
+    const check=get('.pp-bcd');
+    assert.equal(check.querySelector('summary').textContent,'Practise '+part+' · BCD applications');
+    check.open=true;
+    const choices=check.querySelectorAll('button'),result=get('.pp-bcd-response');
+    assert.equal(result.textContent,'');
+    choices[0].onclick();
+    assert.match(result.textContent,/exact whole number.*Try again/);
+    choices[2].onclick();
+    assert.match(result.textContent,/eight bits.*five/);
+    choices[1].onclick();
+    assert.match(result.textContent,/Correct.*0010.*0101.*name a device/);
+    assert.equal(get('.pp-submitted-answer').textContent,'(c) Calculator display for accuracy');
+    click('.pp-revise-question');
+    assert.equal(get('.pp-answer').value,'(c) Calculator display for accuracy');
+    assert.deepEqual(row,{mark:max-2+score,comment});
+    assert.deepEqual(calls,[]);assert.deepEqual(recall,[]);assert.equal(store.size,0);
+  }
+});
+
+test('invalid submarks stay literal and cannot create a badge, target or generic warm-up',async()=>{
+  for(const comment of [
+    'Q9(a)(ii) 0/1 — Other question.', 'Q2(c) 0/2 — Too many lost.',
+    'Q2(c) 0/1 — Wrong maximum.', 'Q2(c) 1/2\n(c) 1/2', 'Q2(c) 1/2\nQ2(b)(iv) 0/1',
+    'Q2(c) 1/2\nQ2(b)(i) 2/1', 'Q2(c) 1/2\nQ2(b)(i) 0/1', 'Q2(c) 1/2\nQ2(b)(i) 0/1 extra'
+  ]){
+    const {get}=await returnedPart('9618_s25_12_q2',7,6,comment);
+    assert.equal(get('.pp-teacher-note').querySelector('p').textContent,comment);
+    assert.equal(get('.ps-point'),undefined);assert.equal(get('.pp-bcd'),undefined);
+    assert.equal(get('.pp-practise'),undefined);
+  }
+});
+
+test('an unsupported stated deduction keeps its badge and edit action without a mismatched question',async()=>{
+  const {get}=await returnedPart('9618_s23_12_q4',6,5,'Q4(d) 0/1');
+  assert.equal(get('.ps-lost').querySelector('span').textContent,'1 mark lost');
+  assert.ok(get('.pp-revise-question'));
+  assert.equal(get('.pp-practise'),undefined);assert.equal(get('.pp-bcd'),undefined);
+});
+
+test('an older untagged return uses its exact deduction locally and preserves an existing skill',async()=>{
+  for(const assigned of [undefined,0]){
+    const id='9618_s24_13_q1';
+    const {get,click,store,calls,recall}=await returnedPart(id,9,8,'Q1(c) 0/1 — Review.',assigned);
+    assert.equal(get('.pp-practise').textContent,'Practise · '+(assigned===0?'Binary and decimal prefixes':'Overflow'));
+    await click('.pp-practise');
+    assert.deepEqual(calls[0].slice(0,3),[id,1,assigned??7]);
+    assert.equal(recall.length,assigned===undefined?0:1);
     assert.equal(store.size,0);
   }
 });
