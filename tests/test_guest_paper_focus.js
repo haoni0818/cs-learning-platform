@@ -62,14 +62,15 @@ test('no guesses from an ambiguous total, unrelated task, stale submark or wrong
 
 test('printed conversions keep their direction, digit count and sign across Daily and later reviews',()=>{
   const r=window.GuestRecall;
-  for(const [paper,id,start,end] of [
-    ['w22_13_q9',2,0,16],['w23_12_q3',5,16,20],['w23_12_q3',3,16,20],
-    ['s25_12_q2',1,16,20],['s25_12_q2',6,0,16],['s22_11_q1',5,0,16],
-    ['s26_13_q6',6,16,20],['w25_11_q1',2,16,20],['w25_11_q1',3,20,24],['w25_11_q1',6,20,24]
+  for(const [paper,id,start,end,extra] of [
+    ['w22_13_q9',2,0,16],['w23_12_q3',5,16,24],['w23_12_q3',3,16,20,24],
+    ['s25_12_q2',1,16,24],['s25_12_q2',6,0,16],['s22_11_q1',5,0,16],
+    ['s26_13_q6',6,16,20,24],['w25_11_q1',2,16,24],['w25_11_q1',3,20,24,28],['w25_11_q1',6,20,24,28]
   ]){
     const source='9618_'+paper;
+    const within=i=>i>=start&&i<end||extra!==undefined&&i>=extra&&i<extra+4;
     const index=plan.example({},id,103,r.size(id),source);
-    assert.ok(index>=start&&index<end,source);
+    assert.ok(within(index),source);
     assert.ok(plan.label(source,id));
     const state={};
     assert.ok(r.record(state,id,index,103,false));
@@ -77,12 +78,30 @@ test('printed conversions keep their direction, digit count and sign across Dail
     for(let i=0;i<3;i++){
       const due=state.reviews[id].due;
       const next=r.pick(state,id,due,r.size(id));
-      assert.ok(next>=start&&next<end&&!seen.has(next),source);
+      assert.ok(within(next)&&!seen.has(next),source);
       assert.ok(r.record(state,id,next,due,true,true,false));
       seen.add(next);
     }
     assert.equal(state.reviews[id].due,null);
     assert.deepEqual(Array.from(clean.copy(state).reviews[id].used),Array.from(seen).slice(1));
+  }
+});
+test('each expanded operation exhausts the other seven variants before repeating across reloads',()=>{
+  const r=window.GuestRecall;
+  for(const [id,first] of [[0,9],[1,16],[2,16],[3,16],[3,20],[5,16],[6,16],[6,20],[14,16],[14,20]]){
+    const seen=new Set([first]);
+    let state={};
+    assert.ok(r.record(state,id,first,100,false));
+    for(let i=0;i<7;i++){
+      const day=state.reviews[id].due;
+      const next=r.pick(state,id,day,r.size(id));
+      assert.equal(plan.variantLabel(id,next),plan.variantLabel(id,first));
+      assert.ok(!seen.has(next));
+      seen.add(next);
+      assert.ok(r.record(state,id,next,day,true,true,true));
+      state=clean.copy(state);
+    }
+    assert.equal(state.reviews[id].used.length,7);
   }
 });
 test('an independent BCD encoding does not retire a decoding gap, and vice versa',()=>{
@@ -114,11 +133,12 @@ test('an independent BCD encoding does not retire a decoding gap, and vice versa
 });
 test('prefix comparisons, KiB, bitmap headers, raw bits and raw bytes keep independent review records',()=>{
   const recall=window.GuestRecall;
-  for(const [id,first,last,other,label] of [[0,0,8,9,'Compare KiB and kB'],[0,9,12,8,'Bytes to KiB'],
+  for(const [id,first,last,other,label] of [[0,0,8,9,'Compare KiB and kB'],[0,9,16,8,'Bytes to KiB'],
     [14,0,15,16,'Bitmap with header'],[14,16,19,20,'Pixel data in bits'],[14,20,23,16,'Pixel data in bytes']]){
     assert.equal(plan.variantLabel(id,last),label);
+    const within=i=>i>=first&&i<=last||id===14&&first>=16&&i>=first+8&&i<=last+8;
     for(let index=0;index<recall.size(id);index++)
-      assert.equal(recall.sameOperation(id,first,index),index>=first&&index<=last);
+      assert.equal(recall.sameOperation(id,first,index),within(index));
     const s={};
     assert.equal(recall.record(s,id,last,101,false),true);
     const checked=new Set([last]);
@@ -126,20 +146,20 @@ test('prefix comparisons, KiB, bitmap headers, raw bits and raw bytes keep indep
       const day=s.reviews[id].due;
       assert.equal(recall.record(s,id,other,day,true,true,false),false);
       const index=recall.pick(s,id,day,recall.size(id));
-      assert(index>=first&&index<=last&&!checked.has(index));
+      assert(within(index)&&!checked.has(index));
       assert.equal(recall.record(s,id,index,day,true,true,false),true);
       checked.add(index);
     }
     assert.equal(s.reviews[id].due,null);
     const fresh=plan.practice(clean.copy(s),id,first,135);
-    assert(fresh>first&&fresh<=last);
+    assert(fresh!==first&&within(fresh));
   }
   for(const id of ['9618_s24_13_q1','9618_w23_12_q3','9618_s22_11_q1']){
     assert(plan.matches(id,0,8));
     assert(!plan.matches(id,0,9));
     const s={days:[102],logs:{102:[{id:0,index:12,total:1,correct:true,hintUsed:false}]}};
     assert.equal(plan.recall(s,0,100,103,id).status,'none');
-    assert(plan.example(s,0,103,13,id)<9);
+    assert(plan.example(s,0,103,recall.size(0),id)<9);
   }
 });
 test('three earlier wins can retire only the matching conversion in a returned assignment',()=>{
@@ -170,7 +190,9 @@ test('Mistakes names the actual operation and keeps it when practising after the
   assert.equal(plan.variantLabel(3,16),'BCD to denary');
   assert.equal(plan.variantLabel(3,23),'Denary to 12-bit BCD');
   assert.equal(plan.variantLabel(3,0),'Denary to 8-bit BCD');
-  assert.equal(plan.variantLabel(3,24),undefined);
+  assert.equal(plan.variantLabel(3,24),'BCD to denary');
+  assert.equal(plan.variantLabel(3,31),'Denary to 12-bit BCD');
+  assert.equal(plan.variantLabel(3,32),undefined);
   assert.equal(plan.variantLabel(12,0),undefined);
   assert.equal(plan.practice({},12,0,102),undefined);
   for(const id of [1,2,3,5,6])for(let i=0;i<r.size(id);i++){
@@ -373,7 +395,7 @@ test('a miss, a hint or absent hint history breaks the independent sequence',()=
 test('a damaged or missing check-in cannot prove retention or retire a recommendation',()=>{
   for(const damage of [
     rows=>rows.pop(),rows=>{rows[2]=rows[1];},rows=>{delete rows[1];},
-    rows=>{rows[1].id='unknown';},rows=>{rows[2].correct=1;},rows=>{rows[0].index=13;},
+    rows=>{rows[1].id='unknown';},rows=>{rows[2].correct=1;},rows=>{rows[0].index=17;},
     rows=>{rows[0].hintUsed='false';},rows=>{rows[0].scheduled=1;}
   ]){
     const state=history([102,1]);

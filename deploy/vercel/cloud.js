@@ -853,7 +853,7 @@ window.ClassCloud=(()=>{
       /^1\/[0-5]\/([0-9]|[12][0-9]|3[01])\/([0-9]|[12][0-9]|3[01])\/(0|[1-9][0-9]{0,7})$/.test(recipe)&&
       Number(recipe.split('/')[4])<=67108863;
     const skill=Number(remix[1]);
-    const limit=window.GuestRecall?.size?.(skill)??({0:13,1:20,2:20,3:24,5:20,6:24,14:24,16:9}[skill]??16);
+    const limit=window.StudioRemix?.size?.(skill)??({0:13,1:20,2:20,3:24,5:20,6:24,14:24,16:9}[skill]??16);
     if(Number(remix[2])>=limit)return false;
     if(wording==='')return true;
     const length=Array.from(wording).length;

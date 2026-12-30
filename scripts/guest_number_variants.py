@@ -108,14 +108,21 @@ def _read_signed(n):
         working, str(n), _mistakes=errors)
 
 
-# These positions are part of the browser's saved skill and variant IDs.
+# Saved attempts refer to positions. Repeat each four-question block in
+# the same order so neither direction of an existing conversion moves.
 EXTRA = {
-    ("数制与单位", 0): tuple(map(_kib, (8192, 5120, 6144, 9216))),
-    ("数制与单位", 1): tuple(map(_unsigned, (273, 516, 1056, 2060))),
-    ("数制与单位", 2): tuple(map(_hexadecimal, (0xC25, 0x09D, 0x4E0, 0xA6F))),
-    ("数制与单位", 3): tuple(map(_read_bcd, (307, 452, 806, 920))) + tuple(map(_write_bcd, (207, 460, 809, 700))),
-    ("补码运算", 1): tuple(map(_encode_negative, (72, 136, 144, 260))),
-    ("补码运算", 2): tuple(map(_read_signed, (36, 288, 520, 1025, -11, -15, -42, -132))),
-    ("图像表示", 2): tuple(_bitmap(h, d, "bits") for h, d in ((4, 2), (3, 4), (6, 4), (5, 6)))
-        + tuple(_bitmap(h, d, "bytes") for h, d in ((6, 2), (4, 4), (9, 2), (7, 4))),
+    ("数制与单位", 0): tuple(map(_kib, (8192, 5120, 6144, 9216, 2048, 3072, 7168, 10240))),
+    ("数制与单位", 1): tuple(map(_unsigned, (273, 516, 1056, 2060, 321, 640, 1032, 2050))),
+    ("数制与单位", 2): tuple(map(_hexadecimal, (0xC25, 0x09D, 0x4E0, 0xA6F, 0x0F2, 0xB04, 0x71C, 0xD58))),
+    ("数制与单位", 3): tuple(make(n) for make, values in (
+        (_read_bcd, (307, 452, 806, 920)), (_write_bcd, (207, 460, 809, 700)),
+        (_read_bcd, (608, 194, 750, 336)), (_write_bcd, (405, 890, 601, 530)),
+    ) for n in values),
+    ("补码运算", 1): tuple(map(_encode_negative, (72, 136, 144, 260, 32, 65, 192, 513))),
+    ("补码运算", 2): tuple(map(_read_signed, (36, 288, 520, 1025, -11, -15, -42, -132,
+                                          80, 264, 576, 1040, -8, -25, -64, -129))),
+    ("图像表示", 2): tuple(_bitmap(h, d, unit) for unit, dimensions in (
+        ("bits", ((4, 2), (3, 4), (6, 4), (5, 6))), ("bytes", ((6, 2), (4, 4), (9, 2), (7, 4))),
+        ("bits", ((5, 2), (7, 2), (8, 4), (6, 6))), ("bytes", ((5, 4), (7, 6), (11, 2), (9, 4))),
+    ) for h, d in dimensions),
 }

@@ -30,10 +30,13 @@ class GuestCoaching(unittest.TestCase):
                 pairs += len(row)
         old = [row for i, skill in enumerate(data["matches"]) for row in skill[:9 if i == 0 else 16]]
         self.assertEqual((len(old), sum(map(bool, old)), sum(map(len, old))), (370, 369, 1042))
-        original_sizes = {0: 9, 14: 16}
+        original_sizes = {0: 9, 1: 20, 2: 20, 3: 24, 5: 20, 6: 24, 14: 16}
         previous = [row for i, skill in enumerate(data["matches"]) for row in skill[:original_sizes.get(i)]]
         self.assertEqual((len(previous), sum(map(bool, previous)), sum(map(len, previous))), (398, 389, 1082))
-        self.assertEqual((total, covered, pairs), (410, 401, 1106))
+        original_sizes.update({0: 13, 14: 24})
+        previous = [row for i, skill in enumerate(data["matches"]) for row in skill[:original_sizes.get(i)]]
+        self.assertEqual((len(previous), sum(map(bool, previous)), sum(map(len, previous))), (410, 401, 1106))
+        self.assertEqual((total, covered, pairs), (450, 433, 1172))
         self.assertEqual(set(data["guides"]), used)
         for code, guide in data["guides"].items():
             self.assertEqual(set(guide), {"title", "tip", "prompt", "options", "key", "why"})
@@ -43,7 +46,7 @@ class GuestCoaching(unittest.TestCase):
 
     def test_raw_units_never_prompt_for_a_header_or_the_old_prefix_difference(self):
         data = coaching()
-        for i, size in enumerate((8192, 5120, 6144, 9216), 9):
+        for i, size in enumerate((8192, 5120, 6144, 9216, 2048, 3072, 7168, 10240), 9):
             self.assertEqual(data["matches"][0][i], {
                 str(size): "kib_unchanged", str(size // 8): "kib_divide_eight"})
         for i, q in enumerate(_examples(TOPICS[3][0], 2)[16:], 16):
@@ -62,14 +65,14 @@ class GuestCoaching(unittest.TestCase):
 
     def test_twelve_bit_checks_do_not_reuse_incompatible_byte_diagnoses(self):
         matches = coaching()["matches"]
-        for row in matches[3][16:20] + matches[6][16:20]:
+        for row in matches[3][16:20] + matches[6][16:20] + matches[3][24:28] + matches[6][24:28]:
             self.assertEqual(row, {})  # decoding BCD and reading a positive value
         for row in matches[2][16:]:
             self.assertEqual(set(row.values()), {"swapped_nibbles", "reversed_hex"})
-        for row in matches[3][20:]:
+        for row in matches[3][20:24] + matches[3][28:]:
             self.assertIn("whole_bcd", row.values())
         self.assertNotIn("swapped_bcd", matches[3][23].values())  # 700 ends in two identical groups
-        for row in matches[6][20:]:
+        for row in matches[6][20:24] + matches[6][28:]:
             self.assertEqual(set(row.values()), {"unsigned_register", "sign_only"})
         for row in matches[5][16:]:
             self.assertEqual(set(row.values()), {"missing_one", "sign_magnitude", "positive_bits"})

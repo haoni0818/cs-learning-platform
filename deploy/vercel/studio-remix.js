@@ -147,7 +147,8 @@ window.StudioRemix=(()=>{
   const rawBitmap=[/^A bitmap is 8 × (\d+) pixels at (\d+) bits per pixel\. Calculate the size of the pixel data in (bits|bytes)\. Ignore metadata, padding and compression\.$/,
     'Find the size in $3 of an 8 × $1 bitmap at $2 bits per pixel. Ignore metadata, padding and compression.',
     'A bitmap is 8 pixels wide and $1 pixels high. Each pixel uses $2 bits.\nCalculate the pixel data size in $3. Ignore metadata, padding and compression.'];
-  const size=skill=>window.GuestRecall?.size?.(skill)??({0:13,1:20,2:20,3:24,5:20,6:24,14:24,16:9}[skill]??16);
+  // Version 2 recipes retain their published bounds as practice grows.
+  const size=skill=>({0:13,1:20,2:20,3:24,5:20,6:24,14:24,16:9}[skill]??16);
   function wording(skill,index,source){
     if(skill===0&&index>=9)return source.unit==='KiB'?toKiB:null;
     if(index<16)return versions[skill];
@@ -175,5 +176,5 @@ window.StudioRemix=(()=>{
     return {prompt,hint:style===0?source.hint:guide,answer:source.answer,
       explanation:source.explanation,unit:source.unit};
   }
-  return Object.freeze({make});
+  return Object.freeze({make,size});
 })();

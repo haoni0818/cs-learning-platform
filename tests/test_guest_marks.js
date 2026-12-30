@@ -53,11 +53,11 @@ test('all public items survive a clean round trip without duplicates, arbitrary 
     GuestTransfer.items[id].forEach((_,index)=>refs.push({kind:'follow',id,index}));
   }
   Warmup.items.forEach((group,id)=>group.forEach((_,index)=>refs.push({kind:'warmup',id,index})));
-  assert.equal(refs.length,522);
+  assert.equal(refs.length,562);
   const invalid = [null,[],{kind:'homework',id:'private'},{kind:'follow',id:'constructor',index:0},
     {kind:'follow',id:WeekOne.items[0].id,index:6},{kind:'card',id:23},{kind:'card',id:'1'},
-    {kind:'practice',id:24,index:0},{kind:'practice',id:16,index:9},{kind:'practice',id:0,index:13},
-    {kind:'practice',id:14,index:24},
+    {kind:'practice',id:24,index:0},{kind:'practice',id:16,index:9},{kind:'practice',id:0,index:17},
+    {kind:'practice',id:14,index:32},
     {kind:'warmup',id:8,index:0},{kind:'warmup',id:0,index:4},{kind:'warmup',id:2,index:'2'},
     {kind:'warmup',id:'0',index:1},{kind:'warmup',id:-1,index:0},{kind:'warmup',id:2,index:0.5},
     {kind:'practice',id:1,index:-1},{kind:'practice',id:1,index:0.5},{kind:'private',id:2}];
