@@ -384,6 +384,40 @@ for(const base of [0,1])test(base?'reverting a revision stays on the submitted t
   assert.equal(JSON.stringify({versions,remote}),original);
 });
 
+for(const base of [0,1])test('a missing draft read cannot undo a local reset at version '+base,async()=>{
+  const {api,pack,store}=client();
+  const [a,b]=ids,options={...context,cloud:{}};
+  const initial={[a]:base?'submitted answer':'',[b]:''};
+  const versions=base?[{version:1,submitted:'2026-12-20T12:01:00.000Z',answers:initial}]:[];
+  const account={base,current:a,answers:{...initial,[b]:'private copy'},stamp:'2026-12-21T12:01:00.001Z'};
+  const open=remote=>api.archive(pack,options,versions,remote);
+  const offline=()=>api.archive(pack,{...options,draftUnavailable:true},versions);
+  // Simply visiting another question must not count as a reset.
+  const first=offline();
+  first.draft(a,first.answers);
+  assert.equal(open(account).answers[b],'private copy');
+  open(account).draft(b,initial);
+  const navigating=offline();
+  navigating.draft(a,navigating.answers);
+  navigating.draft(b,navigating.answers);
+  assert.equal(open(account).answers[b],'');
+  assert.equal(open(account).comparison,null);
+  const changed={...account,stamp:'2026-12-21T12:01:00.002Z'};
+  assert.equal(open(changed).comparison.reset,true);
+  // If the learner clears a real edit during the outage, no draft revision
+  // has been checked. Compare before restoring any private account answer.
+  navigating.draft(b,{...initial,[b]:'temporary edit'});
+  navigating.draft(b,initial);
+  offline().draft(a,initial);
+  assert.doesNotMatch([...store.values()].join(''),/private copy|temporary edit|submitted answer/);
+  const next=open(account);
+  assert.equal(next.comparison.local.answers[b],'');
+  assert.equal(next.comparison.remote.answers[b],'private copy');
+  await assert.rejects(next.submit(),/Compare/);
+  next.applyCopy(next.comparison.remote);
+  assert.equal(open(account).answers[b],'private copy');
+});
+
 test('a different server revision needs comparison before editing, submitting or replacing a copy',async()=>{
   const {api,pack}=client();
   let calls=0;
