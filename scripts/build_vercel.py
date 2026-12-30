@@ -133,13 +133,13 @@ def build(out, student_origin=None):
     # Bundle an explicit, browser-only list for both the project subpath and
     # the offline handout. No source repository, teacher tools or scans.
     modules = ("web/school-ui/metrics.js", "deploy/vercel/concept-book.js", "deploy/vercel/study-reminders.js",
-               "deploy/vercel/exam-layout.js", "web/school-ui/term-help.js", "web/school-ui/due-queue.js", "web/school-ui/today-task.js", "web/school-ui/evidence-signal.js", "web/school-ui/mastery-map.js",
-               "web/school-ui/chapter-check.js", "deploy/vercel/chapter-bank.js", "deploy/vercel/chapter-round.js", "deploy/vercel/week-one.js",
+               "deploy/vercel/exam-layout.js", "web/school-ui/term-help.js", "web/school-ui/due-queue.js", "web/school-ui/today-task.js", "web/school-ui/evidence-signal.js", "web/school-ui/mastery-map.js", "deploy/vercel/week-one.js",
                "deploy/vercel/profiles.js", "deploy/vercel/homework.js",
                "deploy/vercel/transfer.js", "deploy/vercel/follow-up.js",
                "deploy/vercel/rating.js", "deploy/vercel/card-plan.js",
                "deploy/vercel/goal-week.js", "deploy/vercel/goal-recap.js",
                "deploy/vercel/first-steps.js", "deploy/vercel/topic-plan.js",
+               "web/school-ui/chapter-check.js", "deploy/vercel/chapter-bank.js", "deploy/vercel/chapter-round.js",
                "deploy/vercel/scenes.js", "deploy/vercel/challenge.js",
                "deploy/vercel/challenge-picker.js", "deploy/vercel/review-progress.js",
                "deploy/vercel/marks.js", "deploy/vercel/saved-shelf.js", "deploy/vercel/week-insight.js",
@@ -197,10 +197,11 @@ def build(out, student_origin=None):
                                         coach.replace(marker, payload)])
     files["recall.js"] = pin_python_runner(files["recall.js"], files["python-runner.html"])
     files["recall.js"] = pin_python_editor(files["recall.js"], files["python-editor.js"])
-    files["study.css"] = b"\n".join((files["study.css"], _file("web/school-ui/term-help.css"), _file("web/school-ui/today-task.css"), _file("web/school-ui/evidence-signal.css"), _file("web/school-ui/mastery-map.css"), _file("deploy/vercel/chapter-round.css"),
+    files["study.css"] = b"\n".join((files["study.css"], _file("web/school-ui/term-help.css"), _file("web/school-ui/today-task.css"), _file("web/school-ui/evidence-signal.css"), _file("web/school-ui/mastery-map.css"),
                                     _file("deploy/vercel/homework.css"), _file("deploy/vercel/rating.css"),
                                     _file("deploy/vercel/goal-week.css"), _file("deploy/vercel/goal-recap.css"),
                                     _file("deploy/vercel/first-steps.css"), _file("deploy/vercel/scenes.css"),
+                                    _file("deploy/vercel/chapter-round.css"),
                                     _file("deploy/vercel/challenge-picker.css"),
                                     _file("deploy/vercel/review-progress.css"),
                                     _file("deploy/vercel/saved-shelf.css"),
