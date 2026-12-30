@@ -617,7 +617,7 @@ window.Revision=(()=>{
         const identity=section(r,'roster-name');
         node(identity,'strong',displayName(row.name));
         node(identity,'small',row.registered?'Registered · '+row.username:'Not registered');
-        if(row.registered&&row.last_login)node(identity,'small','Last login · '+new Date(row.last_login).toLocaleDateString('en-GB'));
+        if(row.registered&&row.last_login)node(identity,'small','Last login · '+new Date(row.last_login).toLocaleDateString('en-GB',{timeZone:'Asia/Shanghai'}));
         const study=section(r,'roster-score');
         const u=row.understanding;
         const label=node(study,'strong','Paper 1');

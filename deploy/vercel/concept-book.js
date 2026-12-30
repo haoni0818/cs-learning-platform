@@ -232,7 +232,7 @@ window.ConceptBook=(()=>{
       shelf.open=browse;
     }else if(!warning)el(body,'p','cb-note',rows.length?'Add a note to a concept to review it.':'Select words in a question to save them here.');
     const search=el(shelf,'input','cb-search');
-    search.type='search';search.placeholder='Find a concept';search.setAttribute('aria-label',search.placeholder);
+    search.type='search';search.autocomplete='off';search.spellcheck=false;search.autocapitalize='off';search.enterKeyHint='search';search.maxLength=100;search.placeholder='Find a concept';search.setAttribute('aria-label',search.placeholder);
     search.hidden=rows.length<5;
     const holder=el(shelf,'div','cb-rows');
     function draw(){

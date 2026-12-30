@@ -494,7 +494,7 @@ window.SchoolNavigation = (() => {
       info.className='journal-meta';
       const q=index.get(id);
       text(info,'strong',q ? q.title : describe({id}).label);
-      text(info,'small',describe({id}).label+' · '+new Date(row.created_at).toLocaleDateString('en-GB'));
+      text(info,'small',describe({id}).label+' · '+new Date(row.created_at).toLocaleDateString('en-GB',{timeZone:'Asia/Shanghai'}));
       if (unread.has(row.id)||newMarks.has(row.id)) text(info,'span','New feedback').className='new-tag';
       text(button,'span',resultLabel(row)).className='journal-result';
       const chevron=text(button,'i','');chevron.className='ti ti-chevron-right';chevron.setAttribute('aria-hidden','true');

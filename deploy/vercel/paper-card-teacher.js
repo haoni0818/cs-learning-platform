@@ -68,7 +68,7 @@ window.PaperCardTeacher=(()=>{
       const input=add(label,options?'select':'input');
       input.id='pct-'+id;
       if(options)for(const [value,title] of options)add(input,'option',title).value=value;
-      else{input.type='search';input.placeholder='Word or card ID';input.maxLength=100;}
+      else{input.type='search';input.placeholder='Word or card ID';input.maxLength=100;input.autocomplete='off';input.spellcheck=false;input.autocapitalize='off';input.enterKeyHint='search';}
       input.oninput=()=>render();
       return input;
     }
