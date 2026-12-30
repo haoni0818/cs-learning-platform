@@ -25,6 +25,10 @@
 .insight-strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin:12px 0}
 .insight-plant{display:grid;justify-items:center;align-content:start;gap:1px;min-width:0}
 .insight-plant svg{display:block;width:min(100%,48px);height:auto}
+button.insight-plant{border-radius:10px;color:#145944}
+button.insight-plant:hover,button.insight-plant:focus-visible{background:#ffffffbf}
+button.insight-plant span:first-of-type{text-decoration:underline;text-underline-offset:3px}
+.insight-result{margin-top:4px;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;color:#355850}
 .insight-plant:last-child{color:var(--leaf);font-weight:700}
 .insight-garden p{font-size:13px;color:#426359}
 .insight-score{flex-wrap:wrap}

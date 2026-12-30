@@ -33,6 +33,7 @@ test('attendance counts each goal date once, keeping missing rounds out of the d
   const s = summary({state,today,topics});
   assert.equal(s.active,5);
   assert.equal(s.days.length,7);
+  assert.deepEqual(s.days.map(d=>d.total ? d.score+'/'+d.total : null).join(','),'2/3,,,,,,2/3');
   assert.ok(s.days[0].daily && s.days[0].card);
   assert.equal(s.missing,2);
   assert.equal(s.rounds,2);
@@ -45,6 +46,26 @@ test('attendance counts each goal date once, keeping missing rounds out of the d
   assert.equal(s.gain.to,today);
   assert.equal(s.gain.helped,false);
   assert.equal(JSON.stringify(state),before);
+});
+
+test('History keeps zero scores and separates operations across Monday',()=>{
+  const monday = Date.UTC(2027,0,4)/86400000;
+  const bank = [{skills:[{name:'Conversions',items:[{},{},{}]}]}];
+  const state={days:[monday-2,monday-1,monday],logs:{
+    [monday-2]:[{...miss(0),total:1}],
+    [monday-1]:[{...pass(0,false,1),total:1}],
+    [monday]:[{...pass(0,false,2),total:1}]
+  }};
+  window.GuestRecall={sameOperation:(_id,a,b)=>a%2===b%2};
+  try{
+    const before=summary({today:monday-1,topics:bank,state});
+    assert.equal(before.gain,null);
+    const after=summary({today:monday,topics:bank,state});
+    assert.equal(after.days[4].score,0);
+    assert.equal(after.days[4].total,1);
+    assert.equal(after.gain.from,monday-2);
+    assert.equal(after.gain.to,monday);
+  }finally{delete window.GuestRecall;}
 });
 
 test('homework follow-ups stay distinct and progress needs a fresh prompt with explicit hint evidence',()=>{
