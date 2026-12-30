@@ -58,7 +58,7 @@ window.Recall=(()=>{
     if(role!=='student'||leaving)return;
     const id=++ref;
     try{const data=await api(path+'/summary?networks=true');if(id===ref&&!leaving){last=data;drawEntry();}}
-    catch{if(id===ref){last=null;drawEntry();}}
+    catch{if(id===ref&&!last){drawEntry();}}
   }
   function entry(p){
     const b=button(p,'rc-entry '+(p.id==='sp-records'?'rc-record-link':'rc-launch'),'',()=>go('recall'));
@@ -69,7 +69,7 @@ window.Recall=(()=>{
     go=fn;
     document.addEventListener('visibilitychange',()=>{
       if(!document.hidden&&!leaving&&!el('revision').hidden){
-        if(current(seq)&&root.querySelector('.rc-hero'))load();
+        if(current(seq)&&root.querySelector('.rc-hero'))load(false,null,true);
         else if(!current(seq))refresh();
       }
     });
@@ -85,12 +85,16 @@ window.Recall=(()=>{
     m.setAttribute('role','alert');
     button(owner,'rc-btn',err.status===409?'View schedule':'Retry',fn);
   }
-  async function load(next=false,returnTo=null){
+  async function load(next=false,returnTo=null,silent=false){
     const id=++seq;
     fromProgress=null;
-    if(next?.fromProgress)header('Back to progress',()=>window.SkillProgress.show(next.topic,'chapter'));
-    else header('Back to Today',()=>go('today'));
-    node(root,'p','rc-loading','Loading your reviews…');
+    // Silent (tab-return) refresh keeps the board on screen until the
+    // new data arrives; a failure then leaves it readable.
+    if(!silent){
+      if(next?.fromProgress)header('Back to progress',()=>window.SkillProgress.show(next.topic,'chapter'));
+      else header('Back to Today',()=>go('today'));
+      node(root,'p','rc-loading','Loading your reviews…');
+    }
     try{
       const d=await api(next?.warmup?book:book+'&networks=true');
       if(!current(id))return;
@@ -117,8 +121,17 @@ window.Recall=(()=>{
       const due=next&&d.items.find(i=>i.status==='due'&&
         (next===true||(i.topic===next.topic&&i.skill===next.skill)));
       if(due)return play(due);
+      const keepScroll=silent?el('revision').scrollTop:0;
       board(d,returnTo);
-    }catch(e){if(current(id)){root.querySelector('.rc-loading')?.remove();fail(root,e,()=>load(next,returnTo));}}
+      if(silent)el('revision').scrollTop=keepScroll;
+    }catch(e){if(current(id)){
+      if(silent&&root.querySelector('.rc-hero')){
+        if(!root.querySelector('.rc-stale')){
+          const m=node(root,'p','rc-error rc-stale','Unable to connect. Showing your last loaded reviews.');
+          m.setAttribute('role','alert');
+        }
+      }else{root.querySelector('.rc-loading')?.remove();fail(root,e,()=>load(next,returnTo));}
+    }}
   }
   function meter(p,stage,m=box(p,'rc-meter')){
     stage=Number.isFinite(stage)?Math.min(3,Math.max(0,Math.trunc(stage))):0;

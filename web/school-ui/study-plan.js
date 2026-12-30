@@ -477,8 +477,11 @@ window.StudyPlan=(()=>{
     // The rest of the practice plan stays usable if the combined view is unavailable.
     const [p,w]=await Promise.allSettled([api('/v1/student-path'),api('/v1/study-week?daily_log=true')]);
     if(id!==request||leaving)return;
-    path=p.value;week=w.value;
-    status=[!path&&'Recommendations',!week&&'Activity',home&&'Focus'].filter(Boolean).join(' and ');
+    // Partial failure keeps the half already on screen instead of
+    // overwriting it with undefined and blanking the home cards.
+    if(p.status==='fulfilled'&&p.value)path=p.value;
+    if(w.status==='fulfilled'&&w.value)week=w.value;
+    status=[p.status!=='fulfilled'&&'Recommendations',w.status!=='fulfilled'&&'Activity',home&&'Focus'].filter(Boolean).join(' and ');
     draw();
   }
   const title=id=>navigation.describe(catalog?.get(id)||{id}).label;
@@ -512,8 +515,10 @@ window.StudyPlan=(()=>{
     if(!list.length&&catalog&&path)list.push({kind:'bank',topic:'Choose a question',reason:'Pick a topic from the question bank.',cta:'Browse papers'});
     return list;
   }
+  let opening=0;
   async function start(item){
-    if(!visible())return;
+    if(!visible()||opening)return;
+    opening++;
     const id=item.question_id;
     try{
       if(item.kind==='quiz')return await window.Daily.open();
@@ -524,6 +529,7 @@ window.StudyPlan=(()=>{
       window.StudyMap.guide(item.topic,item,false,false,false,()=>go('today'),'Today');
       return await navigation.openPractice(null,id);
     }catch{inform('Could not open this activity. Please try again.');}
+    finally{opening--;}
   }
   function workContext(item,from){
     item=workItems?.find(q=>q.question_id===item.question_id)||item;
@@ -551,6 +557,10 @@ window.StudyPlan=(()=>{
   }
   async function homework(item,from){
     if(leaving||el('navigator').inert)return;
+    if(!opening){opening++;try{return await homeworkInner(item,from);}finally{opening--;}}
+    return homeworkInner(item,from);
+  }
+  async function homeworkInner(item,from){
     const id=item.question_id;
     const latest=workItems?.find(q=>q.question_id===id);
     if(workUnavailable||workItems&&!latest||!catalog?.has(id))return window.Insights?.refresh();

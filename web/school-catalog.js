@@ -196,7 +196,9 @@ window.SchoolCatalog = {
         if (version !== listVersion) return;
         if (!Array.isArray(rows)) throw Error('Catalogue response was not a list');
         questions.clear(); scans.clear(); topics.clear();
-        clearDetail();
+        // A question found by ID while this page was loading must not be
+        // silently cleared by the arriving list.
+        if (autoSelectVersion === detailVersion) clearDetail();
         const shown = rows.slice(0,pageSize);
         offset = at;
         hasNext = rows.length > pageSize;

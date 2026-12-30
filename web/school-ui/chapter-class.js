@@ -561,7 +561,7 @@ window.ChapterClass=(()=>{
         const report=await api('/v1/teacher/chapter-class?checks=true&networks=true');
         if(!active()||token!==epoch||editing)return;
         const signature=JSON.stringify(report);
-        if(signature===last)return;
+        if(signature===last){status.hidden=!notice;status.textContent=notice||'';return;}
         if(last)notice='';
         if(data&&data.members.map(m=>m.name).join('\n')!==report.members.map(m=>m.name).join('\n'))expanded.clear();
         const pos=body.scrollTop;
@@ -598,8 +598,10 @@ window.ChapterClass=(()=>{
       }catch(e){
         if(!active()||token!==epoch||editing)return;
         if(e.status===401||e.status===403){dlg.close();return;}
-        last='';data=null;stamp.textContent='';
-        body.replaceChildren();expanded.clear();
+        // A transient poll failure must not blank a roster already on
+        // screen (or its expanded rows and focus); only a first load
+        // with nothing to show falls back to the empty retry state.
+        if(!data){last='';stamp.textContent='';body.replaceChildren();expanded.clear();}
         status.hidden=false;
         status.textContent='Unable to load progress. Retrying shortly…';
       }finally{busy=false;}

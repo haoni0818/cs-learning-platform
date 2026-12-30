@@ -94,8 +94,11 @@ window.Community=(()=>{
           dialog.close();message('This card is no longer available. Continue from the updated list.');return;
         }
       }
-    }catch{
-      if(liveDeck===ref&&dialog.open&&!leaving){
+    }catch(e){
+      // Only a confirmed auth/gone response ends the session; a transient
+      // network or 5xx failure keeps the deck open and the next poll
+      // retries, instead of losing the round on one blip.
+      if([401,403,404,410].includes(e?.status)&&liveDeck===ref&&dialog.open&&!leaving){
         dialog.close();message('Could not check whether this card is still available. Try again later.');
       }
     }finally{

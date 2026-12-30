@@ -122,7 +122,8 @@ window.Insights=(()=>{
     try{
       const [d,f,s]=await Promise.all(['diagnostics','followups','peer-progress'].map(x=>api('/v1/teacher/'+x)));
       if(run!==sequence||leaving||page.hidden||dialog.open)return;
-      const sign=JSON.stringify([d,f,s]);if(soft&&sign===previous)return;
+      const sign=JSON.stringify([d,f,s]);
+      if(soft&&sign===previous){body.querySelector('.ix-stale')?.remove();return;}
       const first=!report;
       const scroll=page.scrollTop;
       report=d;assignments=f.items;impact=s;
@@ -189,7 +190,7 @@ window.Insights=(()=>{
       const data=await api(dailyReviewURL);
       if(!active())return;
       const signature=JSON.stringify(data);
-      if(signature===briefSignature)return;
+      if(signature===briefSignature){briefHost.querySelector('.ix-stale')?.remove();return;}
       if(!briefSignature)briefHost.replaceChildren();
       const names=async()=>(await api(dailyReviewURL+'?view=roster')).members;
       const library=async()=>(await api(dailyReviewURL+'?view=library')).lessons;
@@ -248,7 +249,9 @@ window.Insights=(()=>{
       transferData=next;transferError=false;
     }catch{
       if(!current()||transferError)return;
-      transferData=null;transferError=true;
+      // Keep the last loaded transfer view on a transient poll failure.
+      if(transferData)return;
+      transferError=true;
     }
     draw();
   }
@@ -263,7 +266,8 @@ window.Insights=(()=>{
       queueData=next;queueError=false;
     }catch{
       if(!current()||queueError)return;
-      queueData=null;queueError=true;
+      if(queueData)return;
+      queueError=true;
     }finally{if(run===queueRequest)queueLoading=false;}
     draw();
   }
@@ -884,6 +888,8 @@ window.Insights=(()=>{
         options.ids=options.refs.map(r=>r.question_id);
       }
       if(!dialog.open||!dialog.contains(area)||leaving)return;
+      if(!Array.isArray(catalog?.items)||!Array.isArray(current?.items))
+        throw Error('Question list unavailable');
       bank=catalog.items;assignments=current.items;
       if(testing){
         const ids=commonQuestions(plan,assignments,options.topic,options.views);

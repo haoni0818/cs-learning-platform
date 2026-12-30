@@ -68,6 +68,9 @@ window.Daily=(()=>{
       nextRoll();
     }catch(e){
       if(id!==loadId||leaving)return;
+      // A transient background failure keeps the card already shown;
+      // only a first load with nothing rendered falls back to Reload.
+      if(path&&home?.children.length)return;
       // The retry button replaces the card. Even an identical response must restore both views.
       refreshSig='';
       window.StudyPlan?.daily(null);

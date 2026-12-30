@@ -132,6 +132,8 @@ window.WriterImpact=(()=>{
       busy=false;
       if(active!==run||!host.isConnected||document.hidden||!actions.active())return;
       const data=valid(result)?result:null;
+      // A transient poll failure keeps the results already shown.
+      if(!data&&host.dataset.status==='ready')return;
       if(data?.reached)actions.confirmPractice();
       const signature=JSON.stringify(data);
       if(last===signature)return;

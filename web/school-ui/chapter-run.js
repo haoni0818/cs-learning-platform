@@ -33,7 +33,7 @@ window.ChapterRun=(()=>{
     launch=go;toFocus=focus;
     document.addEventListener('visibilitychange',()=>{
       if(!document.hidden&&!leaving&&role==='student'&&!el('revision').hidden){
-        if(active(seq)&&root.querySelector('.cr-world'))load(null,'map',false);
+        if(active(seq)&&root.querySelector('.cr-world'))load(null,'map',false,true);
         else if(document.querySelector('#sp-today:not([hidden]) .cr-launch'))refresh(true);
       }
     });
@@ -103,19 +103,22 @@ window.ChapterRun=(()=>{
     return e.status&&e.status!==422||e.status===422&&!e.message.includes('object Object')?
       display(e.message):'Check your connection and try again.';
   }
-  async function load(unit,view,scroll=true){
+  async function load(unit,view,scroll=true,silent=false){
     const id=++seq;
     if(!root||leaving)return;
     const hadFocus=root.contains(document.activeElement);
     if(!root.children.length)node(root,'p','cr-wait','Loading Chapter 1…');
     root.setAttribute('aria-busy','true');
-    root.querySelectorAll('button').forEach(b=>b.disabled=true);
+    // Silent tab-return refresh: keep the map usable until new data lands.
+    if(!silent)root.querySelectorAll('button').forEach(b=>b.disabled=true);
     try{
       const data=await api(path+'?quick=true'+(unit?'&unit='+unit:''));
       if(!active(id))return;
       summary={completed:data.completed,started:data.completed>0||data.units.some(x=>x.mistakes),
         units:data.units.map(x=>x.completed)};
       last=Date.now();updateEntry();
+      const held=silent&&root.contains(document.activeElement)?document.activeElement:null;
+      const heldKey=held?[held.tagName,held.className,held.textContent.trim().slice(0,80)]:null;
       root.replaceChildren();
       if(scroll)top();
       window.StudyPlan.remember(1,view==='map'||data.units[data.selected-1].status==='locked'?null:data.selected);
@@ -123,8 +126,20 @@ window.ChapterRun=(()=>{
       else if(data.current)exercise(data,id);
       else if(data.units[data.selected-1].status==='complete')finish(data);
       else world(data);
+      if(heldKey&&document.activeElement===document.body){
+        const match=[...root.querySelectorAll('button')].find(n=>
+          JSON.stringify([n.tagName,n.className,n.textContent.trim().slice(0,80)])===JSON.stringify(heldKey));
+        match?.focus({preventScroll:true});
+      }
     }catch(e){
       if(!active(id))return;
+      if(silent&&root.querySelector('.cr-world')){
+        if(!root.querySelector('.cr-stale')){
+          const m=node(root,'p','cr-stale','Unable to connect. Showing your last loaded map.');
+          m.setAttribute('role','alert');
+        }
+        return;
+      }
       root.replaceChildren();
       heading(root,'Back to Today',()=>window.StudyPlan.go('today'));
       const fail=box(root,'cr-paper cr-oops');node(fail,'p','',info(e));
