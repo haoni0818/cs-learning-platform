@@ -36,7 +36,7 @@ function dashboard(hash='#revision',realMetrics=false){
   const scopes=[];
   window.TeacherTopics={setCourse:grade=>scopes.push('topics-'+grade)};
   window.TeacherGoals={setCourse:grade=>scopes.push('goals-'+grade)};
-  for(const file of ['g11-teacher-checks','g11-plan','g11-revision',...(realMetrics?['teacher-metrics']:[]),'teacher-dashboard']){
+  for(const file of ['g11-teacher-checks','g11-plan','g11-revision',...(realMetrics?['topic-catalog','teacher-metrics']:[]),'teacher-dashboard']){
     const source=readFileSync(__dirname+'/../deploy/vercel/'+file+'.js','utf8');
     vm.runInNewContext(source,{window,document,location});
   }
@@ -81,6 +81,60 @@ test('the class picker scopes both details and the main chart before any delayed
   assert.doesNotMatch(text(),/CS-|Done today|0 \/ 1/);
   el('class-sidebar').all().find(n=>n.dataset.section==='daily').onclick();
   assert.equal(el('class-reports').querySelector('progress'),undefined);
+});
+
+test('a class warm-up projects only a public topic ID and counts voluntary shares for that topic',async()=>{
+  const {window,grade,el,find}=dashboard('',true);
+  const date=window.TeacherMetrics.today();
+  const result=(result,day=date)=>({day,result});
+  const shares=[
+    ...['retry','retry','first'].map(value=>({course:'g11',topics:{stack:result(value),queue:result('corrected')}})),
+    {course:'g11',topics:{stack:result('retry',date-7),trace:result('first'),'bad?private':result('retry')}},
+    ...[1,2].map(()=>({course:'g12',topics:{stack:result('retry'),floating:result('corrected')}}))
+  ];
+  let reads=0;
+  window.ClassCloud.readTopicShares=async()=>{reads++;return shares;};
+  window.TeacherHomeworkSeries.load=async()=>[];
+  await window.TeacherDashboard.refresh();
+  function check(id,label){
+    const card=find('.td-warmup'),link=card.querySelector('a');
+    assert.match(card.all().map(n=>n.textContent).join(' '),label);
+    assert.equal(link.href,'./?v=99#topic/'+id);
+    assert.equal(link.target,'_blank');
+    assert.equal(link.rel,'noopener noreferrer');
+    assert.match(link.textContent,/Project warm-up/);
+  }
+  check('stack',/Stacks 2 of 3 still missed/);
+  el('class-sidebar').all().find(n=>n.dataset.section==='topics').onclick();
+  const urls=()=>find('tbody').querySelectorAll('a').map(n=>n.href);
+  assert.deepEqual(urls(),['stack','queue','trace'].map(id=>'./?v=99#topic/'+id));
+  assert.equal(reads,1);
+  grade('g12');
+  assert.equal(find('.td-warmup'),undefined);
+  await new Promise(resolve=>setImmediate(resolve));
+  check('floating',/Recheck · Floating-point numbers 2 of 2 corrected/);
+  assert.deepEqual(urls(),['./?v=99#topic/floating']);
+  assert.equal(reads,2);
+});
+
+test('no warm-up for isolated misses, mixed retry and correction, private views or failed reads',async()=>{
+  const {window,find,el}=dashboard('',true);
+  const day=window.TeacherMetrics.today();
+  const report=result=>({course:'g11',topics:{queue:{day,result}}});
+  window.TeacherHomeworkSeries.load=async()=>[];
+  window.TeacherHomeworkSeries.filter=()=>[];
+  window.ClassCloud.readGoals=async()=>[{code:'CS-AAAAAAAA',course:'g11',daily:false,card:false}];
+  for(const shares of [[],[report('retry')],['retry','corrected','corrected'].map(report),null]){
+    window.ClassCloud.readTopicShares=async()=>{if(!shares)throw Error('Offline');return shares;};
+    await window.TeacherDashboard.refresh();
+    assert.equal(find('.td-warmup'),undefined);
+  }
+  window.ClassCloud.readTopicShares=async()=>['retry','retry'].map(report);
+  await window.TeacherDashboard.refresh();
+  assert.ok(find('.td-warmup'));
+  find('.student-link').onclick();
+  assert.equal(find('.td-warmup'),undefined);
+  assert.equal(el('class-reports').querySelector('a'),undefined);
 });
 
 test('class review shows the graded denominator and opens only the chosen class and week',async()=>{
