@@ -271,6 +271,11 @@ window.CleanProfile = (() => {
           (r.due === window.GuestRecall?.dueFor(r.day,r.stage,r.assisted) ||
            r.due === window.GuestRecall?.legacyDueFor(r.day,r.stage,r.assisted))) {
         clean.reviews[id] = {day:r.day,stage:r.stage,due:r.due,lastItem:r.lastItem,sourceItem:r.sourceItem};
+        const pin = own(r,'paused');
+        if (map(pin) && r.due!==null && day(pin.day) && pin.day>=r.due && int(pin.index,size(id))) {
+          const paused = clean.reviews[id].paused = {day:pin.day,index:pin.index};
+          if (bool(pin.hintUsed)) paused.hintUsed = pin.hintUsed;
+        }
         if (Array.isArray(own(r,'used'))) {
           const used = window.GuestRecall.rotation(id,r);
           if (used.length) clean.reviews[id].used = used;

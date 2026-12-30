@@ -16,10 +16,10 @@ const today=20815,skill={items:[{}, {}, {}, {}]},due={status:'due'};
 const review=(ids,props={})=>({day:today,title:'Mistake review',pos:0,ids,scheduled:ids,
   results:[],cards:false,optional:false,...props});
 function fixture(sessions){
-  const state={sessions,reviews:{1:{sourceItem:1}}};
+  const state={sessions,reviews:{1:{sourceItem:1,due:today}}};
   const context={state,day:()=>today,start:name=>name,show(){},save(){},
     followSkills:new Set(['paper']),recall:{sameOperation:(id,original,index)=>original%2===index%2}};
-  return vm.runInNewContext(routines+'\n({pendingSaved,takeSingleReview,rebuildSession})',context);
+  return vm.runInNewContext(routines+'\n({state,pendingSaved,takeSingleReview,rebuildSession,resumeReviewRow})',context);
 }
 function identity(slot,session){
   const {pos,item:index,ids}=session,id=ids[pos];
@@ -49,6 +49,34 @@ test('Review from a row resumes the current batch item and preserves a different
   assert.equal(sessions.single.title,'Retry');
   assert.equal(sessions.single.variants[1],1);
   assert.equal(sessions.scheduled,scheduled);
+});
+test('switching Mistakes rows keeps the exact draft when returning from a row or a batch',()=>{
+  for(const via of ['single','scheduled']){
+    const single=review([1],{item:3,hintUsed:true}),sessions={single};
+    const before=identity('single',single),f=fixture(sessions);
+    f.rebuildSession('single',[2],'Mistake review',[2]);
+    assert.equal(sessions.single.ids[0],2);
+    const paused=f.state.reviews[1].paused;
+    assert.equal(paused.index,3);
+    assert.equal(paused.hintUsed,true);
+    const run=via==='single'?review([1]):review([2,1],{pos:1,results:[false]});
+    assert.equal(f.resumeReviewRow(run,1,due,skill),true);
+    assert.equal(run.hintUsed,true);
+    assert.deepEqual(identity(via,run),before);
+    assert.equal(f.state.reviews[1].paused,undefined);
+  }
+});
+test('a paused row cannot replace an assigned prompt, jump days or change the operation',()=>{
+  const f=fixture({});
+  for(const [pin,props,current] of [
+    [{day:today-1}],[{index:2}],[{index:99}],[{},{item:1}],[{},{variants:{1:1}}],
+    [{},{},{status:'waiting'}],[{},{optional:true}],[{},{results:[false]}]
+  ]){
+    const run=review([1],props),before=structuredClone(run);
+    f.state.reviews[1].paused={day:today,index:3,...pin};
+    assert.equal(f.resumeReviewRow(run,1,current||due,skill),false);
+    assert.deepEqual(run,before);
+  }
 });
 test('a batch picks up the shown single review only when reached, keeping the original tab draft key',()=>{
   const single=review([1],{item:3,hintUsed:true}),scheduled=review([2,1,3]);
