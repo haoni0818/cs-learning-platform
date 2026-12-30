@@ -25,7 +25,7 @@ window.P3Pack = (() => {
   }
   async function read(file) {
     if (!file || file.size > 240000) throw Error('Choose the Paper 3 JSON file.');
-    const pack = JSON.parse(await file.text());
+    let pack; try{pack = JSON.parse(await file.text());}catch{throw Error('Choose the complete Paper 3 round file.');}
     if (pack?.revision !== revision || Object.keys(pack).length !== 2 ||
         pack.items?.length !== ids.length) throw Error('Choose the complete Paper 3 round file.');
     return verify(pack.items);

@@ -319,8 +319,9 @@
   }
   function validImage(url){
     if(typeof url!=='string')return false;
-    if(url.startsWith('data:image/webp;base64,'))
-      return cloud.losslessImage?.(url)?.blob?.type==='image/webp';
+    if(url.startsWith('data:image/webp;base64,')){
+      try{return cloud.losslessImage?.(url)?.blob?.type==='image/webp';}catch{return false;}
+    }
     return url.length<2800000&&/^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/]+=*$/.test(url);
   }
   async function questions(){
