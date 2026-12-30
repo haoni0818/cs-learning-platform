@@ -48,6 +48,12 @@ window.WeeklyTargets=(()=>{
       // Chapter 1 comes from bank.json, other chapters from the installed bank.
       if(id>=24&&bank?.variantCount){
         const count=bank.variantCount(id);
+        // One skill can contain different operations. Expand only those
+        // explicitly assessed by this particular homework question.
+        if(course==='g12'&&bank.programmingOperation){
+          const allowed=new Set(indices);
+          for(let i=4;i<count;i++)if(allowed.has(bank.programmingOperation(id,i)))indices.push(i);
+        }
         // The eight-item ADT bank appends two stack then two queue traces.
         // Check each skill independently so an older bank keeps its own IDs.
         if(count===8&&id>=232&&id<=234){
