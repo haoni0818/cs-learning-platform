@@ -249,7 +249,12 @@ window.Daily=(()=>{
         if(reply.correct)window.StudyPlan?.checkin();
         if(!modal.open||id!==cursor||leaving)return;
         const prior=path.guide;
+        const wasFinished=path.finished;
         path=reply.path;
+        // P0-9 metrics: count completion once, on the finishing answer
+        // only -- reopening a finished Daily to review must not recount.
+        if(!wasFinished&&path.finished)
+          window.CSMetrics?.dailyComplete(path.steps.filter(s=>s.tries===1).length);
         // Keep only stable topic metadata across a receipt. Re-read paper links after marking.
         path.guide=path.steps.map((s,i)=>prior?.[i]?.topic===s.topic?
           {chapter:prior[i].chapter,topic:s.topic,previous:prior[i].previous}:null);

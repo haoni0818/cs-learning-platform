@@ -40,6 +40,15 @@ window.FeedbackCheck=(()=>{
     box.hidden=true;
     view.outcome.after(box);
     active={view,box,revision:row.revision,id:row.id};
+    // P0-9 metrics funnel: expanding the teacher-feedback check is the
+    // feedback_open step (once per feedback item; off by default).
+    const owner=active;
+    box.ontoggle=()=>{
+      if(box.open&&!owner.feedbackOpened){
+        owner.feedbackOpened=true;
+        window.CSMetrics?.feedbackOpen();
+      }
+    };
     read(active);
   }
   async function read(s){
@@ -134,6 +143,10 @@ window.FeedbackCheck=(()=>{
     form.onsubmit=async event=>{
       event.preventDefault();
       if(busy||!live(s))return;
+      if(!s.correctionStarted){
+        s.correctionStarted=true;
+        window.CSMetrics?.correctionStart();
+      }
       const answer=list.querySelector('input:checked')?.value;
       if(!answer)return;
       busy=true;
@@ -144,6 +157,10 @@ window.FeedbackCheck=(()=>{
       try{
         const next=await api(path,'POST',pending);
         if(!live(s))return;
+        if(next.status==='passed'&&!s.correctionCompleted){
+          s.correctionCompleted=true;
+          window.CSMetrics?.correctionComplete();
+        }
         s.previous=next.status==='retry'&&next.tries===data.tries+1?answer:null;
         const ownFocus=focused&&document.hasFocus()&&
           (document.activeElement===document.body||form.contains(document.activeElement));

@@ -213,6 +213,11 @@
     const card=concept(id)?{...concept(id),topic:cardTopic(id).name,id}:null;
     const rows=recapRows(d),daily=state.days.includes(d);
     let retried=false;
+    // P0-9 metrics funnel (off by default): opening the Daily recap is
+    // feedback_open; the first retry submit is correction_start and the
+    // first successful retry correction_complete (once per recap open).
+    if(rows)window.CSMetrics?.feedbackOpen();
+    let correctionStarted=false,correctionCompleted=false;
     const origin=[...app.querySelectorAll('.goal-day')].indexOf(document.activeElement);
     function record({id,index},correct,code){
       // Retry the exact question, leaving the original score, scheduled
@@ -226,7 +231,12 @@
       }else if(!window.GuestFollowUp.record(state,id,index,day(),correct,false)){
         state[field]=original;return false;
       }
-      if(save()){retried=true;return true;}
+      if(save()){
+        retried=true;
+        if(!correctionStarted){correctionStarted=true;window.CSMetrics?.correctionStart();}
+        if(correct&&!correctionCompleted){correctionCompleted=true;window.CSMetrics?.correctionComplete();}
+        return true;
+      }
       state[field]=original;return false;
     }
     const before=state.marks;
@@ -2358,6 +2368,9 @@
       progress.value=results.length+Number(!!session.catchUp);
       if(results.length===ids.length){
         if(daily&&!state.days.includes(today)){
+          // P0-9 metrics: once, when today first becomes complete
+          // (including a catch-up round targeting today).
+          window.CSMetrics?.dailyComplete(results.filter(Boolean).length);
           state.days=[...state.days,today].slice(-90);
           trimRecaps();
           if(session.history.filter(Boolean).length===ids.length)state.logs[today]=session.history;
