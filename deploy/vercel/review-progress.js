@@ -28,11 +28,15 @@ window.ReviewProgress = (() => {
 
   // A skill can contain different operations. A full history of stack
   // wins, for example, says nothing about the queue question just answered.
-  function mastery(state,id,index) {
+  function mastery(state,id,index,confirmed=false) {
     const recall=window.GuestRecall;
     if(recall.pendingCheck?.(state,id,index))
       return 'Correct today. A later check on a different question is still due.';
     const wins=recall.wins(state,id).filter(i=>recall.sameOperation?.(id,index,i)!==false);
+    if(confirmed){
+      const complete=wins.length===recall.target&&recall.currentMastery?.(state,id)===true;
+      return (complete?'Mastered · ':'')+'You solved a new question without a hint.';
+    }
     if(wins.length===recall.target){
       // The message promises that the whole skill will leave mixed practice.
       // A different question type may still need a later check.

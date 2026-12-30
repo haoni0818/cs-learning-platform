@@ -35,7 +35,7 @@ const unitCount=topics[0].skills[0].items.length,bitmapCount=topics[3].skills[2]
 test('a solution just shown in a Quick check cannot supply the next practice win when a fresh variant exists',()=>{
   // Each append-only release changes the deterministic shuffle. Use an
   // actual same-day collision from each installed question bank.
-  const d=unitCount===13?20917:bcdCount===24?20817:20844,id=8,n=topics[2].skills[0].items.length;
+  const d=unitCount===17?20853:unitCount===13?20917:bcdCount===24?20817:20844,id=8,n=topics[2].skills[0].items.length;
   const state={sessions:{},days:[d],tries:{},guide:'skip',passed:{},cards:{},recent:{}};
   for(const t of [d-2,d-1]){
     const index=recall.pick(state,id,t,n);
@@ -203,7 +203,7 @@ test('a chapter miss keeps an in-flight daily variant and the existing error sou
 test('all real chapter prompts map back to the same skill and variant, with no solution data',()=>{
   // Chapters 1, 10 and 20 can expand independently. Check each whole
   // release against a known total rather than accepting any bank size.
-  assert.ok([16,24].includes(bcdCount));
+  assert.ok([16,24,32].includes(bcdCount));
   assert.ok([4,8].includes(traceCount));
   assert.ok([4,16].includes(codeCount));
   assert.ok([4,16].includes(theoryCount));
@@ -214,11 +214,12 @@ test('all real chapter prompts map back to the same skill and variant, with no s
     assert.equal(recall.variant(id,traceCount-1),true);
     assert.equal(recall.variant(id,traceCount),false);
   }
-  assert.ok([9,13].includes(unitCount));
-  assert.equal(bitmapCount,unitCount===13?24:16);
+  assert.ok([9,13,17].includes(unitCount));
+  assert.equal(bitmapCount,unitCount===17?32:unitCount===13?24:16);
+  if(unitCount===17)assert.equal(bcdCount,32);
   if(unitCount===13)assert.equal(bcdCount,24);
   const paper3=[21,21,21,21,21,27].map(n=>n+(theoryCount===16?36:0));
-  const totals=[unitCount===13?410:bcdCount===24?398:370,120,84,84,60,60,45,84,42,traceCount===8?81:69,45,54,...paper3,9,codeCount===16?153:45];
+  const totals=[unitCount===17?450:unitCount===13?410:bcdCount===24?398:370,120,84,84,60,60,45,84,42,traceCount===8?81:69,45,54,...paper3,9,codeCount===16?153:45];
   const keys=new Set();
   for(const [i,total] of totals.entries()){
     const chapter=i+1,bank=build({topics,chapter,day});
@@ -244,7 +245,7 @@ test('chapter retries, collisions and delayed checks preserve the original opera
     const code=programming.includes(id),paper3=theory.includes(id);
     const chapter=paper3?Math.floor(id/4)-2:code?20:id===3?1:10;
     const rows=build({topics,chapter,day}).items.filter(q=>q.skill===id);
-    const expanded=paper3?theoryCount===16:code?codeCount===16:id===3?bcdCount===24:traceCount===8;
+    const expanded=paper3?theoryCount===16:code?codeCount===16:id===3?bcdCount>=24:traceCount===8;
     assert.equal(rows.length,net.variantCount(id)??bcdCount);
     if(expanded)assert.equal(typeof recall.sameOperation,'function');
     // Derive the operation from the displayed question independently of
@@ -312,12 +313,39 @@ test('chapter retries, collisions and delayed checks preserve the original opera
   }
 });
 
+test('a later BCD check needs unseen decoding even after three older passes and a correction',()=>{
+  if(bcdCount<24)return;
+  const state={days:[],sessions:{},tries:{},passed:{3:true},skillWins:{3:[16,17,18]}};
+  const missed={skill:3,variant:19};
+  const today=recall.dueFor(day,0,false);
+  window.ChapterRound.record(state,missed,false,undefined,day);
+  window.ChapterRound.record(state,missed,true,undefined,day);
+  const saved=window.CleanProfile.copy(state);
+  const round=window.TopicPlan.practice(saved,topics,0,today);
+  assert.equal(round.pending.has(3),true);
+  assert.equal(recall.currentMastery(saved,3),false);
+  if(bcdCount===24){
+    assert.equal(round.quick,undefined);
+    return;
+  }
+  assert.equal(round.ids[0],3);
+  assert.equal(round.quick.id,3);
+  const index=round.quick.index;
+  assert.ok(index>=24&&index<28);
+  assert.equal(window.ChapterReview.confirm(saved,3,28,today,true,false,topics),false);
+  assert.equal(window.ChapterReview.confirm(saved,3,index,today,true,true,topics),false);
+  assert.equal(window.ChapterReview.confirm(saved,3,index,today,true,false,topics),true);
+  const reopened=window.CleanProfile.copy(saved);
+  assert.equal(recall.currentMastery(reopened,3),true);
+  assert.deepEqual(plain(reopened.days),[]);
+});
+
 test('a teacher-selected operation excludes the exact same question the Daily player will show',()=>{
   const daily={ids:[0,1,3],pick:3,paper:'9618_w23_12_q3'};
   const state={recent:{3:1}},bank=build({topics,state,chapter:1,day,daily});
   const count=topics[0].skills[3].items.length;
   const selected=window.PaperFocus.example(state,3,day,count,daily.paper);
-  if(count===24)assert.ok(selected>=16&&selected<20);
+  if(count>=24)assert.ok(selected>=16&&selected<20||count===32&&selected>=24&&selected<28);
   const reserved=bank.items.filter(q=>q.skill===3&&bank.exclude.includes(q.key));
   assert.deepEqual(Array.from(reserved,q=>q.variant),[selected]);
   assert.ok(!JSON.stringify(bank).includes(daily.paper));

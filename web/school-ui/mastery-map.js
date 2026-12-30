@@ -29,6 +29,11 @@ window.MasteryMap=(()=>{
     const ids=new Set();
     for(const row of recall?.queue?.(state,0)??[]){
       if(row.stage===0&&row.due!=null)ids.add(row.id);
+      // The queue only shows the earliest check per skill. Its next
+      // operation can still be at zero, even after the first one passed.
+      else if(state.reviews?.[row.id]?.others&&
+          recall.cleanReview?.(state,row.id)?.others?.some(other=>other.stage===0&&other.due!=null))
+        ids.add(row.id);
     }
     return ids;
   }

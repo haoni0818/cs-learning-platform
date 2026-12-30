@@ -97,6 +97,20 @@ test('the map scans validated schedules once and ignores malformed or missing re
   assert.equal(topic().skills[2].state,'unseen');
 });
 
+test('a later review of a second question type can still be awaiting its first pass',()=>{
+  const map=load(),recall=loadRecall(),state={skillWins:{0:[0,1,2],1:[0,1,2]}};
+  recall.record(state,2,3,100,false);
+  recall.record(state,2,4,state.reviews[2].due,true,true,false);
+  const head=state.reviews[2];
+  head.others=[{stage:0,due:head.due+1}];
+  const tracked={...recall,cleanReview:(state,id)=>state.reviews[id]};
+  const topic=()=>map.buildGuest(state,topics().list,chapterOf,tracked).nodes[0];
+  assert.equal(topic().state,'completed');
+  assert.equal(topic().skills[2].pendingReview,true);
+  head.others[0]={stage:1,independent:1,due:head.due+8};
+  assert.equal(topic().state,'independent');
+});
+
 test('one pending quick check keeps a strong topic on the path until every operation passes',()=>{
   const map=load(),recall=loadRecall();
   const list=[{name:'Number systems',skills:['Units','Binary','Hex','BCD'].map(name=>({name}))}];
