@@ -25,14 +25,16 @@ function fixture(chapter=2,g12=false){
   const work=[],launches=[],followSkills=new Map([['transfer',{name:'Homework'}]]);
   const context={window,state,topics,networks,recall,followSkills,plannedDay,inCourse,profiles:{cloud:true},
     currentSkill:id=>inCourse(state,id),day:()=>monday,homePaper:null,
+    cardPlan:()=>({ready:[]}),reviewCourse:()=>g12?'g12':'g11',
     skillFor:id=>Number.isInteger(id)?topics[Math.floor(id/4)]?.skills[id%4]:followSkills.get(id),
     reviewRows:()=>recall.queue(state,monday),followRows:()=>work,
     mastered:id=>recall.mastered(state,id),home:()=>null,start:key=>key,returnToBook:()=> 'book',
     rebuildSession:(key,ids,title,due)=>launches.push({key,ids,due}),fromGoalReview:false};
-  const api=vm.runInNewContext(block('  const dueNow=','  function trimReviewBatch(')+
+  const api=vm.runInNewContext(block('  function reviewChoice(','  function optionalReview(')+
+    block('  const dueNow=','  function trimReviewBatch(')+
     block('  function skillPlan(',study.includes('  function pinDailyItem(')?
       '  function pinDailyItem(':'  function rebuildSession(')+
-    '\n({skillPlan,personalDue,reviewName,sameReviewYear,startDueCheck})',context);
+    '\n({skillPlan,personalDue,reviewName,sameReviewYear,startDueCheck,reviewChoice,reviewBatch})',context);
   const miss=id=>assert.ok(recall.record(state,id,0,monday-3,false,false,false));
   return {...api,state,window,work,miss,recall,launches,due:()=>Array.from(api.personalDue(monday),x=>x.id),
     finish:()=>{state.days.push(monday);state.goalCards[monday]=60;}};
@@ -100,4 +102,38 @@ test('a completed plan can expose earlier homework transfers without crossing ye
   assert.deepEqual(f.due(),[60]);
   f.state.chapter=2;
   assert.deepEqual(f.due(),[]);
+});
+
+test('History and Today resume the same due check ahead of a new set or unrelated extra practice',()=>{
+  const f=fixture();
+  f.miss(0);f.miss(4);f.miss(60);f.finish();
+  const sessions=f.state.sessions;
+  sessions.extra={day:monday,ids:[25],pos:0,results:[],item:0,optional:true};
+  const fresh=f.reviewChoice(monday);
+  assert.equal(fresh.type,'scheduled');
+  assert.equal(fresh.label,'Review 2 questions');
+  for(const slot of ['skills-1','single','scheduled']){
+    const run=sessions[slot]={day:monday,ids:slot==='skills-1'?[4,5,6]:[4],pos:0,
+      scheduled:[4],results:[],item:1,hintUsed:true};
+    const before=JSON.stringify(sessions);
+    const target=f.reviewChoice(monday);
+    assert.equal(target.type,'verification');
+    assert.equal(target.label,'Resume check');
+    assert.equal(target.name,f.reviewName(4));
+    assert.equal(target.item.index,run.item);
+    assert.deepEqual(f.due(),[4,0]);
+    assert.equal(f.startDueCheck(target.item.id,monday),slot);
+    assert.equal(JSON.stringify(sessions),before);
+    delete sessions[slot];
+  }
+});
+
+test('a practice-owned item outside the batch cannot inflate its count or supply its title',()=>{
+  const f=fixture();
+  f.miss(0);f.miss(4);f.finish();
+  f.state.sessions['skills-0']={day:monday,ids:[0,1],pos:0,results:[],item:1,scheduled:[]};
+  const choice=f.reviewChoice(monday);
+  assert.equal(choice.label,'Review 1 question');
+  assert.equal(choice.name,f.reviewName(4));
+  assert.deepEqual(Array.from(f.reviewBatch(f.personalDue(monday),monday)),[4]);
 });
