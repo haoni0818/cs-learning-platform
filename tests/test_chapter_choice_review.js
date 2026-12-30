@@ -124,3 +124,34 @@ test('a new sequence, another profile or a correct choice never replays an earli
     assert.deepEqual(f.counts(),[1,1]);
   }
 });
+
+test('both finished rounds open their own question and choice without grading again',()=>{
+  const f=fixture(),ui=f.mount();
+  ui.submit('Y');ui['cc-next']();
+  ui['cc-retry']();ui.submit('Z');ui['cc-next']();
+  const state=JSON.stringify(f.state),counts=f.counts();
+  f.shown.length=0;
+  ui['cc-answer']();
+  assert.deepEqual(f.shown,[['Z','Second Z tip']]);
+  ui['cc-next']();ui['cc-other']();ui['cc-answer']();
+  assert.deepEqual(f.shown.at(-1),['Y','First Y tip']);
+  ui['cc-next']();ui['cc-other']();ui['cc-answer']();
+  assert.deepEqual(f.shown.at(-1),['Z','Second Z tip']);
+  assert.deepEqual(f.counts(),counts);
+  assert.equal(JSON.stringify(f.state),state);
+  assert.equal(f.writes.length,2);
+});
+
+test('result review ignores a late choice after returning, closing or switching profile',()=>{
+  for(const change of ['return','close','profile']){
+    const f=fixture(),ui=f.mount();
+    ui.submit('Y');ui['cc-next']();f.defer();
+    ui['cc-answer']();
+    if(change==='return')ui['cc-next']();
+    else if(change==='close')ui['cc-close']();
+    else f.switchProfile();
+    f.late.shift()();
+    assert.deepEqual(f.shown,[['Y','First Y tip']]);
+    assert.deepEqual(f.counts(),[1,2]);
+  }
+});
