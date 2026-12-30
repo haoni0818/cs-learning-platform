@@ -2544,19 +2544,15 @@
       if(done&&profiles.cloud)window.WeeklyGoal?.completion?.(end,session.day,add);
       if(!done&&size)button(end,'primary',(state.sessions.daily?'Resume':'Start')+
         (size<3?' daily practice':' daily three'),()=>start('daily'));
-      if(!done||!offerDailyFix(end))button(end,done?'primary':'exit','Back to today',home);
+      if(!done||!offerDailyFix(end))button(end,done?'primary':'exit','Back to today',backToToday);
       return;
     }
     if(cards)return cardFinish(end,ids,missed);
-    const rhythm=window.GoalWeek.consistency(day(),state.days,cardDays());
-    const runLabel=rhythm.last28+' of last 28 days';
     add(end,'h2',unlock?'unlocked':'',unlock?'Weekly review unlocked!':
       slot==='daily'&&todayCard(day()).done?'Both goals complete!':missed.length?'Round complete':'All correct');
     add(end,'p','',ids.length-missed.length+' of '+ids.length+' correct'+
-      (slot==='daily'?' · '+runLabel:session.optional?' · Schedule unchanged':''));
+      (slot==='daily'?' on the first try':session.optional?' · Schedule unchanged':''));
     if(slot==='daily'&&profiles.cloud&&todayCard(day()).done)window.WeeklyGoal?.completion?.(end,session.day,add);
-    if(slot==='daily')window.EvidenceSignal?.dailySummary(end,
-      {firstTry:ids.length-missed.length,corrected:0});
     const pick=teacherPicks.get(session);
     if(slot==='daily'&&pick&&results[ids.indexOf(pick.id)])paperCheck(end,pick.id,pick.returnedDay,'finish');
     if(slot==='daily'&&!pick){
@@ -2612,12 +2608,12 @@
     const message=add(box,'div','end-fix-note');
     message.setAttribute('role','status');
     const retry=button(box,'primary','',()=>{
-      if(day()!==d||!left())return home();
+      if(day()!==d||!left())return backToToday();
       openDay(d,'fix',{fromResults:true,onReturn(){
         if(box.isConnected)refresh();
       }});
     });
-    const back=button(box,'exit','Back to today',home);
+    const back=button(box,'exit','Back to today',backToToday);
     function refresh(){
       const n=left();
       const count=missed.length-n;
@@ -2645,7 +2641,7 @@
     }
     if(slot==='daily'&&!todayCard(day()).done){
       button(end,'primary','Next · One flashcard',startGoalCard);
-      button(end,'exit','Back to today',home);
+      button(end,'exit','Back to today',backToToday);
       return;
     }
     if(slot==='daily'&&missed.length&&offerDailyFix(end))return;
@@ -2670,7 +2666,8 @@
         .map(id=>[id,session.variants[id]]));
       rebuildSession(k,missed,'Review',[],false,true,frozen);
     });
-    button(end,missed.length?'exit':'primary',fromGoalReview?'Back to today':'Back to practice',home);
+    const goHome=slot==='daily'||fromGoalReview;
+    button(end,missed.length?'exit':'primary',goHome?'Back to today':'Back to practice',goHome?backToToday:home);
   }
   function matches(q,answer){
     return ['binary','hex','letter','choice'].includes(q.format)?answer===q.answer:Number(answer)===Number(q.answer);
