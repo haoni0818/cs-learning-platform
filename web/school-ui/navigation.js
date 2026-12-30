@@ -592,7 +592,8 @@ window.SchoolNavigation = (() => {
     el('clear-filters').onclick=()=>{clearFilters(); filter(); el('search-questions').focus();};
     el('catalog-prev').onclick=()=>displayPage(page-1);
     el('catalog-next').onclick=()=>displayPage(page+1);
-    el('search-questions').oninput=()=>filter();
+    el('search-questions').oninput=e=>{if(!e?.isComposing)filter();};
+    el('search-questions').addEventListener('compositionend',()=>filter());
     el('search-questions').onkeydown=e=>{
       if (e.isComposing) return;
       if (e.key==='Enter') go(visible[0]?.id);

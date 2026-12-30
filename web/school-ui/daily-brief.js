@@ -247,7 +247,8 @@ window.DailyBrief=(()=>{
       filter();list.scrollTop=scroll;scroll=0;
       if(load&&!library&&!status.childElementCount)loadStatus(status,load,filter);
     }
-    input.oninput=()=>{query=input.value;filter();list.scrollTop=0;};
+    input.oninput=e=>{if(e?.isComposing)return;query=input.value;filter();list.scrollTop=0;};
+    input.addEventListener('compositionend',()=>{query=input.value;filter();list.scrollTop=0;});
     panel.onkeydown=e=>{
       if(e.isComposing)return;
       if(e.key==='Escape'){

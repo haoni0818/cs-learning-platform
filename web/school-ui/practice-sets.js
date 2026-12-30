@@ -14,7 +14,9 @@ window.PracticeSets=(()=>{
     b.type='button';b.onclick=run;
     return b;
   };
-  const sum=items=>items.reduce((n,q)=>n+q.max_marks,0);
+  const itemsOf=model=>(Array.isArray(model?.items)?model.items:[])
+    .filter(q=>q&&typeof q==='object'&&typeof q.question_id==='string');
+  const sum=items=>items.reduce((n,q)=>n+(Number.isFinite(q.max_marks)?q.max_marks:0),0);
   const answered=items=>items.filter(q=>q.attempted).length;
   const status=q=>Number.isInteger(q.score)?q.score+' / '+q.max_marks+' marks':
     !q.attempted?q.max_marks+' marks':q.optional&&!q.followup?'Saved':'Awaiting marks';
@@ -31,7 +33,7 @@ window.PracticeSets=(()=>{
     home.replaceChildren();
     home.hidden=!set||!combined;
     if(home.hidden)return;
-    const list=set.items;
+    const list=itemsOf(set);
     if(!list.length){home.hidden=true;return;}
     const required=list.filter(q=>!q.optional||q.followup), bonus=list.filter(q=>q.optional&&!q.followup);
     const unanswered=required.find(q=>!q.attempted);
@@ -54,7 +56,7 @@ window.PracticeSets=(()=>{
     const meter=node(actions,'div','','set-meter');
     node(meter,'span',summary(list)).setAttribute('aria-live','polite');
     const bar=node(meter,'progress','','level-bar');
-    bar.max=required.length;bar.value=answered(required);bar.setAttribute('aria-label','Required questions answered');
+    bar.max=Math.max(1,required.length);bar.value=answered(required);bar.setAttribute('aria-label','Required questions answered');
     const area=node(home,'div','','set-list');
     for(const [i,item] of list.entries()){
       const id=item.question_id, meta=navigation.describe({id});
@@ -94,7 +96,7 @@ window.PracticeSets=(()=>{
     set=model;render();
   }
   function quickCheck(item){
-    const data=item.check;
+    const data=item.check&&typeof item.check==='object'?item.check:{};
     // Key by check content too: a new set can reuse the question with a
     // different self-check, and the old prompt/answers must not linger.
     // Same question + same check keeps the student's typed input.
@@ -138,9 +140,9 @@ window.PracticeSets=(()=>{
   }
   function guide(active,id){
     shown?.remove();shown=null;
-    const item=active?.items.find(q=>q.question_id===id);
+    const item=itemsOf(active).find(q=>q.question_id===id);
     if(!item)return;
-    const pos=active.items.indexOf(item);
+    const pos=itemsOf(active).indexOf(item);
     shown=document.createElement('div');
     shown.className='set-guide';
     const top=node(shown,'div','','set-line');
@@ -153,8 +155,8 @@ window.PracticeSets=(()=>{
   function staff(parent,model,previous){
     const details=node(parent,'details','','roster-set');
     details.open=!!previous?.querySelector('.roster-set[open]');
-    node(details,'summary',model.title+' · '+summary(model.items));
-    for(const q of model.items){
+    node(details,'summary',model.title+' · '+summary(itemsOf(model)));
+    for(const q of itemsOf(model)){
       const row=node(details,'div');
       node(row,'span',(q.optional?'Optional · ':'')+q.title);
       node(row,'span',navigation.describe({id:q.question_id}).label);
@@ -163,9 +165,9 @@ window.PracticeSets=(()=>{
   }
   return {mount,sync,guide,staff,assigned:()=>!!set,
     launch(id){
-      if(set?.items.some(q=>q.question_id===id)&&set.items.every(q=>available?.has(q.question_id)))
-        return navigation.openSet(set,id);
+      if(itemsOf(set).some(q=>q.question_id===id)&&itemsOf(set).every(q=>available?.has(q.question_id)))
+        return navigation.openSet({...set,items:itemsOf(set)},id);
       return navigation.openPractice(null,id);
     },
-    ready(items){available=new Set(items.map(q=>q.id));render();}};
+    ready(items){available=new Set((Array.isArray(items)?items:[]).filter(q=>q&&typeof q==='object').map(q=>q.id));render();}};
 })();

@@ -15,6 +15,9 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 ROOT = Path(__file__).resolve().parent
+# A chapter is a few hundred KB of text; anything far larger is a bad
+# deploy, and reading it whole would stall the request (503 instead).
+MAX_BYTES = 16 * 1024 * 1024
 
 
 def data_dir():
@@ -75,7 +78,13 @@ def load(chapter):
     turn that into 503, not a 500 traceback or a misleading 404)."""
     path = data_dir() / f'chapter{chapter}.json'
     try:
-        data = json.loads(path.read_text('utf-8'))
+        if path.stat().st_size > MAX_BYTES:
+            raise ValueError('notes data unavailable')
+        with path.open('rb') as handle:
+            raw = handle.read(MAX_BYTES + 1)
+        if len(raw) > MAX_BYTES:
+            raise ValueError('notes data unavailable')
+        data = json.loads(raw.decode('utf-8'))
         _validate(data, chapter)
     except FileNotFoundError:
         return None

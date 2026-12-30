@@ -63,7 +63,8 @@ def _snapshot(c,tid):
                       'prompt':r['prompt'][:800],'answer':r['answer'][:1500],
                       'score':r['score'],'max_marks':r['max_marks']})
     title=c.execute('SELECT title FROM taxonomy_types WHERE id=?',(tid,)).fetchone()[0]
-    known=json.loads(active['payload']) if active else knowledge.seeds().get(tid)
+    try:known=knowledge.validate(json.loads(active['payload'])) if active else knowledge.seeds().get(tid)
+    except (ValueError,TypeError,KeyError,RecursionError):known=None
     fingerprint=_hash({'tid':tid,'version':version,'active':active['version'] if active else None,'rows':rows,'truncated':truncated})
     packet={'schema':1,'snapshot_id':fingerprint,'type_id':tid,'title':title,
             'known_patterns':[m['pattern'] for m in known['misconceptions']] if known else [],
@@ -181,7 +182,8 @@ def _semantic(packet,rows,response):
     return ev,m
 
 def _card(c,tid,packet,active,mis):
-    original=json.loads(knowledge._active(c,tid)['payload']) if active else knowledge.seeds().get(tid)
+    try:original=knowledge.validate(json.loads(knowledge._active(c,tid)['payload'])) if active else knowledge.seeds().get(tid)
+    except (ValueError,TypeError,KeyError,RecursionError):raise ValueError('Active knowledge card is unavailable; withdraw it first') from None
     if original:
         card=json.loads(json.dumps(original))
         if any(x['id']==mis['id'] for x in card['misconceptions']):raise ValueError('Misconception ID already exists; review and use a distinct ID')
