@@ -26,7 +26,7 @@ window.TeacherTopics = (() => {
     timeZone:'Asia/Shanghai', day:'numeric', month:'short', year:'numeric',
   });
   const outcomes = [['retry','Still missed'], ['corrected','Corrected'], ['first','1st try']];
-  let active = false, generation = 0, pending, shownDay, expiry;
+  let active = false, generation = 0, pending, shownDay, expiry, selected = 'g11';
   const visible = () => active && panel.open && !document.hidden;
 
   function group(course, rows, end) {
@@ -95,13 +95,14 @@ window.TeacherTopics = (() => {
   }
   async function read(ticket, end) {
     try {
-      const rows = await window.ClassCloud.readTopicShares();
+      const rows = await window.ClassCloud.readTopicShares({classOnly:true});
       if (ticket !== generation || !visible()) return;
       if (today() !== end) return expire();
       if (!Array.isArray(rows)) throw Error();
-      const tables = ['g11','g12'].map(course => group(course, rows, end)).filter(Boolean);
-      grid.replaceChildren(...tables);
-      note.textContent = tables.length ? 'Open a topic to project a practice question in a new tab.' :
+      const table = group(selected, rows, end);
+      if (table) grid.replaceChildren(table);
+      else grid.replaceChildren();
+      note.textContent = table ? 'Open a topic to project a practice question in a new tab.' :
         'No results shared in the past seven days.';
     } catch (error) {
       if (ticket !== generation || !visible()) return;
@@ -143,8 +144,19 @@ window.TeacherTopics = (() => {
     } else expire();
   });
   return Object.freeze({
-    start() { active = true; return refresh(); },
+    // The class dashboard already renders the topic table and chart from
+    // one snapshot. Only standalone teacher pages need this older panel.
+    start() {
+      active = !window.TeacherDashboard;
+      if (!active) { clear(); panel.open = false; panel.hidden = true; return; }
+      return refresh();
+    },
+    setCourse(course) {
+      if (course === selected) return;
+      clear(); panel.open = false;
+      selected = course;
+    },
     refresh,
-    reset() { active = false; clear(); panel.open = false; },
+    reset() { active = false; clear(); panel.open = false; selected = 'g11'; },
   });
 })();

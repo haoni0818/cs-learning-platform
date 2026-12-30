@@ -36,7 +36,7 @@ function fixture() {
   class Clock extends Date { static now(){return now;} }
   const cloud={
     calls:0,next:()=>rows,
-    readTopicShares() { this.calls++;return this.next(); },
+    readTopicShares(options) { this.calls++;this.classOnly=options?.classOnly;return this.next(); },
   };
   const window={TopicCatalog:catalog,ClassCloud:cloud};
   vm.runInNewContext(source,{window,document,Date:Clock,
@@ -48,8 +48,18 @@ function fixture() {
   const hide=hidden=>{document.hidden=hidden;document.listeners.visibilitychange();};
   const open=()=>{api.start();toggle(true);return api.refresh();};
   const clock=iso=>{now=Date.parse(iso);};
-  return {api,cloud,panel,timers,toggle,hide,open,clock};
+  return {api,cloud,panel,timers,toggle,hide,open,clock,window};
 }
+
+test('dashboard pages never fetch or show a second topic snapshot',async()=>{
+  const {api,cloud,panel,open,window}=fixture();
+  window.TeacherDashboard={};
+  await open();
+  await api.refresh();
+  assert.equal(cloud.calls,0);
+  assert.equal(panel.hidden,true);
+  assert.equal(panel.find('table').length,0);
+});
 
 test('reads on demand and projects only a catalog topic, with the most missed first in each grade', async()=>{
   const {api,cloud,panel,toggle,hide,open}=fixture();
@@ -60,17 +70,18 @@ test('reads on demand and projects only a catalog topic, with the most missed fi
   assert.equal(cloud.calls,1);
   assert.match(panel.textContent,/21.*27 Dec 2026.*Shanghai/);
   assert.match(panel.textContent,/choose whether to share.*latest share per topic.*grades/);
-  const [g11,g12]=panel.find('table');
+  assert.equal(cloud.classOnly,true);
+  assert.equal(panel.find('table').length,1);
+  const [g11]=panel.find('table');
   assert.equal(g11.find('caption')[0].textContent,'G11 2 students shared');
-  assert.equal(g12.find('caption')[0].textContent,'G12 1 student shared');
+  assert.doesNotMatch(panel.textContent,/G12|Logic gates/);
   assert.deepEqual(g11.find('a').map(link=>link.textContent),['Queues','Stacks','Array indices']);
-  assert.deepEqual(g12.find('a').map(link=>link.textContent),['Processors and interrupts','Logic gates and K-maps']);
   assert.deepEqual(g11.find('thead')[0].find('th').map(cell=>cell.textContent),
     ['Open topic','Still missed','Corrected','1st try']);
   assert.deepEqual(g11.find('tbody')[0].find('span').map(node=>node.textContent),
     ['1','0','1','0','2','0','0','0','2']);
   const links=panel.find('a');
-  assert.deepEqual(links.map(node=>node.href),['queue','stack','array','processor','gates'].map(id=>'./?v=99#topic/'+id));
+  assert.deepEqual(links.map(node=>node.href),['queue','stack','array'].map(id=>'./?v=99#topic/'+id));
   assert.ok(links.every(link=>link.target==='_blank'&&link.rel==='noopener noreferrer'));
   hide(true);hide(false);
   assert.equal(cloud.calls,1);
@@ -82,9 +93,31 @@ test('reads on demand and projects only a catalog topic, with the most missed fi
   assert.equal(cloud.calls,2);
 });
 
+test('switching the detail panel to G12 clears G11 and drops its late reply without starting a new read', async()=>{
+  const {cloud,panel,open,toggle,api}=fixture();
+  await open();
+  let finish;
+  cloud.next=()=>new Promise(resolve=>{finish=resolve;});
+  const past=api.refresh();
+  api.setCourse('g12');
+  assert.equal(panel.open,false);
+  assert.equal(panel.find('table').length,0);
+  assert.equal(cloud.calls,2);
+  cloud.next=()=>rows;toggle(true);await api.refresh();
+  finish(rows.slice(0,2));await past;
+  assert.equal(cloud.calls,3);
+  assert.equal(cloud.classOnly,true);
+  assert.equal(panel.find('table').length,1);
+  assert.equal(panel.find('caption')[0].textContent,'G12 1 student shared');
+  assert.deepEqual(panel.find('a').map(link=>link.textContent),['Processors and interrupts','Logic gates and K-maps']);
+  assert.deepEqual(panel.find('a').map(link=>link.href),['processor','gates'].map(id=>'./?v=99#topic/'+id));
+  assert.doesNotMatch(panel.textContent,/G11|Queues/);
+});
+
 test('unknown, old, future and cross-grade results do not enter counts, links or displayed text', async()=>{
   const {cloud,panel,open,api}=fixture();
   const secret='fixture-only';
+  api.setCourse('g12');
   cloud.next=()=>[null,{course:'other',topics:{array:share('first')}},
     {course:'g11',topics:{array:share('first',today-7),stack:share('first',today+1),queue:share('retry',String(today))}},
     {course:'g11',topics:{array:share('unknown'),stack:share('constructor'),queue:share('first',today-0.5)}},
@@ -114,6 +147,8 @@ test('closing, hiding or signing out invalidates a late response even after reop
     else api.reset();
     assert.equal(cloud.calls,1);
     cloud.next=()=>[rows[2]];
+    api.setCourse('g12');
+    if(action==='hide')toggle(true);
     if(action==='hide')await api.refresh();
     else await open();
     finish(rows);

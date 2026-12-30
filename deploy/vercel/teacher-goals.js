@@ -20,7 +20,7 @@ window.TeacherGoals = (() => {
   });
   const day = 86400000, offset = 8 * 3600000;
   const midnight = () => Math.floor((Date.now() + offset) / day) * day - offset;
-  let active = false, generation = 0, pending = null, timer, shownDay, previous;
+  let active = false, generation = 0, pending = null, timer, shownDay, previous, selected = 'g11';
   const visible = () => active && panel.open && !document.hidden;
 
   function group(course, rows) {
@@ -56,15 +56,11 @@ window.TeacherGoals = (() => {
           typeof card !== 'boolean' || typeof daily !== 'boolean') throw Error();
       codes.add(code);
       return {code, course, daily, card};
-    }).sort((a, b) => a.code.localeCompare(b.code));
+    }).filter(row => row.course === selected).sort((a, b) => a.code.localeCompare(b.code));
     const signature = JSON.stringify(list);
     if (signature !== previous) {
-      const tables = [];
-      for (const course of ['g11','g12']) {
-        const members = list.filter(row => row.course === course);
-        if (members.length) tables.push(group(course, members));
-      }
-      grid.replaceChildren(...tables);
+      if (list.length) grid.replaceChildren(group(selected, list));
+      else grid.replaceChildren();
       previous = signature;
     }
     note.textContent = list.length ? '' : 'No student accounts to show.';
@@ -84,7 +80,7 @@ window.TeacherGoals = (() => {
   async function read(ticket) {
     if (!previous) note.textContent = 'Checking daily goals…';
     try {
-      const rows = await window.ClassCloud.readGoals();
+      const rows = await window.ClassCloud.readGoals({classOnly:true});
       if (ticket === generation && visible() && shownDay === midnight()) present(rows);
     } catch (error) {
       if (ticket !== generation || !visible()) return;
@@ -124,7 +120,12 @@ window.TeacherGoals = (() => {
   document.addEventListener('visibilitychange', () => document.hidden ? pause() : refresh());
   return {
     start() { active = true; return refresh(); },
+    setCourse(course) {
+      if (course === selected) return;
+      pause(); clear(); panel.open = false;
+      selected = course;
+    },
     refresh,
-    reset() { active = false; pause(); clear(); panel.open = false; },
+    reset() { active = false; pause(); clear(); panel.open = false; selected = 'g11'; },
   };
 })();

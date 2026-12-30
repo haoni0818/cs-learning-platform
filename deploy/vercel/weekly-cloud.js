@@ -29,9 +29,9 @@ function weekly(course){
     try{return await classRequest(a,'/'+target,'GET');}
     catch(e){guard();if(e.status===404)return null;throw e;}
   }
-  async function many(target,mask){
+  async function many(target,mask,classOnly=false){
     guard();
-    const rows=await list(a,target,mask);
+    const rows=await list(a,target,mask,classOnly);
     guard();return rows;
   }
   async function commitRows(writes,pair=false){
@@ -424,18 +424,26 @@ function weekly(course){
           many(base+'/returns',['uid','version','marks']),initialChecks(base,latest,maxima.length)
         ]):[[],new Map()];
         const published=new Map(rows.map(d=>[id(d),d]));
+        // Count a question at most once per roster member. Keep individual
+        // item marks inside this read, including when a newer return is due.
+        const below=maxima.map(()=>0);
         const received=Array.from(latest,([uid,version])=>{
           const f=published.get(docKey(uid,version))?.fields;
           let mark=null;
           if(f){
             need(f.uid.stringValue===uid&&Number(f.version.integerValue)===version);
-            const marks=read(f.marks,'integerValue').map(Number);
+            const marks=read(f.marks,'integerValue').map(value=>{
+              need(typeof value==='string'&&/^\d+$/.test(value));
+              return Number(value);
+            });
             need(marks.length===maxima.length&&marks.every((m,i)=>Number.isInteger(m)&&m>=0&&m<=maxima[i]));
+            marks.forEach((m,i)=>{if(m<maxima[i])below[i]++;});
             mark=marks.reduce((a,b)=>a+b,0);
           }
           return {code:roster.get(uid),version,mark,demonstrated:checks?.get(uid)??null};
         });
-        return {...s,total:W.total({maxima}),received,checksUnavailable:checks===null};
+        return {...s,total:W.total({maxima}),maxima,received,checksUnavailable:checks===null,
+          sharedBelow:below.map(n=>n>=2?n:null)};
       }catch{
         // A single unavailable week is a gap in the chart, never a zero.
         teacher();return {...s,unavailable:true};
@@ -450,7 +458,8 @@ function weekly(course){
     // A period report does not need source code, comments, prompts, pupil
     // codes or retest replies. Mask those fields at the Firestore request.
     const [users,prompts,docs,returns,checks,assigned]=await Promise.all([
-      many('members',summaryOnly?['role','course']:['role','course','code']),
+      // Test submissions can be opened for marking, never in period reports.
+      many('members',summaryOnly?['role','course']:['role','course','code','preview'],summaryOnly),
       summaryOnly?null:one(base+'/private/prompts'),
       many(base+'/versions',summaryOnly?['uid','version','received','help','process']:[]),
       many(base+'/returns',summaryOnly?['uid','version','marks']:[]),many(base+'/checks'),
@@ -465,7 +474,7 @@ function weekly(course){
       if(summaryOnly){students.set(id(m),{versions:[]});continue;}
       const code=f.code.stringValue;
       need(/^CS-[A-F0-9]{8}$/.test(code)&&!lookup.has(code));
-      students.set(id(m),{code,versions:[]});lookup.set(code,id(m));
+      students.set(id(m),{code,preview:f.preview?.booleanValue===true,versions:[]});lookup.set(code,id(m));
     }
     const deliveries=new Map(assigned.map(d=>[id(d),d]));
     const results=new Map(returns.map(d=>[id(d),d])),notes=new Map(checks.map(d=>[id(d),d]));

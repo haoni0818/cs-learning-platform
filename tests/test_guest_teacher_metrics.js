@@ -123,6 +123,8 @@ test('class charts exclude test accounts even when the teacher has enabled test 
       dailyStatus:{documents:[{name:'dailyStatus/demo',fields:{card:num(today)}}]},
       topicShares:{documents:[{name:'topicShares/demo',fields:{
         stack:{mapValue:{fields:{day:num(today),result:str('first')}}}}}]},
+      handins:{documents:[{name:'handins/demo_1',fields:{uid:str('demo'),version:num(1)}}]},
+      versions:{documents:[]},p3RoundChecks:{documents:[]},
       fixture:{fields:{role:str('teacher'),code:str('CS-FFFFFFFF')}}
     };
     const data=url.includes('signInWithPassword')?{localId:'fixture',idToken:'session'}:
@@ -143,5 +145,8 @@ test('class charts exclude test accounts even when the teacher has enabled test 
   assert.equal(all.length,2);
   const m=summary({goals:regular,shares});
   assert.deepEqual([m.size,m.any,m.shared],[1,0,0]);
+  const analytics=await api.readP3Insights();
+  assert.deepEqual(plain(analytics.week),[{size:1,submitted:0},{size:0,submitted:0}]);
+  assert.equal(rosterReads,5);
   assert.equal(api.includesTest,true);
 });

@@ -66,7 +66,7 @@ window.WeeklyTeacher=(()=>{
       if(entry?.python&&course==='g12')return pythonTasks(all);
       if(entry?.bank)return browse(all);
       const selected=entry&&all.find(s=>W.key(s)===entry.key);
-      if(selected)return open(selected,entry.code,entry.review);
+      if(selected)return open(selected,entry.code,entry.review,{},entry.reviewItem);
       if(course==='g11'&&entry?.revision){
         const plan=window.G11Plan?.draft(entry.revision);
         if(plan&&W.key(plan)===entry.key)return compose(all,'',plan);
@@ -406,7 +406,7 @@ window.WeeklyTeacher=(()=>{
     updateWeek();
   }
 
-  async function open(s,initialCode,review=false,state={}){
+  async function open(s,initialCode,review=false,state={},reviewItem){
     const token=screen();
     const bar=add(host,'div','wk-bar');
     add(bar,'h2','',W.titleOf(s));
@@ -416,7 +416,10 @@ window.WeeklyTeacher=(()=>{
     try{
       const data=await api.roster(s);
       if(!active(token))return;
-      const {students,cards}=data;
+      // Keep the marking roster intact. Class review links use the same
+      // filtered indices as the groups, report and exports.
+      const {students:roster,cards}=data;
+      const students=roster.filter(row=>!row.preview);
       const submissions=students.filter(row=>row.versions.length);
       const tabs=add(host,'div','wk-buttons');
       const showRecords=action(tabs,'Submissions & checks',()=>switchView(false));
@@ -442,10 +445,12 @@ window.WeeklyTeacher=(()=>{
       const names=new Map();
       function summary(){
         note(submissions.length+' of '+students.length+' submitted · '+
-          submissions.filter(r=>!r.versions.at(-1).feedback).length+' to mark');
-        for(const row of students){
+          submissions.filter(r=>!r.versions.at(-1).feedback).length+' to mark'+
+          (students.length<roster.length?' · Test accounts excluded from totals':''));
+        for(const row of roster){
           const v=row.versions.at(-1);
-          names.get(row).textContent=row.code+(v?' · V'+v.version+(v.feedback?' · Returned':' · To mark'):' · Waiting');
+          names.get(row).textContent=row.code+(v?' · V'+v.version+(v.feedback?' · Returned':' · To mark'):' · Waiting')+
+            (row.preview?' · Test account':'');
         }
         const latest=submissions.map(r=>r.versions.at(-1));
         overview.replaceChildren();
@@ -529,16 +534,16 @@ window.WeeklyTeacher=(()=>{
             button.setAttribute('aria-pressed',String(other===v));
           }
         }
-        followUp(viewer,s,row.code,v,cards,token,summary,stage,question);
-        marking(viewer,s,row.code,v,token,summary);
+        const refreshQuestion=followUp(viewer,s,row.code,v,cards,token,summary,stage,question);
+        marking(viewer,s,row.code,v,token,()=>{summary();refreshQuestion();});
         if(stage)viewer.scrollIntoView({block:'start'});
       }
-      for(const row of students){
+      for(const row of roster){
         const b=action(list,row.code,()=>choose(row,row.versions.at(-1)));
         b.disabled=!row.versions.length;names.set(row,b);
       }
       summary();
-      const selected=initialCode&&submissions.find(r=>r.code===initialCode);
+      const selected=initialCode&&roster.find(r=>r.code===initialCode&&r.versions.length);
       if(selected){
         choose(selected,selected.versions.at(-1));
         viewer.scrollIntoView({block:'start'});
@@ -547,8 +552,16 @@ window.WeeklyTeacher=(()=>{
       const preview=add(records,'details','wk-box');
       add(preview,'summary','','Review assigned questions');
       s.questions.forEach((q,i)=>{
-        add(preview,'p','wk-text','Q'+(i+1)+' · '+q);
+        const line=add(preview,'p','wk-text','Q'+(i+1)+' · '+q);
         window.G11Revision?.original(preview,s,i);
+        // An overview link targets the printed prompt, never a submission
+        // or the private original image (which loads only on demand).
+        if(!initialCode&&!review&&reviewItem===i+1&&panel.open){
+          preview.open=true;
+          line.tabIndex=-1;
+          line.focus({preventScroll:true});
+          line.scrollIntoView({block:'center'});
+        }
       });
     }catch{
       if(active(token))note('Could not load this class. Refresh to verify the submissions.',true);
@@ -566,7 +579,7 @@ window.WeeklyTeacher=(()=>{
     add(box,'h3','','Independent check · Teacher only');
     add(box,'p','wk-sub','Ask for one step without help. Allow about 90 seconds. Accept a diagram or a short explanation in English or Chinese.');
     const area=add(box,'div');
-    let index=question??V.choose(s,v,cards);
+    let automatic=question==null,index=question??V.choose(s,v,cards);
     const pool=cards.flatMap((card,i)=>card?[i]:[]);
     function delivery(current,stage,item,old,note){
       if(stage==='now')return false;
@@ -651,7 +664,7 @@ window.WeeklyTeacher=(()=>{
         const choose=add(area,'div','wk-buttons');
         add(choose,'strong','','Check');
         for(const i of pool){
-          const b=action(choose,'Q'+(i+1),()=>{index=i;draw();});
+          const b=action(choose,'Q'+(i+1),()=>{automatic=false;index=i;draw();});
           b.setAttribute('aria-pressed',String(index===i));
         }
       }
@@ -710,7 +723,7 @@ window.WeeklyTeacher=(()=>{
             for(const [button,key] of buttons)button.setAttribute('aria-pressed',String(focus===key));
           }
           for(const [value,name] of Object.entries(labels)){
-            buttons.push([action(options,name,()=>selectFocus(value)),value]);
+            buttons.push([action(options,name,()=>{automatic=false;selectFocus(value);}),value]);
           }
           selectFocus(focus);
           if(old?.outcome==='support')add(target,'small','wk-sub','Saved focus · '+labels[old.focus||'']);
@@ -735,6 +748,13 @@ window.WeeklyTeacher=(()=>{
       }
     }
     draw();
+    // Only a confirmed return can change the suggested question. Keep
+    // explicit requests, teacher choices and recorded observations pinned.
+    return ()=>{
+      if(!automatic||Object.keys(v.checks).length)return;
+      const next=V.choose(s,v,cards);
+      if(next!==index){index=next;draw();}
+    };
   }
 
   function marking(viewer,s,code,v,token,summary){
