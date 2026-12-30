@@ -374,6 +374,8 @@ dialog form{justify-content:space-between;color:var(--leaf)}
 .goal-head h2{font-size:clamp(20px,3vw,26px);line-height:1.15}
 .goal-count{font-variant-numeric:tabular-nums;color:#075c47;background:#ffffffa8;white-space:nowrap;border-radius:99px;padding:4px 11px;font-size:14px}
 .goal-row{width:100%;padding:8px 12px;border-radius:14px;background:#ffffffd9;color:var(--ink);text-align:left;margin-top:8px;box-sizing:border-box}
+.today-done-links{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;margin:0 0 12px}
+.today-done-links .goal-link{margin-left:0}
 .goal-link{margin-left:auto;flex:none;color:#086954;font-weight:700;font-size:13px;padding:6px 4px;white-space:nowrap}
 .goal-link:hover{text-decoration:underline}
 .goal-row.is-next{background:#ffffffd9;outline:1px solid #9fd3bf}

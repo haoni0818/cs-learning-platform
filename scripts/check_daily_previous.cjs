@@ -33,7 +33,7 @@ async function run(browser,grade,width){
   page.setDefaultTimeout(4000);
   const state=()=>page.evaluate(()=>JSON.parse(window.LocalProfiles.peek()));
   const question=page.locator('article.question:visible');
-  const launch=page.locator('.goal-row[data-goal=daily]:visible');
+  const launch=page.locator('.tt-cta:visible');
   const btn=name=>question.getByRole('button',{name,exact:true});
   const title=()=>question.locator('h2:visible').first().textContent();
   const control=async name=>{
@@ -89,7 +89,7 @@ async function run(browser,grade,width){
     assert.deepEqual(await state(),saved,'return changed profile');
   }
   const start=async()=>{
-    await page.locator('.first-skip:visible,.goal-row[data-goal=daily]:visible').first().waitFor();
+    await page.locator('.first-skip:visible,.tt-cta:visible').first().waitFor();
     if(await page.locator('.first-skip:visible').count())await page.locator('.first-skip:visible').click();
     await launch.click();
     await question.waitFor();

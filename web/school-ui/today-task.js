@@ -2,11 +2,13 @@
 // P0-5: Today is a single recommendation, not a menu. This module is the
 // shared pure engine for the school and public surfaces (the public bundle
 // includes this file, like term-help.js). Rule table: docs/TODAY-TASK.md.
-// Priority (ticket defaults, pending product confirmation):
-//   1 homework/draft  2 teacher follow-up  3 due verification
-//   4 Daily three     5 due flashcards     6 explore (only when idle)
+// Priority (Aaron 2026-12-30): the main card is the one current task —
+//   1 Daily goal (not done)  2 homework  3 teacher follow-up
+//   4 due verification (system recommendation)  5 flashcards  6 explore
+// Everything else is the "Up next" queue below the card and must never
+// repeat the main card (no Today's goals banner relisting Daily/card).
 window.TodayTask=(()=>{
-  const PRIORITY={homework:1,followup:2,verification:3,daily:4,cards:5,explore:6};
+  const PRIORITY={daily:1,homework:2,followup:3,verification:4,cards:5,explore:6};
   // P0-8 due-queue cap (due-queue.js loads before this module).
   const DUE_CAP=(window.DueQueue&&window.DueQueue.CAPS.mistake)||3;
   const DEFAULTS={
@@ -45,10 +47,17 @@ window.TodayTask=(()=>{
       verify:c.verify||DEFAULTS[c.kind].verify,
       cta:c.cta||DEFAULTS[c.kind].cta};};
     const primary=fill(rows[0]||null);
-    const secondary=rows.slice(1).map(fill);
+    // Up-next queue: never repeat the main card. Daily/cards appear at
+    // most once across card+queue; homework/verification may queue up.
+    const secondary=rows.slice(1)
+      .filter(c=>!(primary&&['daily','cards'].includes(c.kind)&&c.kind===primary.kind))
+      .filter((c,i,a)=>!['daily','cards'].includes(c.kind)||
+        a.findIndex(x=>x.kind===c.kind)===i)
+      .map(fill);
     const state=primary?(context.returning?'returning':'active')
       :context.allDone?'done':context.isNew?'new':'empty';
     return {primary,secondary,deferred,state,
+      progress:context.progress||null,
       nextVerify:context.nextVerify||null};
   }
   // Daily lifecycle -> candidate, shared so the main card can never
@@ -104,13 +113,14 @@ window.TodayTask=(()=>{
     const p=result.primary;
     if(!p){
       const copy=STATE_COPY[result.state]||STATE_COPY.empty;
-      add(card,'p','tt-kicker','Today');
+      add(card,'p','tt-kicker','Today'+(result.progress?' · '+result.progress:''));
       add(card,'h2','tt-title',copy.title);
       add(card,'p','tt-reason',result.nextVerify?
         'Tomorrow’s check: '+result.nextVerify+'.':copy.reason);
       return card;
     }
-    add(card,'p','tt-kicker',(STATE_COPY[result.state]?.prefix||'Now')+' · one thing');
+    add(card,'p','tt-kicker',(STATE_COPY[result.state]?.prefix||'Now')+' · one thing'+
+      (result.progress?' · '+result.progress:''));
     add(card,'h2','tt-title',p.title);
     add(card,'p','tt-reason',p.reason);
     const meta=add(card,'p','tt-meta');
@@ -122,15 +132,17 @@ window.TodayTask=(()=>{
     cta.onclick=()=>{window.CSMetrics?.primaryTaskClick(METRIC_TASK[p.kind]||'other');
       window.CSMetrics?.firstAction();onOpen(p,cta);};
     if(result.secondary.length){
-      add(card,'h3','tt-next-head','After that');
+      add(card,'h3','tt-next-head','Up next');
       const list=add(card,'ul','tt-next');
       for(const item of result.secondary){
         const li=add(list,'li','');
         const b=add(li,'button','tt-next-item');
         b.type='button';b.dataset.kind=item.kind;
         if(item.id!=null)b.dataset.task=item.id;
-        add(b,'strong','',item.title);
-        add(b,'small','','About '+item.etaMinutes+' min');
+        const words=add(b,'span','tt-next-words');
+        add(words,'strong','',item.title);
+        add(words,'small','',item.reason);
+        add(b,'small','tt-next-eta','About '+item.etaMinutes+' min');
         b.setAttribute('aria-label',item.title+'. '+item.reason);
         b.onclick=()=>{window.CSMetrics?.firstAction();onOpen(item,b);};
       }

@@ -18,10 +18,12 @@ test('each rule row wins when it is the only candidate',()=>{
     assert.equal(r.state,'active');
   }
 });
-test('conflict: homework beats followup beats verification beats daily beats cards',()=>{
+test('conflict: daily goal beats homework beats followup beats verification beats cards',()=>{
+  // Aaron 2026-12-30: Daily goal not done is the main card, then
+  // homework, then the system recommendation queue.
   const r=plan({candidates:[c('cards'),c('daily'),c('verification'),c('followup'),c('homework')]});
-  assert.equal(r.primary.kind,'homework');
-  assert.deepEqual(r.secondary.map(x=>x.kind),['followup','verification','daily','cards']);
+  assert.equal(r.primary.kind,'daily');
+  assert.deepEqual(r.secondary.map(x=>x.kind),['homework','followup','verification','cards']);
 });
 test('same kind keeps caller order (nearest deadline first)',()=>{
   const r=plan({candidates:[c('homework','Friday'),c('homework','Monday')]});
