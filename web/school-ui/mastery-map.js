@@ -111,66 +111,73 @@ window.MasteryMap=(()=>{
     const current=nodes.find(n=>RANK[n.state]<3)||null;
     return {chapters:list,nodes,counts,total:nodes.length,current};
   }
-  function nodeButton(doc,add,button,node,onPick){
-    const holder=doc.createElement('div');
-    const b=button(holder,'mm-node mm-'+node.state,'',()=>onPick&&onPick(node));
-    b.dataset.node=node.id;b.dataset.state=node.state;
-    const icon=add(b,'span','mm-icon',META[node.state].icon);
-    icon.setAttribute('aria-hidden','true');
-    add(b,'span','mm-name',node.name);
-    b.setAttribute('aria-label',node.name+'. '+META[node.state].label);
-    return b;
+  const ORDER=['delayed','independent','corrected','completed','unseen'];
+  // One segmented bar: one segment per topic, left to right in path
+  // order, coloured by evidence state; grey = not started. Chapters
+  // are groups with a tick label underneath. No text list.
+  function bar(host,model,{add,button,onPick,onPickChapter}={}){
+    const wrap=add(host,'div','mm-bar-wrap');
+    const track=add(wrap,'div','mm-track');
+    if(!onPick){track.setAttribute('role','img');
+      track.setAttribute('aria-label',model.total+' topics: '+ORDER.filter(s=>model.counts[s])
+        .map(s=>model.counts[s]+' '+META[s].label.toLowerCase()).join(', '));}
+    const labels=add(wrap,'div','mm-chapters');
+    let seen=0;
+    for(const {chapter,nodes} of model.chapters){
+      const group=add(track,'div','mm-group');
+      group.style.flex=nodes.length+' 1 0';
+      for(const node of nodes){
+        const seg=onPick?button(group,'mm-seg mm-'+node.state,'',()=>onPick(node))
+          :add(group,'span','mm-seg mm-'+node.state);
+        seg.title='Ch '+chapter+' · '+node.name+' — '+META[node.state].label;
+        if(model.current&&node.id===model.current.id)seg.classList.add('mm-current');
+        if(onPick)seg.setAttribute('aria-label',seg.title);
+      }
+      if(chapter===1||chapter%5===0){
+        const label=onPickChapter?button(labels,'mm-chapter-label','Ch '+chapter,()=>onPickChapter(chapter))
+          :add(labels,'span','mm-chapter-label','Ch '+chapter);
+        label.style.left=(100*seen/Math.max(1,model.total))+'%';
+      }
+      seen+=nodes.length;
+    }
+    return wrap;
   }
-  // Full vertical path. Chapter headings are in-map anchors (the old
-  // chapter tabs demoted); picking a node shows its evidence makeup.
+  function legend(host,model,add){
+    const row=add(host,'span','mm-legend');
+    for(const state of ORDER){
+      const item=add(row,'span','mm-legend-item');
+      add(item,'span','mm-swatch mm-'+state);
+      add(item,'span','',META[state].label+' '+model.counts[state]);
+      item.title=META[state].label;
+    }
+    add(row,'span','mm-legend-total','of '+model.total+' topics');
+    return row;
+  }
   function render(host,model,{add,button,onPickChapter}={}){
-    const doc=host.ownerDocument;
     const wrap=add(host,'div','mastery-map');
     const head=add(wrap,'div','mm-head');
     add(head,'h2','','Mastery map');
-    add(head,'p','mm-summary',model.counts.delayed+' ◆ · '+model.counts.independent+
-      ' ● · '+model.counts.corrected+' ◐ of '+model.total+' topics'+
-      (model.current?' · Now: '+model.current.name:''));
-    const detail=add(wrap,'div','mm-detail');
+    add(head,'p','mm-summary',model.total+' topics'+
+      (model.current?' · Now: Ch '+model.current.chapter+' '+model.current.name:model.total?' · All independent or better':''));
+    const detail=add(wrap,'p','mm-detail-line');
     detail.setAttribute('aria-live','polite');
-    const show=node=>{
-      detail.replaceChildren();
-      add(detail,'strong','',node.name+' — '+META[node.state].label);
-      if(node.note)add(detail,'p','',node.note);
-      if(!node.evidence.length)add(detail,'p','','No evidence yet. Practice, homework, flashcards and checks all light this node.');
-      const list=add(detail,'ul','mm-evidence');
-      node.evidence.slice(0,12).forEach(e=>add(list,'li','',e.label+(e.skill?' ('+e.skill+')':'')));
-      if(node.evidence.length>12)add(detail,'p','','+'+(node.evidence.length-12)+' more');
-      detail.scrollIntoView?.({block:'nearest',behavior:'smooth'});
-    };
-    for(const {chapter,nodes} of model.chapters){
-      const section=add(wrap,'section','mm-chapter');
-      section.id='mm-chapter-'+chapter;
-      const title=onPickChapter&&onPickChapter(chapter,true)
-        ?button(section,'mm-chapter-title','Chapter '+chapter,()=>onPickChapter(chapter))
-        :add(section,'h3','mm-chapter-title','Chapter '+chapter);
-      title.setAttribute('aria-label','Chapter '+chapter+', '+
-        nodes.filter(n=>RANK[n.state]>=3).length+' of '+nodes.length+' independent or better');
-      const path=add(section,'div','mm-path');
-      nodes.forEach(node=>path.append(nodeButton(doc,add,button,node,show)));
-    }
+    const show=node=>{detail.textContent='Ch '+node.chapter+' · '+node.name+' — '+META[node.state].label+(node.note?' · '+node.note:'');};
+    bar(wrap,model,{add,button,onPick:show,onPickChapter});
+    legend(wrap,model,add);
+    wrap.append(detail);
     if(model.current)show(model.current);
     return wrap;
   }
-  // Homepage thumbnail: whole-path progress + current position.
+  // Homepage thumbnail: the same bar, tap to open the map.
   function thumbnail(host,model,{add,button,onOpen}={}){
     const wrap=button(host,'mm-thumb','',()=>onOpen&&onOpen());
-    add(wrap,'span','mm-thumb-title','Mastery map');
-    const bar=add(wrap,'span','mm-bar');
-    for(const state of ['delayed','independent','corrected','completed']){
-      if(!model.counts[state])continue;
-      const seg=add(bar,'span','mm-seg mm-'+state);
-      seg.style.width=(100*model.counts[state]/Math.max(1,model.total))+'%';
-    }
-    add(wrap,'span','mm-thumb-note',(model.counts.delayed+model.counts.independent)+
-      ' of '+model.total+' topics independent or better'+
-      (model.current?' · Now: '+model.current.name:''));
-    wrap.setAttribute('aria-label','Open mastery map. '+(model.counts.delayed+model.counts.independent)+' of '+model.total+' topics independent or better'+(model.current?'. Now: '+model.current.name:''));
+    add(wrap,'span','mm-thumb-title','Mastery map · '+model.total+' topics');
+    bar(wrap,model,{add});
+    legend(wrap,model,add);
+    if(model.current)add(wrap,'span','mm-thumb-note','Now: Ch '+model.current.chapter+' '+model.current.name);
+    wrap.setAttribute('aria-label','Open mastery map. '+model.total+' topics, '+
+      (model.counts.delayed+model.counts.independent)+' independent or better'+
+      (model.current?'. Now: '+model.current.name:''));
     return wrap;
   }
   return {RANK,META,medianState,guestSkill,buildGuest,buildSchool,render,thumbnail};
