@@ -48,12 +48,12 @@ window.WorkedExample=(()=>{
     const phrase=words(key);
     return phrase?(' '+words(value)+' ').includes(' '+phrase+' '):value.includes(key);
   }
-  function pickExample(items,excludeIndex){
+  function pickExample(items,excludeIndex,eligible){
     if(!Array.isArray(items)||!Number.isInteger(excludeIndex)||!items[excludeIndex])return null;
     const current=items[excludeIndex];
     for(let i=0;i<items.length;i++){
       const item=items[i];
-      if(i===excludeIndex||!item||typeof item.prompt!=='string'||
+      if(i===excludeIndex||(eligible&&!eligible(i))||!item||typeof item.prompt!=='string'||
         !item.prompt.trim()||typeof item.explanation!=='string'||
         !item.explanation.trim())continue;
       if(norm(item.prompt)===norm(current.prompt))continue;
@@ -65,6 +65,9 @@ window.WorkedExample=(()=>{
   // A paused round can own the very variant a second session would teach.
   // Exclude only unanswered skill slots. Card IDs use a separate namespace.
   function reserved(sessions,slot,id){
+    // A teacher-selected Daily question keeps its variant on reload even
+    // after the temporary explanation of why it was chosen has gone.
+    if(slot==='daily'&&Number.isInteger(id)&&Number.isInteger(sessions?.daily?.variants?.[id]))return true;
     return Object.entries(sessions||{}).some(([key,run])=>key!==slot&&!run?.cards&&
       Array.isArray(run?.ids)&&run.ids.includes(id,run.results?.length||0));
   }

@@ -2605,7 +2605,8 @@
       window.WorkedExample&&window.MasteryMap&&!window.WorkedExample.reserved(state.sessions,slot,id)){
       const level=window.WorkedExample.levelFor(
         window.MasteryMap.guestSkill(state,id,recall).state);
-      const picked=window.WorkedExample.pickExample(skill.items,index);
+      const picked=window.WorkedExample.pickExample(skill.items,index,
+        i=>window.GuestRecall?.sameOperation?.(id,index,i)??true);
       if(picked)window.WorkedExample.render(question,{level,
         example:picked.item,add,terms,
         button:(host,label,cls,fn)=>button(host,cls,label,fn),
