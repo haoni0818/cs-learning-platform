@@ -71,13 +71,53 @@
   function entry(state, id) {
     const rows = state?.reviews;
     if (!map(rows) || !Object.hasOwn(rows, id)) return null;
-    const row = rows[id];
+    return validReview(id,rows[id]);
+  }
+
+  function validReview(id,row){
     if (!map(row) || !natural(row.stage) || row.stage > intervals.length ||
-        !variant(id,row.lastItem) || !variant(id,row.sourceItem) || !natural(row.day)) return null;
+        !variant(id,row.lastItem) || !variant(id,row.sourceItem) || !natural(row.day) || row.day>=3000000) return null;
     const due = row.stage === intervals.length ? null : row.assisted === true ? deferHoliday(row.day + 1) : nextWeekDue(row.day);
     const legacy = row.stage === intervals.length ? null : row.day + (row.assisted === true ? 1 : intervals[row.stage]);
     return due === row.due || legacy === row.due ? row : null; // legacy rows keep their stored date
   }
+
+  // Keep one entry in the Daily queue per skill. Within it, each distinct
+  // operation owns its dates and evidence. Ignore unregistered or duplicate
+  // operations. The largest published group has four operations.
+  function schedules(state,id){
+    const head=entry(state,id);
+    if(!head)return [];
+    const rows=[head];
+    if(Array.isArray(head.others)){
+      for(const row of head.others.slice(0,3)){
+        if(validReview(id,row)&&sameOperation(id,row.sourceItem,row.lastItem)&&
+           !rows.some(r=>sameOperation(id,r.sourceItem,row.sourceItem)))rows.push(row);
+      }
+    }
+    return rows;
+  }
+
+  function pack(id,rows){
+    if(!rows.length)return;
+    // A tie keeps the existing queue order. Re-scheduled work goes to the
+    // back of its date so a second error cannot starve the first.
+    rows.sort((a,b)=>(a.due??Infinity)-(b.due??Infinity));
+    const [first,...rest]=rows.map(row=>{
+      const {day,stage,due,lastItem,sourceItem}=row;
+      const clean={day,stage,due,lastItem,sourceItem};
+      if(Array.isArray(row.used)){
+        const used=rotation(id,row);
+        if(used.length)clean.used=used;
+      }
+      if(row.assisted===true&&stage<intervals.length)clean.assisted=true;
+      if(verified(row)!==undefined)clean.independent=row.independent;
+      return clean;
+    });
+    if(rest.length)first.others=rest;
+    return first;
+  }
+  const cleanReview=(state,id)=>skill(id)?pack(id,schedules(state,id)):undefined;
 
   // Least recent first. Keep only public variant indices. Older rows know
   // only the last review and the original miss, which is never a new test.
@@ -96,12 +136,12 @@
     if (!map(state) || !skill(id) || !variant(id,itemIndex) || !natural(day) ||
         typeof correct !== 'boolean' || typeof scheduled !== 'boolean' ||
         (assisted !== undefined && typeof assisted !== 'boolean')) return false;
-    const prior = entry(state, id);
-    if (prior && prior.day > day) return false;
+    const rows=schedules(state,id);
+    const prior=rows.find(row=>sameOperation(id,row.sourceItem,itemIndex));
+    if(day>=3000000||rows.some(row=>row.day>day))return false;
     if (scheduled) {
       // Includes duplicate submissions and a paused review superseded by a new miss.
-      if (!prior || prior.due === null || prior.due > day || inHoliday(day) ||
-          !sameOperation(id,prior.sourceItem,itemIndex)) return false;
+      if (!prior || prior!==rows[0] || prior.due === null || prior.due > day || inHoliday(day)) return false;
     } else if (correct) {
       return false;
     }
@@ -127,8 +167,24 @@
     if (assisted !== undefined || passed !== undefined) {
       next.independent = correct ? (passed ?? 0) + Number(assisted === false) : 0;
     }
-    state.reviews[id] = next;
+    state.reviews[id]=pack(id,[...rows.filter(row=>row!==prior),next]);
     return true;
+  }
+
+  function summary(id,row,day){
+    const {due,stage,lastItem}=row;
+    const status=due===null?'kept':due<=day&&!inHoliday(day)?'due':'waiting';
+    const item={id,due,stage,lastItem,status,day:row.day};
+    if(row.assisted===true&&due!==null)item.assisted=true;
+    if(verified(row)!==undefined)item.independent=row.independent;
+    return item;
+  }
+
+  // After marking, the head may already refer to a different operation.
+  function forItem(state,id,index,day){
+    if(!skill(id)||!variant(id,index)||!natural(day))return;
+    const row=schedules(state,id).find(r=>sameOperation(id,r.sourceItem,index));
+    if(row)return summary(id,row,day);
   }
 
   function queue(state, day) {
@@ -137,12 +193,7 @@
     for (const id of skillIds()) {
       const row = entry(state, id);
       if (!row) continue;
-      const {due, stage, lastItem} = row;
-      const status = due === null ? 'kept' : due <= day && !inHoliday(day) ? 'due' : 'waiting';
-      const item = {id, due, stage, lastItem, status, day: row.day};
-      if (row.assisted === true && due !== null) item.assisted = true;
-      if (verified(row) !== undefined) item.independent = row.independent;
-      rows.push(item);
+      rows.push(summary(id,row,day));
     }
     return rows.sort((a, b) => (a.due ?? Infinity) - (b.due ?? Infinity) || a.id - b.id);
   }
@@ -165,12 +216,18 @@
     const used = passed ? rotation(id,review) : [];
     return used.length===passed ? used : [];
   }
-  // Topic progress keeps its existing three wins. For a specific follow-up
-  // those wins must all demonstrate the requested operation.
   function mastered(state,id,source){
     const passed=wins(state,id);
-    return passed.length===target&&(source===undefined||
-      variant(id,source)&&passed.every(index=>sameOperation(id,source,index)));
+    const rows=schedules(state,id);
+    if(source!==undefined){
+      if(!variant(id,source))return false;
+      // A mixed list is capped at three wins. Only a full rotation with
+      // three known unaided passes can stand in for missing per-item wins.
+      const row=rows.find(r=>sameOperation(id,r.sourceItem,source));
+      if(rows.length>1&&row)return row.due===null&&verified(row)===target&&rotation(id,row).length===target;
+      return passed.length===target&&passed.every(i=>sameOperation(id,source,i));
+    }
+    return passed.length===target&&(rows.length<2||rows.every(row=>row.due===null));
   }
 
   function assess(state,id,index,correct,assisted) {
@@ -350,7 +407,7 @@
     return rows;
   }
 
-  root.GuestRecall = Object.freeze({record, queue, pick, remember, book, rotation,size,sameOperation,operationGroup,inHoliday,recalledLater,resolvedCheck,
+  root.GuestRecall = Object.freeze({record, queue, pick, remember, book, rotation,size,forItem,cleanReview,sameOperation,operationGroup,inHoliday,recalledLater,resolvedCheck,
     variant:(id,index)=>!!skill(id)&&variant(id,index),
     dueFor:(day,stage,assisted)=>stage>=intervals.length?null:assisted===true?deferHoliday(day+1):nextWeekDue(day),
     legacyDueFor:(day,stage,assisted)=>stage>=intervals.length?null:day+(assisted===true?1:intervals[stage]),

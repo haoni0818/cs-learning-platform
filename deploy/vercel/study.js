@@ -299,7 +299,7 @@
     if(renderedDay!==today)home();
     const upcoming=followRows().concat(reviewRows())
       .filter(row=>currentSkill(row.id)&&row.status!=='kept'&&!mastered(row.id))
-      .map(row=>({name:skillFor(row.id).name,due:row.due}))
+      .map(row=>({name:operationTitle(row.id,state.reviews?.[row.id]?.sourceItem),due:row.due}))
       .sort((a,b)=>a.due-b.due);
     return window.WeekInsight.open({state,today,topics,upcoming,review:backToMistakes,suggestion:dailyReview?.(),
       resume:continuation(today),
@@ -2072,7 +2072,11 @@
   const info=id=>topics[Math.floor(id/4)];
   const skillFor=id=>Number.isInteger(id)?info(id)?.skills[id%4]:followSkills.get(id);
   const reviewRows=()=>window.GuestRecall.queue(state,day());
-  const reviewFor=id=>(followSkills.has(id)?followRows():reviewRows()).find(r=>r.id===id);
+  function reviewFor(id,index){
+    if(Number.isInteger(id)&&Number.isInteger(index)&&recall.forItem)return recall.forItem(state,id,index,day());
+    return (followSkills.has(id)?followRows():reviewRows()).find(r=>r.id===id);
+  }
+  const operationTitle=(id,index)=>window.PaperFocus.variantLabel(id,index)||skillFor(id).name;
   function backToSaved(){
     openTab('saved');home();revealBook();
     app.querySelector('[data-tab=saved]')?.focus({preventScroll:true});
@@ -2489,11 +2493,18 @@
     };
     const count=misses.length;
     add(reveal,'summary','',label||(count===1?'Missed question':count+' missed questions'));
-    const mixed=new Set(misses.map(m=>window.PaperFocus.variantLabel(id,m.index))).size>1;
+    const mixed=new Set(misses.map(m=>operationTitle(id,m.index))).size>1;
+    const shown=new Set();
     for(const m of misses){
       const old=skillFor(id).items[m.index],example=add(reveal,'section','original-miss');
       example.dataset.variant=m.index;
-      if(mixed)add(example,'strong','',window.PaperFocus.variantLabel(id,m.index));
+      if(mixed){
+        const title=operationTitle(id,m.index);
+        add(example,'strong','',title);
+        const track=reviewFor(id,m.index);
+        if(track&&!shown.has(title))window.ReviewProgress.steps(example,track,when);
+        shown.add(title);
+      }
       terms(add(example,'p'),old.prompt);
       if(old.format==='choice'){
         const host=add(example,'div','book-choice');
@@ -2698,16 +2709,16 @@
       session.variants[id]=session.item;
       save();
     }
-    // Earlier versions could reserve a queue for a stack review. Replace
-    // only an unanswered reservation, never a completed Daily answer.
+    // A different session can advance this skill to its next operation.
+    // Never regrade or replace an item that already has a result.
     const staleReview=scheduled&&!follow&&results.length===pos&&session.item!==undefined&&
       !recall.sameOperation(id,state.reviews?.[id]?.sourceItem,session.item);
     if(staleReview||!Number.isSafeInteger(session.item)||!skill.items[session.item]){
       const size=skill.items.length;
       session.item=window.GuestRecall.pick(state,id,day(),size);
       if(staleReview){
+        (session.variants??={})[id]=session.item;
         session.hintUsed=false;
-        if(session.variants)session.variants[id]=session.item;
       }
       save();
     }
@@ -2750,7 +2761,7 @@
       else if(right||follow||!coach.feedback(block,{id,index,item,answer,code},{add,button,terms})){
         coach.solution(block,item,{right,answer,used:session.hintUsed},{add,terms});
       }
-      const existing=reviewFor(id);
+      const existing=reviewFor(id,index);
       if(slot==='daily'&&right&&session.hintUsed===false&&
         state.skillMisses?.[id]?.some(m=>m.quickPassed===session.day&&m.index!==index&&
           recall.sameOperation?.(id,index,m.index)!==false)){
@@ -2889,7 +2900,8 @@
         if(scheduled&&Number.isInteger(priorDay))
           window.CSMetrics?.delayedCheckResult(priorDay,today,correct,session.hintUsed);
       }else{
-        if(scheduled&&reviewFor(id)?.status!=='due'){home();return;}
+        if(scheduled&&(reviewFor(id)?.status!=='due'||
+           !recall.sameOperation(id,state.reviews?.[id]?.sourceItem,index))){home();return;}
         if(slot==='daily'&&!session.catchUp){
           window.ChapterReview?.confirm(state,id,index,today,correct,session.hintUsed,topics);
         }
@@ -3010,8 +3022,8 @@
       const item=session.history?.find(row=>row?.correct&&Number.isInteger(row.id)&&(focus?row.id===focus.id:row.scheduled));
       if(item&&typeof item.hintUsed==='boolean'){
         const box=add(end,'div','paper-check check-finish'+(item.hintUsed?'':' checked'));
-        add(box,'strong','',skillFor(item.id).name);
-        const due=item.scheduled&&reviewFor(item.id)?.due;
+        add(box,'strong','',operationTitle(item.id,item.index));
+        const due=item.scheduled&&reviewFor(item.id,item.index)?.due;
         const next=Number.isInteger(due)?' · Next review '+nextDate(due):'';
         add(box,'span','',(item.hintUsed?'Correct with a hint':'Recalled without a hint')+next);
       }
@@ -3099,7 +3111,7 @@
         opener.setAttribute('aria-haspopup','dialog');
         const label=add(opener,'div');
         add(label,'strong','','Q'+row.number+' · '+row.skill.name);
-        const due=reviewFor(row.id)?.due;
+        const due=reviewFor(row.id,row.index)?.due;
         if(Number.isInteger(due))add(label,'small','','Next review · '+when(due));
         const action=add(opener,'b');
         function refresh(){
@@ -3128,10 +3140,11 @@
     if(missed.length){
       const follow=add(end,'div','end-reviews');
       for(const id of missed){
-        const item=reviewFor(id);
+        const index=session.history?.find(q=>q?.id===id)?.index??session.variants?.[id];
+        const item=reviewFor(id,index);
         if(!item)continue;
         const row=add(follow,'div');
-        add(row,'strong','','Q'+(session.ids.indexOf(id)+1)+' · '+skillFor(id).name);
+        add(row,'strong','','Q'+(session.ids.indexOf(id)+1)+' · '+operationTitle(id,index));
         add(row,'span','',Number.isInteger(item.due)?'Next review · '+when(item.due):when(item.due));
       }
     }
