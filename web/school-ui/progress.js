@@ -14,7 +14,7 @@ window.SkillProgress=(()=>{
   }
   const paper=id=>navigation.describe(bank.get(id)||{id}).label;
   const calendar=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',timeZone:'UTC'});
-  const date=d=>calendar.format(new Date(d+'T00:00:00Z'));
+  const date=d=>{const t=new Date(d+'T00:00:00Z');return Number.isNaN(t.getTime())?'—':calendar.format(t);};
   const points=e=>e.score+'/'+e.max_marks;
   function score(parent,e){
     const parts=e.basis==='parts'?e.parts:[e];

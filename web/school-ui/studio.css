@@ -57,6 +57,7 @@ button:focus-visible,summary:focus-visible,#split:focus-visible{outline-color:#0
 .studio-dialog::backdrop{background:#132f2b50;backdrop-filter:blur(5px)}
 .quick-field,.quick-option{display:flex;gap:12px;align-items:center;border-bottom:1px solid var(--line);padding:18px 20px}
 .quick-field input{width:100%;outline:none;border:0;font-size:16px}
+.quick-field:focus-within{box-shadow:inset 0 -2px #0b6e4f}
 .quick-close{font-size:13px;white-space:nowrap;color:var(--brand)}
 .quick-list{max-height:55vh;overflow:auto;padding:0 9px 10px}
 .quick-info{padding:14px 21px 6px;font-size:12px;color:var(--muted)}
@@ -148,7 +149,7 @@ button:focus-visible,summary:focus-visible,#split:focus-visible{outline-color:#0
 #submission #answer{border-radius:12px;line-height:1.8;background:#fdfefd}
 #submission .answer-alternatives .btn{background:white;border-color:#e0e6e2;font-weight:500}
 #ai-consent-note,#local-note{color:#65756e}
-#journal .journal-row:hover,.bank-row:hover{background:#f4f9f5}
+#journal .journal-row:hover{background:#f4f9f5}
 @media(min-width:1140px) and (max-width:1310px){
  body:has(#revision:not([hidden])){--sidebar:175px}
  :root{--rail:213px}

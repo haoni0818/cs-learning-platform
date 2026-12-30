@@ -16,7 +16,9 @@ def canonical(c,qid,payload):
     if not row:
         if structured is not None:raise ValueError('Expected plain answer')
         return text.strip(),None
-    cfg=json.loads(row['config']);kind=cfg['kind']
+    try:cfg=answer_formats.config(json.loads(row['config']))
+    except (ValueError,TypeError,KeyError):raise ValueError('Invalid stored answer format')
+    kind=cfg['kind']
     if not isinstance(structured,dict) or structured.get('kind')!=kind:raise ValueError('Invalid structured draft')
     if kind=='working':
         if set(structured)!={'kind','working','result'}:raise ValueError('Invalid working draft')
@@ -53,7 +55,12 @@ def save(path,learner,qid,activity_id,payload,revision):
 def get(path,learner,activity_id=None):
     from platform_core import db
     with db(path) as c:
-        return {r['question_id']:{'revision':r['revision'],**json.loads(r['payload'])} for r in c.execute('SELECT question_id,revision,payload FROM answer_drafts WHERE learner=? AND scope=?',(learner,activity_id or ''))}
+        out={}
+        for r in c.execute('SELECT question_id,revision,payload FROM answer_drafts WHERE learner=? AND scope=?',(learner,activity_id or '')):
+            try:payload=json.loads(r['payload'])
+            except ValueError:continue  # skip a corrupt draft instead of failing the page
+            if isinstance(payload,dict):out[r['question_id']]={'revision':r['revision'],**payload}
+        return out
 
 
 def finish(path,learner,aid):
@@ -72,7 +79,9 @@ def finish(path,learner,aid):
                 if q['attempt_id']:continue
                 d=c.execute('SELECT payload FROM answer_drafts WHERE learner=? AND scope=? AND question_id=?',(learner,aid,q['question_id'])).fetchone()
                 if not d:continue
-                p=json.loads(d['payload']);text,structured=canonical(c,q['question_id'],p)
+                try:p=json.loads(d['payload'])
+                except ValueError:continue
+                text,structured=canonical(c,q['question_id'],p)
                 if text:insert_attempt(c,learner,q['question_id'],text,p['help_report'],structured,aid)
             c.execute('UPDATE activities SET ended=? WHERE id=?',(time.time(),aid))
             c.execute('DELETE FROM answer_drafts WHERE learner=? AND scope=?',(learner,aid))

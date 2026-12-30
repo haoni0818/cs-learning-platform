@@ -46,7 +46,7 @@ window.DailyBrief=(()=>{
     return pending;
   }
   function words(value){
-    return value.toLowerCase().replace(/[’']/g,'').replace(/\b(?:ch|chapter)\.?\s*0*1\b/g,'chapter1')
+    return String(value).normalize('NFKC').toLowerCase().replace(/[’']/g,'').replace(/\b(?:ch|chapter)\.?\s*0*1\b/g,'chapter1')
       .replace(/[^a-z0-9]+/g,' ').trim().split(' ').map(w=>w.length>3?w.replace(/s$/,''):w);
   }
   function matches(s,terms){

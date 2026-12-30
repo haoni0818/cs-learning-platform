@@ -83,10 +83,11 @@ window.Daily=(()=>{
     progress.prepend(icon(progress,'bolt'));
     const grid=div(home,'dy-walk');
     const msg=div(grid,'dy-intro');
-    node(msg,'h2','',path.finished?'All three complete!':'Daily three');
+    node(msg,'h2','',path.finished||!path.steps[path.completed]?'All three complete!':'Daily three');
     const now=path.steps[path.completed];
-    node(msg,'p','',path.finished?'See your solutions and upcoming reviews.':'Start with '+title(now.topic)+' · '+display(now.reason));
-    btn(msg,path.finished?'See results':path.completed||now.tries?'Resume':'Start challenge',open,'dy-go','arrow-right');
+    const done=path.finished||!now;
+    node(msg,'p','',done?'See your solutions and upcoming reviews.':'Start with '+title(now.topic)+' · '+display(now.reason));
+    btn(msg,done?'See results':path.completed||now.tries?'Resume':'Start challenge',open,'dy-go','arrow-right');
     const trail=div(grid,'dy-trail');
     for(const [i,s] of path.steps.entries()){
       const c=div(trail,'dy-point '+s.status);
@@ -172,7 +173,7 @@ window.Daily=(()=>{
     }
     const form=node(content,'form','dy-form');
     const choices=step.options?.length>0;
-    const stem=step.stem||step.prompt;
+    const stem=step.stem||step.prompt||'';
     // Keep definition buttons outside the label and out of code snippets.
     const words=!stem.includes('\n')&&(!guide?.chapter||[1,2].includes(guide.chapter));
     const prompt=node(form,choices||words?'p':'label','dy-question'+(stem.includes('\n')?' dy-code':''),stem);

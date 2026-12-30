@@ -71,11 +71,14 @@ class Catalog:
 
     def summary(self):
         with closing(self._connect()) as db:
-            return json.loads(db.execute("SELECT value FROM metadata WHERE key='summary'").fetchone()[0])
+            row = db.execute("SELECT value FROM metadata WHERE key='summary'").fetchone()
+            if row is None:
+                raise ValueError("catalog summary is unavailable")
+            return json.loads(row[0])
 
     def list_questions(self, *, paper=None, task_type=None, limit=50, offset=0):
-        if type(limit) is not int or not 1 <= limit <= 200 or type(offset) is not int or offset < 0:
-            raise ValueError("limit must be 1..200 and offset must be non-negative")
+        if type(limit) is not int or not 1 <= limit <= 200 or type(offset) is not int or not 0 <= offset <= 2**31 - 1:
+            raise ValueError("limit must be 1..200 and offset must be 0..2**31-1")
         filters = []
         params = []
         if paper is not None:
@@ -84,6 +87,8 @@ class Catalog:
             filters.append("paper=?")
             params.append(paper)
         if task_type is not None:
+            if not isinstance(task_type, str):
+                raise ValueError("task_type must be a string")
             filters.append("EXISTS (SELECT 1 FROM json_each(task_types) WHERE value=?)")
             params.append(task_type)
         where = (" WHERE " + " AND ".join(filters)) if filters else ""
