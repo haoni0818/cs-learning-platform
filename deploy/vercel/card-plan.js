@@ -40,7 +40,9 @@
     return {...round, ids:ids.slice(0,pos).concat(pending), results:results.slice()};
   }
 
-  function application(state, topics) {
+  // Only an explicit resume link can cross chapters. A recommendation after
+  // a deck must still belong to the selected chapter.
+  function application(state, topics, {acrossChapters=false}={}) {
     const round = state.sessions?.apply;
     if (!round || round.cards || round.pos !== 0 || !Array.isArray(round.ids) || round.ids.length !== 1 ||
         !Array.isArray(round.results) || round.results.length > 1 ||
@@ -49,7 +51,7 @@
     if (!Number.isInteger(id) || id < 0) return null;
     const i = Math.floor(id / 4);
     const items = topics[i]?.skills?.[id % 4]?.items;
-    if (!inTrack(state,i) || !items?.length) return null;
+    if (!items?.length || (!acrossChapters && !inTrack(state,i))) return null;
     // A completed response can resume its feedback only on the same prompt.
     if (round.results.length || round.item !== undefined) {
       if (!Number.isInteger(round.item) || !items[round.item]) return null;
