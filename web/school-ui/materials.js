@@ -85,6 +85,13 @@ window.Materials = (() => {
     const next=button(pager,'Next',()=>{offset+=30;selected=null;load();},'btn btn-sm');
     const reader=add(grid,'article','','card mat-reader');
     reader.id='material-reader';
+    // Reader buttons (Mark as read / Download / Publish) are rebuilt on
+    // every load; remember which one had focus so a poll or the reload
+    // after Mark as read does not drop keyboard focus to body.
+    let readerFocus=null;
+    const captureReaderFocus=()=>{
+      if (reader.contains(document.activeElement)) readerFocus=document.activeElement.id||null;
+    };
     if (staff) {
       editor=compose();
       button(bar,'New resource',()=>{
@@ -123,6 +130,7 @@ window.Materials = (() => {
     }
 
     async function load(background=false) {
+      captureReaderFocus();
       const seq=background ? version : ++version;
       if (!background) {
         notice.textContent='Loading resources…';
@@ -171,13 +179,17 @@ window.Materials = (() => {
         }
         if (focusedId) list.querySelector('[data-material="'+CSS.escape(focusedId)+'"]')
           ?.focus({preventScroll:true});
-        await show(selected,background);
+        await show(selected,background,true);
       } catch (err) {
         if (seq===version) {lastList='';error(err);}
       }
     }
 
-    async function show(id,background=false) {
+    async function show(id,background=false,focusCaptured=false) {
+      if (!focusCaptured) {
+        if (reader.contains(document.activeElement)) captureReaderFocus();
+        else readerFocus=null;
+      }
       selected=id;
       const seq=++version;
       for (const b of list.children) b.setAttribute('aria-current',b.dataset.material===id?'true':'false');
@@ -190,7 +202,7 @@ window.Materials = (() => {
         if (seq!==version) return;
         reader.replaceChildren();
         add(reader,'p','CHAPTER '+row.chapter+(chapters[row.chapter-1]?'   /   '+chapters[row.chapter-1]:''),'mat-kicker');
-        add(reader,'h2',row.title);
+        const title=add(reader,'h2',row.title);title.tabIndex=-1;
         const info=staff?(row.published?'Published':'Draft')+' · '+row.readers+' readers':row.is_read?'Read':'Unread';
         const changed=new Date(row.changed_at);
         add(reader,'p',info+'  ·  '+(Number.isNaN(changed.getTime())?'—':changed.toLocaleDateString('en-GB',{timeZone:'Asia/Shanghai'})),'mat-meta');
@@ -212,6 +224,11 @@ window.Materials = (() => {
         },staff&&row.published?'btn btn-outline-primary':'btn btn-primary');
         change.id=staff?'material-toggle':'material-read';
         change.disabled=!staff && row.is_read;
+        if (readerFocus) {
+          const target=reader.querySelector('#'+CSS.escape(readerFocus));
+          readerFocus=null;
+          (target&&!target.disabled?target:title).focus({preventScroll:true});
+        }
       } catch (err) {
         if (seq===version) {lastList='';reader.replaceChildren();error(err);}
       }

@@ -37,7 +37,12 @@ window.ClassQuest=(()=>{
   }
 
   function render(host,data){
+    // A malformed tally must not render "5 / 3" with the lamps lit but the
+    // quest never complete: validate the shape and clamp to the target.
+    if(!data||typeof data!=='object'||!Number.isInteger(data.target)||data.target<1||
+       !Number.isFinite(data.progress)){host.replaceChildren();return;}
     if(!data.has_posts){host.replaceChildren();return;}
+    data={...data,progress:Math.min(data.target,Math.max(0,Math.trunc(data.progress)))};
     const full=data.progress===data.target;
     const card=document.createElement('section');
     card.className='cq-strip';
