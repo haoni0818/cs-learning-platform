@@ -6,7 +6,8 @@
 window.PastPapers=(()=>{
   const size=10;
   const natural=(a,b)=>a.localeCompare(b,'en',{numeric:true});
-  const words=value=>value.toLowerCase().replace(/[^a-z0-9]+/g,' ').replace(/\bch(?:apter)? +(\d+)/g,'ch$1').trim();
+  const words=value=>value.normalize('NFKC').toLowerCase().replace(/[^a-z0-9]+/g,' ')
+    .replace(/\bch(?:apter)? +(\d+)/g,'ch$1').replace(/\b(p|q|ch)0+(\d+)\b/g,'$1$2').trim();
   const points=n=>n+(n===1?' mark':' marks');
   const add=(host,tag,cls,text)=>{
     const n=document.createElement(tag);
@@ -127,7 +128,7 @@ window.PastPapers=(()=>{
     for(const {name,base64} of files){
       if(typeof name!=='string'||name.length>80||!/^[-A-Za-z0-9_ ]+\.txt$/i.test(name)||
           typeof base64!=='string'||base64.length>12000)throw Error();
-      const raw=atob(base64);
+      let raw;try{raw=atob(base64);}catch{throw Error();}
       if(btoa(raw)!==base64||/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(raw))throw Error();
       button(row,'past-link',name,()=>{
         const bytes=Uint8Array.from(raw,c=>c.charCodeAt(0));
@@ -454,7 +455,7 @@ window.PastPapers=(()=>{
         if(!live(ticket))return;
         frequency();
         const codes=[];
-        const tokens=words(filters.search.replace(/\b(?:1[3-9]|20)\.\d+\b/g,code=>{codes.push(code);return ' ';})).split(' ');
+        const tokens=words(filters.search.replace(/\b(?:1[3-9]|20)\.\d+\b/g,code=>{codes.push(code.split('.').map(Number).join('.'));return ' ';})).split(' ');
         if(filters.section)codes.push(filters.section);
         filtered=all.filter(q=>{
           if(!q.paper.startsWith(filters.paper)||!q.series.startsWith(filters.series)||

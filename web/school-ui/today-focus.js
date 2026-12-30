@@ -94,7 +94,7 @@ window.TodayFocus=(()=>{
       }
       groups.get(item.chapter).append(new Option('Ch. '+item.chapter+' · '+item.label,item.topic));
     }
-    if(!select.options.length)select.add(new Option(label(t.topic),t.topic));
+    if(![...select.options].some(o=>o.value===t.topic))select.add(new Option(label(t.topic),t.topic));
     select.value=t.topic;select.onchange=()=>change(select.value);
     if(pinned)button(control,'tf-reset',()=>change(''),'Recommended');
     proof(root,t);
