@@ -16,6 +16,7 @@ window.RouteTitles = (() => {
     recall: 'Mistakes',
     'quick-review': 'Quick review',
     flashcards: 'Flashcards',
+    confusable: 'Easily confused pairs',
     chapter1: 'Chapter 1 lesson path',
     chapter2: 'Chapter 2 lesson path',
     'chapter1-papers': 'Chapter 1 paper drills',
