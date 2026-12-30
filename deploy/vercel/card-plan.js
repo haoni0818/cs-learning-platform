@@ -59,6 +59,37 @@
     return round;
   }
 
+  // An unmarked application must not reveal an answer for a pending
+  // independent check. A resumed application keeps its original draft.
+  function applicationIndex(state,id,today,items,pinned){
+    if(!items?.length)return null;
+    const key=i=>items[i]?.prompt?.normalize('NFKC').trim().replace(/\s+/gu,' ').toLowerCase()||i;
+    const held=new Set();
+    const hold=i=>{if(Number.isInteger(i)&&items[i])held.add(key(i));};
+    for(const [slot,run] of Object.entries(state.sessions||{})){
+      if(slot==='apply'||!run||run.cards||!Array.isArray(run.ids))continue;
+      if(['daily','scheduled','single'].includes(slot)&&run.day!==today)continue;
+      const pos=run.ids.indexOf(id);
+      if(pos<0||pos<(run.results?.length??0))continue;
+      if(run.pos===pos)hold(run.item);
+      hold(run.variants?.[id]);
+      if(run.quick?.id===id)hold(run.quick.index);
+    }
+    const row=state.reviews?.[id],recall=root.GuestRecall;
+    for(const r of [row,...(Array.isArray(row?.others)?row.others:[])])if(r?.paused?.day===today)hold(r.paused.index);
+    for(const index of recall.chapterHolds?.(state,id,today)||[])hold(index);
+    const available=i=>Number.isInteger(i)&&items[i]&&!held.has(key(i));
+    if(pinned!==undefined)return available(pinned)?pinned:null;
+    const preferred=recall.pick(state,id,today,items.length);
+    if(!Number.isInteger(preferred))return null;
+    // Rehearse a previous miss instead of spending the next scheduled
+    // question, even if the learner hasn't opened that question yet.
+    const due=row?.due!=null;
+    if(due)hold(preferred);
+    const options=due?[row.sourceItem,row.lastItem]:[preferred];
+    return [...options,...items.keys()].find(i=>available(i)&&recall.sameOperation?.(id,preferred,i)!==false)??null;
+  }
+
   function pick(state, today, topics, pendingIds) {
     const homework = root.GuestFollowUp.rows(state, today);
     const planned = state.sessions?.daily;
@@ -167,5 +198,5 @@
     return {id:id ?? ids[0], reason:'Recall practice'};
   }
 
-  root.GoalCard = Object.freeze({pick,resume,application,cardsFor:id=>[...(concepts[id]||[])]});
+  root.GoalCard = Object.freeze({pick,resume,application,applicationIndex,cardsFor:id=>[...(concepts[id]||[])]});
 })(window);

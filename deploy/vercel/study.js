@@ -947,7 +947,8 @@
     const pending=window.GoalCard.application(state,topics)?.ids[0];
     // An application has one chapter-specific slot. Keep a paused question
     // from another chapter and avoid starting one the current deck can't resume.
-    const active=state.sessions.apply?[]:candidates.filter(id=>!mastered(id)&&(slot!=='cardReview'||currentSkill(id)));
+    const active=state.sessions.apply?[]:candidates.filter(id=>!mastered(id)&&(slot!=='cardReview'||currentSkill(id))&&
+      window.GoalCard.applicationIndex(state,id,day(),topics[Math.floor(id/4)]?.skills[id%4]?.items)!==null);
     const target=pending??active.find(id=>!state.passed[id])??active[0];
     let action=false;
     if(missed.length){
@@ -2887,6 +2888,15 @@
       if(fromGoalReview)return backToToday();
       returnToBook(id);return;
     }
+    if(slot==='apply'&&results.length===pos){
+      const index=window.GoalCard.applicationIndex(state,id,day(),skill.items,session.item??session.variants?.[id]);
+      if(index===null){
+        add(panel,'p','sub','This question is part of an unfinished check. Finish that check before practising it here.');
+        button(panel,'primary','Back to today',backToToday);
+        return;
+      }
+      if(session.item===undefined){session.item=index;save();}
+    }
     const question=add(panel,'article',peer?'question challenge-question':'question');
     const kicker=add(question,'div','question-kicker');
     const subject=Number.isInteger(id)&&id>=24?info(id).name:skill.name;
@@ -3137,7 +3147,9 @@
         if(assessed&&(!repeat||!correct))recall.assess(state,id,index,correct,session.hintUsed);
         state.recent[id]=index;
         state.tries[id]=(state.tries[id]||0)+1;
-        if(!session.optional){
+        // Keep a new miss in the book, but never restart a waiting or due
+        // schedule from optional flashcard practice.
+        if(!session.optional&&!(slot==='apply'&&reviewFor(id,index)?.due!=null)){
           const priorDay=scheduled?reviewFor(id)?.day:undefined;
           const recorded=window.GuestRecall.record(state,id,index,today,correct,!!scheduled,session.hintUsed);
           if(scheduled&&recorded&&Number.isInteger(priorDay))
