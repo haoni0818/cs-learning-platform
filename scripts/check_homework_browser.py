@@ -271,7 +271,7 @@ def library(page, base, new_page):
     page.fill("#part-a", "Working\nsecond line")
     ui.click(page, "All questions")
     expect(page.locator(".hw-omissions")).to_contain_text("Q3 (b), (c)")
-    ui.click(page, "Go to Q3")
+    ui.click(page, "Continue · Q3")
     page.fill("#part-b", "Part B")
     page.fill("#part-c", "open(Blue).")
     ui.click(page, "Check answer")

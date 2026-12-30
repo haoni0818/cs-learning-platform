@@ -3,11 +3,13 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const vm=require('node:vm');
 const {readFileSync}=require('node:fs');
-const modules=['oop-tasks','g12-week','g12-pending','week-one-student','g12-homework'].map(name=>
+const {createHash}=require('node:crypto');
+const modules=['oop-tasks','g12-week','homework-parts','g12-pending','week-one-student','g12-homework'].map(name=>
   readFileSync(__dirname+'/../deploy/vercel/'+name+'.js','utf8'));
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
 
-async function fixture(store=new Map(),server={versions:[]},code='CS-AAAAAAAA',path='/class/'){
+const syntheticCode=letter=>'CS-'+letter.repeat(8);
+async function fixture(store=new Map(),server={versions:[]},code=syntheticCode('A'),path='/class/',focus){
   const events={};
   const listen={addEventListener:(name,fn)=>events[name]=fn,
     removeEventListener:(name,fn)=>{if(events[name]===fn)delete events[name];}};
@@ -21,6 +23,10 @@ async function fixture(store=new Map(),server={versions:[]},code='CS-AAAAAAAA',p
   const button=(host,cls,name,onclick)=>Object.assign(add(host,'button',cls,name),{onclick});
   const client={
     load:async()=>server,
+    async submit(version,answers,stamp){
+      assert.equal(stamp,server.draft.stamp);
+      return {version,answers,received:'2026-12-23T00:00:00Z'};
+    },
     async save(version,answers,stamp){
       if(server.offline)throw Error('Offline');
       if(server.expired)throw Error('Please sign in again.');
@@ -33,7 +39,8 @@ async function fixture(store=new Map(),server={versions:[]},code='CS-AAAAAAAA',p
   };
   const window={...listen,ClassCloud:{g12:true,code,g12Work:()=>client,
     logout(){this.code=null;}},G12Checks:{mount(){}},confirm:()=>!server.cancel,scrollTo(){}};
-  const context=vm.createContext({window,sessionStorage,URL,document:listen,
+  window.crypto={subtle:{async digest(name,bytes){return createHash(name).update(bytes).digest();}}};
+  const context=vm.createContext({window,sessionStorage,URL,TextEncoder,document:listen,
     location:{href:'https://school.invalid'+path,reload(){server.reload=true;}},
     setTimeout:fn=>{server.timer=fn;return 1;},clearTimeout:()=>{delete server.timer;}});
   for(const src of modules)vm.runInContext(src,context);
@@ -43,10 +50,66 @@ async function fixture(store=new Map(),server={versions:[]},code='CS-AAAAAAAA',p
     (el.tag==='button'&&el.children.some(child=>child.textContent===name)));
   const find=tag=>all(app).filter(el=>el.tag===tag);
   const edit=text=>{const [input]=find('textarea');input.value=text;input.oninput();};
-  api.mount(app,{add,button});
+  api.mount(app,{add,button,focus});
   await settle();
   return {store,server,window,api,get,find,edit,events,code};
 }
+
+test('Continue finds a missing subpart before a later blank and still allows explicit partial submission',async()=>{
+  const answers={book:'class Book: pass',log:'class Log: pass',clauses:'(a) A fact.',rules:'',trace:'',program:''};
+  const server={versions:[],draft:{answers,version:1,stamp:'draft'}};
+  const tab=await fixture(new Map(),server);
+  assert.ok(tab.get('Check missing parts · Q3 (b), (c)'));
+  assert.equal(tab.get('Submit homework'),undefined);
+  tab.get('Continue · Q3').onclick();
+  assert.equal(tab.find('textarea')[0].value,answers.clauses);
+  Object.assign(answers,{rules:'A rule',trace:'A trace',program:'END'});
+  const ready=await fixture(new Map(),server);
+  assert.equal(ready.get('Continue · Q3').cls,'primary');
+  assert.equal(server.versions.length,0);
+  await ready.get('Submit homework').onclick();
+  assert.equal(server.versions[0].answers.clauses,'(a) A fact.');
+  assert.equal(ready.get('Continue · Q3'),undefined);
+});
+
+test('Only the same tab, site, account, version and saved draft can resume the last unfinished edit',async()=>{
+  const tab=await fixture(),{store,server,code,window}=tab;
+  for(const i of [2,3]){
+    tab.get((i+1)+'. '+window.G12Week.items[i].title).onclick();
+    tab.edit('(a) Partial work '+i);
+    tab.get('All questions').onclick();
+    await settle();
+    assert.ok(tab.get('Continue · Q'+(i+1)));
+  }
+  assert.equal(tab.api.hasPending(code),false);
+  assert.equal(store.size,1);
+  const metadata=JSON.stringify([...store]);
+  for(const secret of [code,'Partial work',window.G12Week.items[3].title])assert.ok(!metadata.includes(secret));
+  const same=await fixture(store,server);
+  same.get('Continue · Q4').onclick();
+  assert.equal(same.find('textarea')[0].value,'(a) Partial work 3');
+  const submitted={version:1,answers:server.draft.answers,received:'2026-12-23T00:00:00Z'};
+  for(const other of [
+    await fixture(new Map(),server),
+    await fixture(store,server,syntheticCode('B')),
+    await fixture(store,server,code,'/another/'),
+    await fixture(store,{versions:[],draft:{...server.draft,stamp:'newer'}}),
+    await fixture(store,{versions:[submitted],draft:{...server.draft,version:2}})
+  ])assert.ok(other.get('Continue · Q3'));
+  assert.equal(server.writes,2);
+  assert.deepEqual(server.versions,[]);
+  tab.api.clearPending(code);
+  assert.equal(store.size,0);
+});
+
+test('A returned question still opens directly even when another answer is incomplete',async()=>{
+  const answers={book:'A',log:'B',clauses:'(a) A',rules:'R',trace:'T',program:'END'};
+  const feedback={marks:{book:5,log:5,clauses:5,rules:4,trace:5,program:5},comment:'Check the rule.'};
+  const server={versions:[{version:1,answers,feedback,received:'2026-12-23T00:00:00Z'}]};
+  const tab=await fixture(new Map(),server,undefined,undefined,{version:1,id:'rules',book:true});
+  assert.equal(tab.find('h1')[0].textContent,tab.window.G12Week.items[3].title);
+  assert.equal(server.writes,undefined);
+});
 
 test('G12 history uses the same Shanghai deadline as the teacher and does not treat a saved draft as delivered',async()=>{
   const {window}=await fixture();
