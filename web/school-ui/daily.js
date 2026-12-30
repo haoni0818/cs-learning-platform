@@ -58,7 +58,10 @@ window.Daily=(()=>{
       if(sig!==refreshSig||!home?.children.length){refreshSig=sig;paint();}
       nextRoll();
     }catch(e){
-      if(id===loadId&&!leaving)window.StudyPlan?.daily(null);
+      if(id!==loadId||leaving)return;
+      // The retry button replaces the card. Even an identical response must restore both views.
+      refreshSig='';
+      window.StudyPlan?.daily(null);
       if(home&&id===loadId&&!leaving){
         home.hidden=false;home.replaceChildren();
         btn(home,'Reload challenge',refresh,'dy-ghost','refresh');
