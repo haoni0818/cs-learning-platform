@@ -80,9 +80,8 @@
 .sp-today .sp-main .sp-quick button.pd-entry{grid-column:auto;border:1px solid #dae6df;box-shadow:0 2px #e7efe9;border-radius:18px;margin:0;display:flex;align-items:center;gap:10px;padding:16px 14px;color:#153c31;text-align:left;background:#fff;font:710 16px/1.4 var(--tblr-body-font-family)}
 .sp-today .sp-main .sp-quick button.pd-entry:hover{border-color:#77b9a4;background:#f7fcfa}
 .sp-quick .pd-entry>.ti-file-search::before{content:none}
-.sp-paper-art,.sp-quick .pd-entry>.ti-file-search{width:60px;height:52px;background:url('/ui/study-tools.svg') right center/200% auto no-repeat;flex:none}
-.sp-paper-copy{display:grid;flex:1;gap:3px;min-width:0;line-height:1.4}
-@media(max-width:1180px) and (min-width:951px){.sp-paper-art,.sp-quick .pd-entry>.ti-file-search{width:40px}}
+.sp-quick .pd-entry>.ti-file-search{width:60px;height:52px;background:url('/ui/study-tools.svg') right center/200% auto no-repeat;flex:none}
+@media(max-width:1180px) and (min-width:951px){.sp-quick .pd-entry>.ti-file-search{width:40px}}
 @media(max-width:650px){
  .sp-stampbar{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
  .sp-stampbar .sp-stamps{max-width:none;margin:0 -5px}
@@ -91,7 +90,6 @@
  .sp-today .sp-main .sp-quick button.pd-entry{flex-direction:column;align-items:flex-start;padding:12px;gap:4px;font-size:14px}
  .sp-today .sp-main .sp-quick button.pd-entry>.ti-chevron-right{display:none}
  .sp-today .sp-main .sp-quick button.pd-entry>.ti-file-search{display:block;width:44px;height:36px}
- .sp-paper-art{width:41px;height:36px}
 }
 @media(max-width:360px){.sp-stampbar .sp-run small{font-size:11px}.sp-stampbar .sp-run strong{font-size:14px}}
 
@@ -156,18 +154,8 @@
 #sp-today .sp-stamps{max-width:520px}
 .sp-priorities{display:grid;grid-template-columns:1.25fr minmax(320px,1fr);gap:16px}
 .sp-priorities>*{border-radius:24px;overflow:hidden;box-sizing:border-box;min-width:0}
-.sp-ritual{display:flex;align-items:center;background:linear-gradient(120deg,#e4f5ff,#cae7ff);position:relative;isolation:isolate;min-height:235px}
-.sp-ritual[data-done=true]{background:linear-gradient(120deg,#e2f8ec,#cdeee6)}
-.sp-ritual>img{position:absolute;bottom:0;right:0;width:48%;height:auto;z-index:-1}
-.sp-daily-body{padding:24px;width:69%}
-.sp-ritual .sp-tag{font-size:14px;color:#1f5385}
-.sp-ritual[data-done=true] .sp-tag{color:#126952}
-.sp-today .sp-ritual h2{margin:10px 0 8px;line-height:1.15;font-size:clamp(26px,3.2vw,34px);font-weight:800;color:#14385a;letter-spacing:-.025em}
-.sp-today .sp-ritual[data-done=true] h2{color:#114d40}
-.sp-today .sp-daily-caption,.sp-today .sp-homework>p{font-size:15px;line-height:1.48;margin:0;color:#345861;text-wrap:pretty}
-.sp-today .sp-daily-body button,.sp-today .sp-homework>.sp-primary{width:auto;display:inline-flex;min-height:46px;padding:10px 19px;margin-top:20px;gap:8px;align-items:center;justify-content:center;border-radius:15px;font-size:16px;font-weight:700}
-.sp-today .sp-ritual .sp-quiet-action{background:#fff;color:#105a4b;box-shadow:0 3px #12383021}
-.sp-today .sp-ritual .sp-quiet-action:hover{background:#f5fbf8}
+.sp-today .sp-homework>p{font-size:15px;line-height:1.48;margin:0;color:#345861;text-wrap:pretty}
+.sp-today .sp-homework>.sp-primary{width:auto;display:inline-flex;min-height:46px;padding:10px 19px;margin-top:20px;gap:8px;align-items:center;justify-content:center;border-radius:15px;font-size:16px;font-weight:700}
 .sp-homework{background:white;border:1px solid #dae7e0;padding:24px;display:flex;align-items:flex-start;flex-direction:column;gap:8px}
 .sp-work-head{width:100%;display:flex;gap:9px;align-items:center}
 .sp-work-head>.ti{font-size:23px;color:#14755c}
@@ -201,20 +189,14 @@
 .sp-today .sp-self>summary:focus-visible{outline-offset:-4px}
 @media(max-width:950px){
  .sp-priorities{grid-template-columns:1fr;gap:14px}
- .sp-ritual{min-height:205px}
- .sp-ritual>img{max-width:235px}
  .sp-homework{padding:15px 20px 19px;gap:6px}
  .sp-today .sp-homework>.sp-primary{margin-top:9px}
  #sp-today .sp-attendance{padding:12px 18px}
  #sp-today .sp-stampbar{gap:9px}
  .sp-work-head .sp-link{margin-block:-4px}
- .sp-daily-body{padding:20px}
  .sp-today .sp-main,.sp-today .sp-queue{gap:14px}
 }
 @media(max-width:640px){
- .sp-ritual>img{width:42%}
- .sp-daily-body{width:68%;padding:19px 6px 22px 19px}
- .sp-today .sp-daily-caption{font-size:14px;max-width:190px}
  .sp-chapter-choices{grid-template-columns:1fr}
  .sp-today .sp-path-choice{min-height:76px}
  .sp-path-choice img{width:50px}
@@ -222,5 +204,4 @@
  .sp-self-title small{font-size:13px}
  .sp-today .sp-self>.sp-expanded{padding-inline:10px}
  .sp-today .sp-work-head h2{font-size:17px}
- .sp-today .sp-daily-body button{font-size:15px;padding-inline:16px}
 }
