@@ -1042,7 +1042,7 @@ window.Insights=(()=>{
     const focusFilter=dropdown('ix-focus-filter','Revision topic');
     const series=dropdown('ix-series','Select paper');
     for(let i=0;i<=4;i++)series.add(new Option(i?'Paper '+i:'All papers',String(i)));
-    const search=node(filters,'input','ix-select');search.type='search';
+    const search=node(filters,'input','ix-select');search.type='search';search.autocomplete='off';search.spellcheck=false;search.autocapitalize='none';search.enterKeyHint='search';
     search.placeholder='Year, topic or ID';search.setAttribute('aria-label','Filter questions');
     function availableTopics(){
       focusFilter.replaceChildren(new Option('All topics',''));

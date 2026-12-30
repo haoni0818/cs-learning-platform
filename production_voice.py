@@ -180,6 +180,7 @@ def make_voice_router(student_dependency, *, context_loader=None):
                 "connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
             ),
             "Referrer-Policy": "no-referrer",
+            "X-Content-Type-Options": "nosniff",
         }
         if getattr(request.state, "personal_workspace", False):
             html = page.read_text(encoding="utf8").replace("<body>", "<body data-personal>")

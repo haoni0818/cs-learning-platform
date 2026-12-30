@@ -74,9 +74,10 @@ window.TopicNotes=(()=>{
           const answers=block.rows[0]?.[1]==='Model answer';
           const host=answers?newFold('Model answers — try the questions first'):current;
           const table=add(host,'table','tn-table');
+          const head=add(table,'thead'),body=add(table,'tbody');
           block.rows.forEach((row,i)=>{
-            const tr=add(table,'tr','');
-            row.forEach(cell=>add(tr,i?'td':'th','',cell));
+            const tr=add(i?body:head,'tr','');
+            row.forEach(cell=>{const c=add(tr,i?'td':'th','',cell);if(!i)c.scope='col';});
           });
         }else add(current,'p','',block.text);
       }

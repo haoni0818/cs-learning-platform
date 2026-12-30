@@ -26,7 +26,7 @@ def handler(default_db, port, gateway=None, identity=None):
         def allowed(self):return self.headers.get('Host','').lower() in {f'127.0.0.1:{port}',f'localhost:{port}'}
         def respond(self,code,payload,ctype='application/json; charset=utf-8',extra=()):
             b=payload if isinstance(payload,bytes) else json.dumps(payload,ensure_ascii=False).encode()
-            self.send_response(code);self.send_header('Content-Type',ctype);self.send_header('Content-Length',str(len(b)));self.send_header('Cache-Control','no-store');self.send_header('X-Content-Type-Options','nosniff');self.send_header('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self'; frame-ancestors 'none'; base-uri 'none'")
+            self.send_response(code);self.send_header('Content-Type',ctype);self.send_header('Content-Length',str(len(b)));self.send_header('Cache-Control','no-store');self.send_header('X-Content-Type-Options','nosniff');self.send_header('Referrer-Policy','no-referrer');self.send_header('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self'; frame-ancestors 'none'; base-uri 'none'")
             for k,v in extra:self.send_header(k,v)
             self.end_headers();self.wfile.write(b)
         def cookie(self,name):
