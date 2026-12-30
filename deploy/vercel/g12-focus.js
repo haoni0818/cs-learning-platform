@@ -14,10 +14,19 @@ window.G12Focus=(()=>{
   ]);
   const related=key=>(targets.get(key)||[]).map(([id])=>id);
   const count=id=>window.GuestNetworks?.variantCount?.(id)??4;
+  // The original four positions define the operations. An appended exercise
+  // belongs to one of them only when this bank explicitly pairs the prompts.
+  function operation(id,index){
+    if(!Number.isInteger(index)||index<0||index>=count(id))return;
+    if(index<4)return index;
+    const base=window.GuestNetworks?.programmingOperation?.(id,index);
+    if(Number.isInteger(base)&&base>=0&&base<4)return base;
+  }
   function accept(number,id,index){
-    if(!Number.isInteger(number)||!Number.isInteger(index)||index<0||index>=count(id))return false;
+    if(!Number.isInteger(number))return false;
     const row=targets.get(window.G12Week.items[number-1]?.id)?.find(([skill])=>skill===id);
-    return !!row&&(row.length===1||row.includes(index,1));
+    const base=operation(id,index);
+    return !!row&&base!==undefined&&(row.length===1||row.includes(base,1));
   }
   const evidence=(state,record,today,number,id)=>window.PaperFocus.recall(
     state,id,record.returnedDay,today,undefined,index=>accept(number,id,index));
@@ -50,9 +59,12 @@ window.G12Focus=(()=>{
         // Three passes across a mixed skill can still leave one of the
         // operations in this question untested.
         const recall=window.GuestRecall;
+        let missing;
         if(recall.mastered?.(state,id)){
-          const wins=recall.wins(state,id);
-          if(!indices.length||indices.every(index=>wins.includes(index)))continue;
+          if(!indices.length)continue;
+          const won=new Set(recall.wins(state,id).map(index=>operation(id,index)));
+          missing=indices.filter(index=>!won.has(index));
+          if(!missing.length)continue;
         }
         const prior=evidence(state,record,today,i+1,id);
         if(!prior||prior.status==='retained')continue;
@@ -60,13 +72,13 @@ window.G12Focus=(()=>{
         // return, but still counts when avoiding back-to-back repetition.
         if(state.logs?.[today-1]?.some(r=>r?.id===id))continue;
         if(prior.status==='independent'&&today-prior.day<3)continue;
-        choices.push({id,number:i+1,narrow:indices.length>0,mark:marks[q.id],last:prior.day||0,tries:state.tries?.[id]||0});
+        choices.push({id,number:i+1,narrow:indices.length>0,missing,mark:marks[q.id],last:prior.day||0,tries:state.tries?.[id]||0});
       }
     }
     // Start with an unvisited concept and the largest gap. Leave scheduled
     // items intact. When replacing one item keep a Paper 3 question too.
     choices.sort((a,b)=>a.last-b.last||a.mark-b.mark||a.tries-b.tries);
-    for(const {id,number,narrow} of choices){
+    for(const {id,number,narrow,missing,last} of choices){
       let slot=ids.indexOf(id);
       if(slot<0){
         const sameTopic=other=>topic(other)===topic(id);
@@ -81,9 +93,15 @@ window.G12Focus=(()=>{
           slot=ids.findIndex(other=>programming(other)&&free(other));
         if(slot<0)continue;
       }
-      if(!narrow&&!window.GuestRecall.chapterHolds?.(state,id,today)?.size)return {id,slot,number};
-      const index=window.PaperFocus.example(state,id,today,count(id),undefined,i=>accept(number,id,i));
-      if(accept(number,id,index))return {id,slot,number,index};
+      if(!narrow&&count(id)<=4&&!window.GuestRecall.chapterHolds?.(state,id,today)?.size)return {id,slot,number};
+      const allowed=i=>accept(number,id,i)&&(!missing||missing.includes(operation(id,i)));
+      // Only a matching, post-return Daily row identifies the exact operation.
+      // The mark alone never tells us which part of the task was missed.
+      const previous=last?state.logs[last].find(r=>r.id===id)?.index:undefined;
+      const target=allowed(previous)?window.GuestNetworks?.programmingOperation?.(id,previous):undefined;
+      const choose=target===undefined?allowed:i=>i!==previous&&allowed(i)&&operation(id,i)===target;
+      const index=window.PaperFocus.example(state,id,today,count(id),undefined,choose);
+      if(choose(index))return {id,slot,number,index};
     }
     return null;
   }

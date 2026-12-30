@@ -35,11 +35,12 @@ test('one related programming example for each question without changing progres
   assert.equal(pick(grade(),{...progress(),chapter:2},101,plan),null);
 });
 
+const operations=[
+  [[84,'012'],[85,'013']],[[86,'0123']],[[88,'012'],[89,'01']],
+  [[90,'0123'],[89,'23']],[[93,'013'],[92,'23']],[[94,'0123']]
+];
 test('each homework operation pins only its own variants, including the teacher example',()=>{
-  for(const [i,rows] of [
-    [[84,'012'],[85,'013']],[[86,'0123']],[[88,'012'],[89,'01']],
-    [[90,'0123'],[89,'23']],[[93,'013'],[92,'23']],[[94,'0123']]
-  ].entries()){
+  for(const [i,rows] of operations.entries()){
     const question=items[i].id,g=grade({[question]:0});
     assert.deepEqual([...related(question)],rows.map(([id])=>id));
     assert.ok(accept(i+1,related(question)[0],0));
@@ -59,6 +60,45 @@ test('each homework operation pins only its own variants, including the teacher 
       assert.equal([...seen].sort().join(''),expected);
     }
   }
+});
+
+test('only registered parallel prompts for the same homework operation can start or resume',()=>{
+  const original=window.GuestNetworks;
+  try{
+    window.GuestNetworks={...original,variantCount:id=>id>=84?16:4};
+    assert.equal(accept(3,89,4),false);
+    assert.equal(accept(6,94,7),false);
+    window.GuestNetworks.programmingOperation=(_,i)=>i%4;
+    for(const [i,rows] of operations.entries()){
+      const g=grade({[items[i].id]:0});
+      for(const [id,allowed] of rows){
+        const seen=new Set();
+        for(let k=0;k<16;k++){
+          const ok=allowed.includes(k%4),round={day:101,ids:[60,id,64],variants:{[id]:k}};
+          assert.equal(accept(i+1,id,k),ok);
+          assert.equal(resume(g,round,101)?.number,ok?i+1:undefined);
+          const s=progress();
+          s.tries=Object.fromEntries(rows.map(([other])=>[other,id===other?k:20]));
+          const selected=pick(g,s,101,plan);
+          assert.equal(selected.id,id);
+          seen.add(selected.index);
+        }
+        assert.deepEqual([...seen].sort(),[...allowed].map(Number).flatMap(n=>[n,n+4,n+8,n+12]).sort());
+      }
+    }
+    const s={...progress(),reviews:{88:{due:108}},skillWins:{89:[0,4,6]}};
+    const g=grade({clauses:0});
+    assert.ok([1,5,9,13].includes(pick(g,s,101,plan).index));
+    s.skillWins[89]=[4,5,6];
+    assert.equal(pick(g,s,101,plan),null);
+    const day=index=>[60,89,64].map(id=>({id,index:id===89?index:0,correct:true,hintUsed:false}));
+    const follow={...progress(),reviews:{88:{due:108}},days:[101,102],logs:{101:day(1),102:day(2)}};
+    // A newer rule question must not displace the earlier clause-count check.
+    assert.ok([5,9,13].includes(pick(g,follow,104,plan).index));
+    assert.equal(recent(g,items[2],follow,104),89);
+    follow.logs[101]=day(3);
+    assert.equal(recent(g,items[2],follow,104),null);
+  }finally{window.GuestNetworks=original;}
 });
 
 test('clause identification and rule construction do not share recall credit',()=>{
