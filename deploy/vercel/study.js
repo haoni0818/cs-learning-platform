@@ -1484,6 +1484,14 @@
     const paused=state.sessions.daily;
     const rows=done&&recapRows(today);
     const size=paused?.ids.length||(done?rows?.length??3:plan.ids.length);
+    // The last check earns the day before the learner leaves its feedback.
+    // Older rounds without an exact item can still open the results safely.
+    const last=paused?.history?.[size-1]??rows?.[size-1];
+    const reviewLast=done&&paused?.pos===size-1&&paused.results.length===size&&
+      typeof last?.correct==='boolean'&&last.correct===paused.results[paused.pos]&&
+      last.id===paused.ids[paused.pos]&&Number.isInteger(paused.item)&&
+      last.index===paused.item&&!!skillFor(last.id)?.items[last.index];
+    const pausedLabel=reviewLast?'Review last answer':'See results';
     const count=Number(done)+Number(card.done);
     const missed=rows?rows.filter(row=>!row.correct):[];
     const other=rows&&rows.find(row=>!inCourse(scope,row.id));
@@ -1491,8 +1499,8 @@
     const dailyGo=()=>{
       if(!size)return choosePractice();
       if(done){
-        if(state.sessions.daily?.results.length===size){
-          state.sessions.daily.pos=size;
+        if(state.sessions.daily===paused&&paused?.results.length===size){
+          if(!reviewLast)paused.pos=size;
           return start('daily');
         }
         return openDay(today,left?'fix':'daily');
@@ -1503,11 +1511,11 @@
     const box=add(app,'section','today-done-links');
     box.setAttribute('aria-label','Completed today');
     if(done){
-      const label=paused?'See results':other?'View answers':
+      const label=paused?pausedLabel:other?'View answers':
         left?'Retry '+left+' missed question'+(left===1?'':'s'):'View answers';
       const b=button(box,'goal-link',label,()=>today===day()?dailyGo():home());
       b.dataset.goal='daily';
-      b.setAttribute('aria-label','Daily three, complete. '+label);
+      b.setAttribute('aria-label',(size<3?'Daily practice':'Daily three')+', complete. '+label);
       if(window.EvidenceSignal){
         window.EvidenceSignal.dailySummary(box,{
           firstTry:rows?rows.filter(r=>r.correct).length:0,
@@ -1522,7 +1530,7 @@
     }
     if(count===2){
       const dailyText=left?'Retry '+left+' missed questions':'Complete';
-      dailyReview=left||paused?()=>({label:paused?'See results':'Retry today’s mistakes',
+      dailyReview=left||paused?()=>({label:paused?pausedLabel:'Retry today’s mistakes',
         note:(size<3?'Daily practice':'Daily three')+' · '+dailyText,
         go:()=>today===day()?dailyGo():home()})
         :optionalReview(box,today,box.querySelector('.goal-link'));
@@ -2426,10 +2434,14 @@
       coach.focusFeedback(block);
     }
     if(results.length>pos){
-      // An old session may have no coaching record. Never reconstruct or
-      // imply a previous answer from a stored category.
+      // Only an exact, in-memory attempt can supply the student's response.
+      // After reload, the saved repair may guide the explanation but cannot
+      // tell us what the student typed.
+      const attempt=slot==='daily'?dailyAnswers.get(session)?.[pos]:null;
+      const response=attempt&&attempt.id===id&&attempt.index===index&&attempt.correct===results[pos]
+        ?attempt.answer:undefined;
       const savedMiss=state.skillMisses?.[id]?.find(m=>m?.index===index&&!m.corrected);
-      feedback(undefined,savedMiss?.repair);return;
+      feedback(response,savedMiss?.repair);return;
     }
     if(peer)add(question,'span','review-context','One question · No result is sent back.');
     else if(follow)add(question,'span','review-context',scheduled?'New question · Your submission stays unchanged':'Practice only · Schedule unchanged');
