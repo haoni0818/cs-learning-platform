@@ -7,7 +7,7 @@ const path=require('node:path');
 const vm=require('node:vm');
 const window={WeekOne:{items:[]}};
 const source=file=>readFileSync(path.join(__dirname,'..',file),'utf8');
-for(const file of ['paper-focus','recall','transfer','clean-profile']){
+for(const file of ['paper-focus','recall','transfer','clean-profile','review-progress']){
   vm.runInNewContext(source('deploy/vercel/'+file+'.js'),{window});
 }
 window.GuestNetworks={topics:[]};
@@ -155,6 +155,37 @@ test('Mistakes names the actual operation and keeps it when practising after the
     }
   }
 });
+test('a corrected trace keeps its structure when the next practice pick would switch it',()=>{
+  const id=232,kinds=['queue','stack','queue','stack','stack','stack','queue','queue'];
+  const traceKind=(skill,i)=>skill===id?kinds[i]:undefined;
+  const scope={GuestNetworks:{traceKind},GuestRecall:{
+    size:()=>kinds.length,wins:()=>[],pick:(_,id,day)=>day%kinds.length,
+    sameOperation:(skill,a,b)=>traceKind(skill,a)===traceKind(skill,b)
+  }};
+  vm.runInNewContext(source('deploy/vercel/paper-focus.js'),{window:scope});
+  const {variantLabel,practice}=scope.PaperFocus;
+  for(const index of [0,1]){
+    const label=index===0?'Queue operations':'Stack operations';
+    const state={recent:{[id]:index},skillMisses:{[id]:[{index,corrected:true}]}};
+    assert.equal(variantLabel(id,index),label);
+    for(let day=0;day<kinds.length;day++){
+      const next=practice(state,id,index,day);
+      assert.notEqual(next,index);
+      assert.equal(variantLabel(id,next),label);
+    }
+  }
+  assert.equal(variantLabel(id,8),undefined);
+  assert.equal(plan.variantLabel(id,0),undefined);
+});
+
+test('mastering eight-bit BCD does not label the first decoding check as mastered',()=>{
+  const state={};
+  for(const i of [0,1,2])window.GuestRecall.assess(state,3,i,true,false);
+  window.GuestRecall.assess(state,3,16,true,false);
+  assert.equal(window.ReviewProgress.mastery(state,3,16),undefined);
+  assert.match(window.ReviewProgress.mastery(state,3,1),/^Mastered/);
+});
+
 test('older returns without a skill use only provable losses, without modifying past records',()=>{
   const gap={id:'9618_s24_13_q1',mark:3,max:9};
   const status={version:1,returnedDay:100,gaps:[gap]};

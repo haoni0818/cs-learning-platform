@@ -2325,10 +2325,8 @@
       }
       const existing=reviewFor(id);
       if(assessed&&right&&session.hintUsed===false){
-        const n=recall.wins(state,id).length;
-        if(n)add(block,'small','review-note mastery-note',n===recall.target?
-          'Mastered · This skill leaves mixed practice. You can still choose it yourself.':
-          'Skill progress: '+n+' of '+recall.target+' different questions correct first try, no hints');
+        const progress=window.ReviewProgress.mastery(state,id,index);
+        if(progress)add(block,'small','review-note mastery-note',progress);
       }
       if(peer){
         if(!right)add(block,'small','review-note',persistent?'Added to Mistakes · Your score stays private.':'Practice only · No profile saved');

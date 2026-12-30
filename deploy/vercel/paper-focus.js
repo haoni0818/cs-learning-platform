@@ -40,8 +40,13 @@ window.PaperFocus=(()=>{
     5:['Write 8-bit two’s complement','Write 12-bit two’s complement'],
     6:['Read signed 8-bit values','Read positive 12-bit values','Read negative 12-bit values']
   };
-  const variantLabel=(id,index)=>skill(id)&&labels[id]&&Number.isInteger(index)&&index>=0&&index<window.GuestRecall.size(id)?
-    labels[id][index<16?0:1+Math.floor((index-16)/4)]:undefined;
+  function variantLabel(id,index){
+    const kind=window.GuestNetworks?.traceKind?.(id,index);
+    if(kind==='stack')return 'Stack operations';
+    if(kind==='queue')return 'Queue operations';
+    if(skill(id)&&labels[id]&&Number.isInteger(index)&&index>=0&&index<window.GuestRecall.size(id))
+      return labels[id][index<16?0:1+Math.floor((index-16)/4)];
+  }
   // An optional practice button can outlive the schedule. Honour the
   // operation named on the button even after the last scheduled review.
   function practice(state,id,index,today){
