@@ -73,7 +73,7 @@ window.WeeklyEditor=(()=>{
       label.setAttribute('role','status');
       const valid=value=>window.Weekly.answers({questions:[task.prompt]},[value])&&!P.unfinished(task,value);
       const writable=()=>active()&&!saving&&!running&&!input.disabled&&!input.readOnly;
-      let attempted=false,started=false,separate=false,relink=false,notice='',copy,compare,undo;
+      let attempted=false,started=false,separate=false,relink=false,notice='',copy,compare,undo,checkedHere;
       const read=()=>pythonProgress.read?.(original);
       // This marker lives only on a pending device draft. A second tab can
       // write the exact same text while waiting for a different receipt.
@@ -168,6 +168,7 @@ window.WeeklyEditor=(()=>{
         refresh();
       }
       function edited(){
+        checkedHere=undefined;
         started=true;
         if(undo)undo.hidden=true;
         if(copy)copy.textContent=input.value||'Empty';
@@ -203,11 +204,26 @@ window.WeeklyEditor=(()=>{
           pythonProgress.attempt?.(original);
         }
         const entry=pythonProgress.read?.(original);
-        const progress=entry?.best?'Best '+entry.best+' / '+original.tests.length+' checks passed':entry?.attempted?'Attempted':'';
+        // The all-time best may belong to other code, including a separate
+        // practice copy. Only an exact source match can label this answer.
+        const total=original.tests.length;
+        const n=checkedHere?.source===input.value?checkedHere.count:
+          entry?.source===input.value?entry?.checked:undefined;
+        const current=Number.isInteger(n)&&n>=0&&n<=total;
+        const progress=current?'This draft · '+n+' / '+total+' checks passed'+
+          (entry?.best>n?' · Best '+entry.best+' / '+total:''):
+          entry?.best?(entry.source===input.value?'Draft not checked · ':'')+'Previous best '+entry.best+' / '+total:
+          entry?.attempted?'Attempted':'';
         row.hidden=!(notice||progress);
         label.textContent=[notice,progress&&'Paper 4 practice · '+progress].filter(Boolean).join(' ');
       }
-      return {refresh,resume,edited,confirm,record:(count,source)=>pythonProgress.record?.(original,count,source)};
+      function record(count,source){
+        // A separately edited answer can earn a result here without
+        // replacing the other draft or attaching a score to its source.
+        checkedHere={count,source};
+        pythonProgress.record?.(original,count,source);
+      }
+      return {refresh,resume,edited,confirm,record};
     }
     function mount(host,input,task,signal=()=>{},context){
       const coach=window.CodeCoach;

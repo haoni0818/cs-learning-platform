@@ -30,6 +30,13 @@ window.OOPPractice=(()=>{
   // One profile and one canonical task, regardless of the entry point.
   // Only numeric results go to the progress snapshot. The source and the
   // last common homework draft stay in the existing browser workspace.
+  const hasDraft=(t,x)=>x.attempted&&x.source?.trim()&&x.source.trim()!==t.starter.trim();
+  function unfinished(t,x){
+    if(!hasDraft(t,x)||x.checked===t.tests.length)return false;
+    // An unedited account draft can still be a different version from
+    // the one that earned the best score. Legacy bests have no such link.
+    return x.checked!=null||!!x.edited||!!x.anchor||x.best!==t.tests.length;
+  }
   function library(base,{state={},saveProgress=()=>{},live=()=>true}={}){
     const key=t=>base+':python:v1:'+t.id;
     const valid=(t,n)=>Number.isInteger(n)&&n>=0&&n<=t.tests.length;
@@ -127,9 +134,7 @@ window.OOPPractice=(()=>{
     function last(){
       // No timestamps on legacy drafts. Only infer a next task from an
       // undated draft when there is exactly one unfinished candidate.
-      const pending=tasks.map(task=>({task,x:read(task)})).filter(({task,x})=>
-        x.attempted&&changed(task,x.source)&&x.checked!==task.tests.length&&
-        !(x.checked==null&&!x.edited&&x.best===task.tests.length))
+      const pending=tasks.map(task=>({task,x:read(task)})).filter(({task,x})=>unfinished(task,x))
         .sort((a,b)=>b.x.edited-a.x.edited);
       if(pending.length===1||pending[0]?.x.edited)return pending[0].task;
     }
@@ -233,11 +238,12 @@ window.OOPPractice=(()=>{
     const words=add(row,'div','');
     add(words,'small','','Paper 4 · Python');
     if(tasks.includes(recent)){
-      const {history,best}=progress.read(recent);
+      const entry=progress.read(recent),{history,best,checked}=entry;
       const latest=history?.at(-1);
       const checks=Number.isInteger(latest)?latest:best||null;
       add(words,'h2','',recent.title);
-      add(words,'p','',checks===null?'Draft saved on this device':
+      add(words,'p','',Number.isInteger(checked)?'This draft · '+checked+' of '+recent.tests.length+' passed':
+        checks===null?'Draft saved on this device':entry.edited||entry.anchor?'Draft not checked':
         (Number.isInteger(latest)?'Last check':'Best result')+' · '+checks+' of '+recent.tests.length+' passed');
       const actions=add(row,'div','oop-resume-actions');
       button(actions,'oop-all','All tasks',()=>open());
@@ -246,7 +252,7 @@ window.OOPPractice=(()=>{
     }
     const done=tasks.filter(t=>progress.read(t).best===t.tests.length);
     add(words,'h2','',groups.size>1?'OOP, algorithms and files':'Object-oriented programming');
-    add(words,'p','',done.length+' / '+tasks.length+' passed');
+    add(words,'p','',done.length+' / '+tasks.length+' passed at least once');
     button(row,'secondary','Choose a task',()=>open());
   }
   function render(host,id,{add,button,storageKey,open,back,pythonProgress}){
@@ -267,13 +273,15 @@ window.OOPPractice=(()=>{
         add(list,'h2','',group);
         for(const t of items){
           const row=button(list,'oop-row','',()=>open(t.id));
-          const {source,best,attempted}=read(t);
+          const entry=read(t),{source,best,attempted,checked}=entry;
           add(row,'span','oop-number',String(tasks.indexOf(t)+1).padStart(2,'0'));
           const name=add(row,'span','');
           add(name,'strong','',t.title);
           add(name,'small','',t.skill);
           if(t===recent)row.setAttribute('aria-current','step');
-          add(row,'span','oop-progress',t===recent?'Continue':best===t.tests.length?'Passed':best?best+' / '+t.tests.length:attempted||source!==t.starter?'Resume':'Start');
+          add(row,'span','oop-progress',t===recent?'Continue':
+            checked===t.tests.length?'Passed':Number.isInteger(checked)?checked+' / '+t.tests.length:
+            unfinished(t,entry)?'Resume':best?'Best '+best+' / '+t.tests.length:attempted||source!==t.starter?'Resume':'Start');
         }
       }
       return;
@@ -289,11 +297,14 @@ window.OOPPractice=(()=>{
     const recent=add(prompt,'details','oop-hint');
     add(recent,'summary','','Recent checks');
     const scores=add(recent,'ol','');
-    function showBest(){
+    function showBest(editing=false){
       const x=read(task);
       progress.hidden=!x.attempted;
-      progress.textContent=(!x.best&&!x.history.length?'Started':'Best '+x.best+' / '+task.tests.length+' checks passed')+
-        (x.history.length?' · Last '+x.history.at(-1)+' / '+task.tests.length:'');
+      const checked=current.source===x.source?x.checked:undefined;
+      progress.textContent=(Number.isInteger(checked)?'This draft · '+checked+' / '+task.tests.length+' checks passed':
+        x.history.length||x.best?'Draft not checked':'Started')+
+        (x.best>0&&x.best!==checked?' · Best '+x.best+' / '+task.tests.length:'');
+      if(editing)return;
       recent.hidden=x.history.length<2;
       scores.replaceChildren();
       for(const [i,n] of x.history.slice().reverse().entries())
@@ -365,7 +376,7 @@ window.OOPPractice=(()=>{
     function changed(){
       finishRestore('This device only');
       current.source=input.value;
-      lines();update();report.replaceChildren();
+      lines();update();report.replaceChildren();showBest(true);
     }
     function align(){
       numbers.scrollTop=input.scrollTop;

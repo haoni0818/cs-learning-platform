@@ -59,7 +59,7 @@ test('a new answer resumes the current draft with its cursor and sends ordinary 
   assert.equal(input.selectionStart,3);
   assert.deepEqual(events,['input',['edit',state.source,key,3],'attempt']);
   assert.ok(!find('Use practice code'));
-  assert.ok(find('Resumed your latest Paper 4 draft. Paper 4 practice · Best 5 / 5 checks passed'));
+  assert.ok(find('Resumed your latest Paper 4 draft. Paper 4 practice · Draft not checked · Previous best 5 / 5'));
   input.value='';input.selectionStart=0;input.oninput();editor.resume();
   assert.deepEqual(events.at(-1),['edit','',key,0]);
   assert.equal(input.value,'');
@@ -215,6 +215,33 @@ test('only exact Paper 4 tasks get a link and only valid, non-starter code can b
   }
 });
 
+test('the visible homework result follows exact code through edits, checks, and reopen',async()=>{
+  const cache=new Map(),localStorage={getItem:k=>cache.get(k),setItem:(k,v)=>cache.set(k,v)};
+  const open=answer=>fixture('constructor',{},answer,false,{firstDraft:true},window=>{
+    vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../deploy/vercel/oop.js'),'utf8'),{window,localStorage});
+    return window.OOPPractice.library('fixture');
+  });
+  const rows=n=>Array.from({length:5},(_,i)=>({ok:i<n}));
+  const f=open('print(1)');
+  await f.check(rows(5));
+  assert.ok(f.find('Paper 4 practice · This draft · 5 / 5 checks passed'));
+  f.input.value='print(2)';f.input.oninput();
+  assert.ok(f.find('Paper 4 practice · Draft not checked · Previous best 5 / 5'));
+  f.editor.confirm(['print(2)']);
+  for(const n of [1,0]){
+    await f.check(rows(n));
+    const result='Paper 4 practice · This draft · '+n+' / 5 checks passed · Best 5 / 5';
+    assert.ok(f.find(result));
+    assert.ok(open('print(2)').find(result));
+    const other=open('print(3)');
+    assert.ok(other.find('Compare drafts'));
+    assert.ok(!other.find(result));
+    await other.check(rows(2));
+    assert.ok(other.find('Your homework and Paper 4 drafts differ. Both are safe. Paper 4 practice · This draft · 2 / 5 checks passed · Best 5 / 5'));
+    assert.ok(open('print(2)').find(result));
+  }
+});
+
 test('existing work and completed local checks update practice without touching homework grades',async()=>{
   const {find,events,check,input,window}=fixture('collision',{source:'print(1)'},'print(3)');
   assert.deepEqual(events,['attempt',['observe','print(3)',key]]);
@@ -225,7 +252,7 @@ test('existing work and completed local checks update practice without touching 
   await find('Run code').onclick();
   assert.deepEqual(events,['attempt',['observe','print(3)',key]]);
   await check(rows);
-  assert.ok(find('Paper 4 practice · Best 3 / 5 checks passed'));
+  assert.ok(find('Paper 4 practice · This draft · 3 / 5 checks passed'));
   const passed=rows.map(()=>({ok:true}));
   await check(passed);
   assert.deepEqual(events.slice(-2),[[3,'print(3)'],[5,'print(3)']]);

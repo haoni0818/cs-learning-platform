@@ -60,8 +60,19 @@ function editor(){
     if(failed)reject(Error('offline'));else resolve({book:'print(7)'});
     await new Promise(done=>setImmediate(done));
   };
-  return {book,p,runs,finish,timeout:()=>late(),input:find('oop-input'),run:find('oop-run'),check:find('primary')};
+  return {book,p,runs,finish,timeout:()=>late(),input:find('oop-input'),run:find('oop-run'),check:find('primary'),
+    progress:find('oop-note')};
 }
+
+test('an edit immediately removes a previous pass from the active draft label',async()=>{
+  const ui=editor();
+  await ui.finish();
+  ui.p.record(ui.book,5,ui.input.value);
+  ui.input.oninput();
+  assert.equal(ui.progress.textContent,'This draft · 5 / 5 checks passed');
+  ui.input.value='print(3)';ui.input.oninput();
+  assert.equal(ui.progress.textContent,'Draft not checked · Best 5 / 5');
+});
 
 test('an immediate check waits for the linked answer and never marks the starter',async()=>{
   const ui=editor();
@@ -193,6 +204,26 @@ test('continue uses the most recent unfinished task, and results belong to the c
   assert.equal(store('another').last(),undefined);
   a.edit(book,book.starter);
   assert.equal(a.last(),undefined);
+});
+
+test('a new account draft after a pass is resumable even without a local edit timestamp',async()=>{
+  const {cache,window,store,book}=setup(),p=store('one');
+  let bookCode='print(1)';
+  window.ClassCloud={g12:true,g12Work:()=>({pythonDrafts:async()=>({book:bookCode})})};
+  await p.restore(book);
+  p.record(book,5,bookCode);
+  assert.equal(p.last(),undefined);
+  bookCode='print(2)';
+  await p.restore(book);
+  assert.equal(p.read(book).source,bookCode);
+  assert.equal(p.read(book).checked,undefined);
+  assert.equal(p.read(book).best,5);
+  assert.equal(p.read(book).edited,0);
+  assert.equal(store('one').last(),book);
+  p.record(book,5,bookCode);
+  assert.equal(p.last(),undefined);
+  cache.set('legacy:python:v1:constructor',JSON.stringify({source:bookCode,best:5}));
+  assert.equal(store('legacy').last(),undefined);
 });
 
 test('another tab cannot advance an unconfirmed answer with an earlier account copy',async()=>{
