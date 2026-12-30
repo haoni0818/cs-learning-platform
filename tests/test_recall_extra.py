@@ -1,6 +1,6 @@
 """An on-demand variant cannot consume or expose a scheduled review."""
 import unittest
-from datetime import date, timedelta
+from datetime import date
 from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
@@ -30,7 +30,9 @@ class ExtraPractice(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(recall.HTTPException) as denied:
                 await recall._practice(db,"school","peer",topic,4,nonce,original.answer)
             self.assertEqual(denied.exception.status_code,409)
-            db.fetchval.return_value = today+timedelta(days=1)
+            # Natural-week schedule: extra practice stays open until the
+            # check falls due on the next week's Monday (2026-12-21).
+            db.fetchval.return_value = recall._due(today, 0)
             for params in [(),(nonce,original.answer)]:
                 with self.assertRaises(recall.HTTPException) as stale:
                     await recall._practice(*args,*params)

@@ -65,7 +65,10 @@ class FollowUpItems(unittest.TestCase):
         history = defaultdict(list, chapter=base+[mixed], recall=[prior], issued=[dict(variant=0)],
                               daily=[dict(day=day, variant=daily, correct=False, request_id=uuid4())])
         avoid = recall._previous(*owner, topic, 0, dict(mixed, source="chapter"), prior)
-        reserved, _ = recall._scheduled(*owner, topic, 0, day+timedelta(days=4), avoid)
+        # Natural-week schedule: the reserved check falls due the Monday
+        # after the prior review's week, not a fixed interval later.
+        due = recall._due(prior["review_day"], prior["stage"])
+        reserved, _ = recall._scheduled(*owner, topic, 0, due, avoid)
         with patch.object(checks, "_choose", wraps=checks._choose) as choose:
             checks._select(*owner, 1, 0, prior["review_day"], history)
         seen, recent = choose.call_args.args[-2:]

@@ -39,6 +39,7 @@ window.RouteTitles = (() => {
     marking: 'Marking',
     bank: 'Question bank',
     insights: 'Class insights',
+    verification: 'Verification',
     transfer: 'New questions',
     'daily-review': 'Daily three'
   };

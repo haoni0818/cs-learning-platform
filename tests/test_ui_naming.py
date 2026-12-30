@@ -25,7 +25,7 @@ EXPECTED_ROUTES = {
     "chapter1-papers", "chapter2-papers", "papers", "answers", "community",
     "achievements", "creator", "impact", "relay", "checkpoint", "timed",
     "daily", "daily-history", "quick-check", "materials", "class",
-    "chapter-class", "marking", "bank", "insights", "transfer",
+    "chapter-class", "marking", "bank", "insights", "verification", "transfer",
     "daily-review",
 }
 # Hash-looking literals that are not page routes: the preview/invite

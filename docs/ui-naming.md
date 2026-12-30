@@ -68,6 +68,7 @@ Rules:
 | Class list and progress | Class progress | G11 (nav label shows the class) | `#class` |
 | Class practice | Class practice | — | `#chapter-class` |
 | Class insights | Class insights | Insights (route key only) | `#insights` |
+| Verification queue | Verification | — | `#verification` |
 | Transfer checks | New questions | Transfer (route key only) | `#transfer` |
 | Daily review | Daily three | Daily review (route key only) | `#daily-review` |
 | Community moderation | Moderation | — | `#community` (teacher) |
