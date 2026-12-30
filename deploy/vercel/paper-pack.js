@@ -11,7 +11,7 @@ window.PaperPack=(()=>{
   const valid=(ok,msg='Choose a valid paper JSON file from your teacher.')=>{
     if(!ok)throw Error(msg);
   };
-  const formatTime=iso=>new Date(iso).toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short'});
+  const formatTime=iso=>new Date(iso).toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Shanghai'});
   const timestamp=v=>typeof v==='string' && Number.isFinite(Date.parse(v)) && new Date(v).toISOString()===v;
   const field=v=>typeof v==='string' && v.length<=maxAnswer && !/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(v);
   const attempted=text=>!!text.replace(/\((?:[a-d]|i{1,3})\)/g,'').trim();
