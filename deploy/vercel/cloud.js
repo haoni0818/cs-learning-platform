@@ -117,7 +117,8 @@ window.ClassCloud=(()=>{
   }
   function remember(a){
     if(a.device)return seal(a);
-    sessionStorage.setItem(tabKey(a.role),JSON.stringify(a));
+    try{sessionStorage.setItem(tabKey(a.role),JSON.stringify(a));}
+    catch{throw Error('Browser storage is unavailable in this tab. Allow site storage, then sign in again.');}
   }
   function watchExpiry(){
     clearTimeout(expiry);

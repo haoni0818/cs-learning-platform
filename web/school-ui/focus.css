@@ -106,7 +106,7 @@ body:has(#jump:not([hidden])) #fb-dock{bottom:78px}
 .fb-dots span[data-blocks="2"]{background:#79cfa6}
 .fb-dots span[data-blocks="3"]{background:#2f9e78}
 .fb-dots span[data-blocks="4"]{background:var(--fb-green)}
-@media(prefers-reduced-motion:reduce){.fb-arc{transition:none}}
+@media(prefers-reduced-motion:reduce){.fb-arc,.fb-toggle,.fb-primary{transition:none}.fb-toggle:hover,.fb-toggle:active,.fb-primary:hover,.fb-primary:active{transform:none}}
 
 @media(max-width:760px){
   #fb-dock{right:12px;bottom:calc(var(--mn-height, 56px) + 14px)}

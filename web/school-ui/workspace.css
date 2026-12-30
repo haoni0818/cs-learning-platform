@@ -359,3 +359,4 @@ time{font-size:12px;color:var(--muted)}
   #question .mode-switch button{padding-inline:3px;font-size:11px}
   #question-flag{width:34px}
 }
+@media(pointer:coarse){#answer{font-size:16px}}

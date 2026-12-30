@@ -44,4 +44,4 @@ def run():
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--output',type=Path);args=p.parse_args();result=run();raw=json.dumps(result,indent=2)+'\n';print(raw,end='')
     if args.output:
-        with args.output.open('x') as f:f.write(raw)
+        with args.output.open('x',encoding='utf-8') as f:f.write(raw)

@@ -314,13 +314,15 @@ def import_all(src, revisions, out):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--chapter', type=int)
+    ap.add_argument('--chapter', type=int, choices=range(1,21), metavar='1-20')
     ap.add_argument('--docx')
     ap.add_argument('--all', action='store_true', help='import Ch1-20')
     ap.add_argument('--src', help='notes folder for --all')
     ap.add_argument('--revisions', required=True)
     ap.add_argument('--out', default='notes_data')
     args = ap.parse_args()
+    if not args.all and (args.chapter is None or not args.docx):
+        ap.error('--chapter and --docx are required unless --all is given')
     revisions = json.loads(Path(args.revisions).read_text('utf-8'))
     if args.all:
         for row in import_all(args.src, revisions, args.out):
