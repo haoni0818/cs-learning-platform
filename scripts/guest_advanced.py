@@ -12,17 +12,56 @@ from g12_programming_feedback import FEEDBACK as ORIGINAL_PROGRAMMING
 import g12_variants_oop
 import g12_variants_logic
 import g12_variants_assembly
+import theory13
+import theory14
+import theory15
+import theory16
+import theory17
+import theory18
 from scripts.guest_networks import network_topics
 
 PARALLELS = tuple(((m.VARIANTS, m.HINTS), *m.ROUNDS)
                   for m in (g12_variants_oop, g12_variants_logic, g12_variants_assembly))
-PROGRAMMING = ORIGINAL_PROGRAMMING | {
-    (topic, skill, i): feedback
-    for topic, rounds in enumerate(PARALLELS)
-    for batch, (variants, _) in enumerate(rounds, 1)
-    for skill, rows in enumerate(variants)
-    for i, (_, feedback) in enumerate(rows, 4 * batch)
-}
+
+
+def _theory_rounds(chapter, examples):
+    # Authors group examples by operation. Store the first new example for
+    # each operation at indices 4..7, the second at 8..11, then 12..15.
+    ids = range(4 * (chapter + 2), 4 * (chapter + 2) + 3)
+    if set(ids) != set(examples):
+        raise ValueError(f"Unexpected skills for chapter {chapter}")
+    rounds = [([], []) for _ in range(3)]
+    for skill in ids:
+        if len(examples[skill]) != 4:
+            raise ValueError(f"Expected four operations for skill {skill}")
+        for entries, hints in rounds:
+            entries.append([])
+            hints.append([])
+        for group in examples[skill]:
+            for (entries, hints), row in zip(rounds, group, strict=True):
+                prompt, answer, b, c, hint, why, alt, tip_b, tip_c, check, right, wrong, reason = row
+                advice = ({b: tip_b, c: tip_c}, check, right, wrong, reason)
+                entries[-1].append(((prompt, answer, b, c, hint, why), advice))
+                hints[-1].append(alt)
+    return rounds
+
+
+THEORY_ROUNDS = tuple(_theory_rounds(ch, m.EXAMPLES) for ch, m in enumerate(
+    (theory13, theory14, theory15, theory16, theory17, theory18), 13))
+
+
+def _extra_feedback(parallels, start):
+    return {
+        (topic, skill, i): feedback
+        for topic, rounds in enumerate(parallels, start)
+        for batch, (variants, _) in enumerate(rounds, 1)
+        for skill, rows in enumerate(variants)
+        for i, (_, feedback) in enumerate(rows, 4 * batch)
+    }
+
+
+PROGRAMMING = ORIGINAL_PROGRAMMING | _extra_feedback(PARALLELS, 0)
+THEORY = PAPER_3_FIRST | PAPER_3_LAST | _extra_feedback(THEORY_ROUNDS, 13)
 
 
 def _choice(entry, key, rng, seen):
@@ -61,7 +100,7 @@ def paper_three():
     result = _choice_topics(FIRST + LAST, "paper-3-v1", 13)
     if len(result) != 6:
         raise ValueError("Expected chapters 13 to 18")
-    return result
+    return _extend(result, THEORY_ROUNDS, "theory")
 
 
 def programming():
@@ -70,16 +109,20 @@ def programming():
     result = _choice_topics(TOPICS, "g12-programming-v1", 0)
     if [t["name"] for t in result] != ["Python OOP", "Declarative programming", "Assembly language"]:
         raise ValueError("Programming topic order must match the homework skill IDs")
+    return _extend(result, PARALLELS, "programming")
+
+
+def _extend(result, parallels, seed):
     # Generate the published four first. Their order, options and feedback keys
     # are persisted in profiles and shared links. A parallel tests the same
     # operation with new inputs and a different correct answer position.
     seen = {item["prompt"] for t in result for skill in t["skills"] for item in skill["items"]}
-    for n, (topic, rounds) in enumerate(zip(result, PARALLELS, strict=True)):
+    for n, (topic, rounds) in enumerate(zip(result, parallels, strict=True)):
         if len(rounds) != 3:
-            raise ValueError("Each programming operation needs three independent follow-ups")
+            raise ValueError("Each operation needs three independent follow-ups")
         for batch, (variants, alternatives) in enumerate(rounds, 1):
             for s, (skill, rows, hints) in enumerate(zip(topic["skills"], variants, alternatives, strict=True)):
-                rng = Random(f"programming-parallel:{n}:{s}:{batch}")
+                rng = Random(f"{seed}-parallel:{n}:{s}:{batch}")
                 # Each operation uses all three positions. Keep the final
                 # distribution balanced, with no adjacent copies of a key.
                 offset = (1 if (n+s)%2 else -1) * batch
@@ -128,6 +171,6 @@ def public_topics():
     if len(seen) != sum(len(s["items"]) for t in topics for s in t["skills"]):
         raise ValueError("Duplicate choice question")
     _attach_checks(network, LAN | LINKS | WEB, 1, "check", seen)
-    _attach_checks(theory, PAPER_3_FIRST | PAPER_3_LAST, 13, "theory-check", seen)
+    _attach_checks(theory, THEORY, 13, "theory-check", seen)
     _attach_checks(code, PROGRAMMING, 0, "code-check", seen)
     return topics

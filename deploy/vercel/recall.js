@@ -56,8 +56,8 @@
   }
   function sameOperation(id,source,index){
     if(id>=24){
-      const operation=root.GuestNetworks?.programmingOperation?.(id,source);
-      if(operation!==undefined)return operation===root.GuestNetworks.programmingOperation(id,index);
+      const operation=root.GuestNetworks?.choiceOperation?.(id,source);
+      if(operation!==undefined)return operation===root.GuestNetworks.choiceOperation(id,index);
       const kind=root.GuestNetworks?.traceKind?.(id,source);
       return !kind||kind===root.GuestNetworks.traceKind(id,index);
     }

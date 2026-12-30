@@ -30,6 +30,12 @@ The examples below describe particular pages. Two variants in the same sitting c
 | Facts, rules and goals | 9618/31/M/J/24 Q8(a–c), pp. 8–9 | Keep argument order and case. Distinguish a fact from a rule and a goal. Line wrapping must leave the clause terminator visible. |
 | Assembly instructions | 9618/11/O/N/23 Q8(b), p. 13, 9618/12/O/N/24 Q8(a), pp. 12–13 and 9618/12/M/J/25 Q7(a), pp. 14–15 | Supply the instruction meanings and initial state needed for the step. Separate addresses from contents. Ask for a named register, memory location or control-flow decision. |
 | Karnaugh map | 9618/32/M/J/24 Q6(c)(i), p. 8 | Show the Boolean expression, axis names and Gray code headings. Use the variable order of the problem. Keep the solution separate. |
+| File access | 9618/31/M/J/24 Q4(a–b), p. 4 | Distinguish how records are stored from how they are read. Specify the ordering and starting point. |
+| TCP/IP layers | 9618/31/M/J/24 Q2(a–c), p. 3 | State the direction of travel when asking for the order. Identify one function or protocol at a time. |
+| Processor design | 9618/31/M/J/24 Q11(a–c), p. 11 | Give the initial conditions for a pipeline trace. Keep instruction throughput separate from the time for one instruction. |
+| Syntax and grammar | 9618/31/M/J/25 Q7, pp. 8–9 | Specify the permitted characters, their order and which groups may repeat. Keep case and punctuation visible. |
+| Message security | 9618/31/M/J/26 Q8(a–b), p. 9 | Identify the sender, recipient and purpose before asking which key is used. |
+| Graphs and neural networks | 9618/31/M/J/25 Q10(a–b), p. 11 | Identify the meaning of each edge or layer. A weighted sum is a teaching exercise. Supply its rule and bias explicitly. |
 
 Seven-bit ASCII in an authored question stays seven bits wide. Do not add a bit to make two equal groups. Use proportional spacing for prose and tabular numerals with extra tracking for dense bit strings. Keep each operand on one line where it fits. A display gap must have no effect on marking or pasted leading zeros.
 
@@ -42,6 +48,8 @@ The paper references on the edited recall prompts identify the skill and respons
 The class build checks both the wording in `scripts/paper_card_exam.json` and the transformation in `deploy/vercel/paper-card-pack.js`. Recheck both the card face and the revealed answer before recording a changed fingerprint. Keep the original card IDs, the teacher's decisions and the original contribution intact.
 
 ## Practice behaviour
+
+Paper 3 theory spans 18 skills. Each skill keeps its four original prompts at indices 0–3. The three later groups repeat those operations in order with new examples. A wrong answer can lead to a short, unscored check. A later review must still test the original operation on a different example.
 
 - The public bank uses a stable skill ID for each operation. Three different examples correct without hints retire that skill from new mixed rounds. Existing verified review evidence can count. Opening a solution, repeating a credited example or rating a card adds no credit. A miss in a newly checked practice question reopens that skill. Students can also open **Mastered skills** themselves.
 - A short daily round records its actual size. A day without suitable questions earns no automatic check-in. Already started rounds, submitted papers, assigned follow-ups and their corrections retain their original identifiers.

@@ -17,13 +17,14 @@ for(const file of ['week-one','transfer','recall','paper-focus','challenge','cle
   vm.runInNewContext(source(file),{window});
 const {GuestNetworks:net,GuestRecall:recall,PeerQuestion:peer,PaperFocus:focus,CleanProfile:profile}=window;
 const topics=Array(6).concat(net.topics);
-const ids=[84,85,86,88,89,90,92,93,94];
+const ids=[60,61,62,64,65,66,68,69,70,72,73,74,76,77,78,80,81,82,84,85,86,88,89,90,92,93,94];
 
 test('the published and parallel prompts keep distinct links with two usable hints',()=>{
   for(const id of ids){
     assert.equal(net.variantCount(id),16);
     for(let index=0;index<16;index++){
-      assert.equal(net.programmingOperation(id,index),index%4);
+      assert.equal(net.choiceOperation(id,index),index%4);
+      assert.equal(net.programmingOperation(id,index),id>=84?index%4:undefined);
       const question=peer.get(topics,id,index,0);
       const alternatives=[0,4,8,12].map(n=>n+index%4).filter(n=>n!==index);
       assert.deepEqual([...peer.options(topics,id,index)],alternatives);
@@ -37,6 +38,8 @@ test('the published and parallel prompts keep distinct links with two usable hin
     }
     assert.equal(peer.parse(topics,'#challenge/2/'+id+'/16/1'),null);
   }
+  for(const [id,index] of [[58,0],[63,0],[69,-1],[82,16],[90,'3'],[96,0]])
+    assert.equal(net.choiceOperation(id,index),undefined);
   for(const [id,index] of [[60,1],[82,2],[87,1],[91,3],[95,0],[84,'0'],[84,-1],[84,16],[84,0.5]])
     assert.equal(net.programmingOperation(id,index),undefined);
 });
@@ -61,7 +64,7 @@ test('each miss can receive three different independent checks of the exact oper
 });
 
 test('a mixed Daily log, pinned questions and the current question survive profile cleaning',()=>{
-  const ids=[84,89,94],variants={84:4,89:10,94:15};
+  const ids=[60,74,94],variants={60:15,74:10,94:13};
   const rows=ids.map(id=>({id,index:variants[id],correct:false,scheduled:false}));
   const daily={day:101,ids,pos:1,results:[false],item:10,variants};
   const state={days:[100],logs:{100:rows},recent:variants,sessions:{daily},chapter:3};
