@@ -376,7 +376,10 @@ window.WeeklyStudent=(()=>{
             }[report?.status];
             if(text&&report.day>after){
               const date=new Date(report.day*86400000).toLocaleDateString('en-GB',{timeZone:'UTC',day:'numeric',month:'short'});
-              add(note,'strong','','Daily · '+date+' · '+text);
+              const good=report.status==='independent'||report.status==='retained';
+              note.className='wk-daily-result'+(good?' wk-independent':'');
+              add(note,'span','','Daily follow-up · '+date);
+              add(note,'strong','',text);
               note.hidden=false;
             }
           }
