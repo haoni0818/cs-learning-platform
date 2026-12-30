@@ -4,8 +4,8 @@ const test=require('node:test'),assert=require('node:assert/strict');
 const vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
 const fixture=require('./weekly_fixture');
 const read=name=>fs.readFileSync(path.join(__dirname,'../deploy/vercel/'+name+'.js'),'utf8');
-const source=read('cloud').replace('/*CLASS_WEEKS*/null',()=>read('weekly-cloud'));
-const root='https://firestore.googleapis.com/v1/projects/__PUBLIC_PROJECT__/databases/(default)/documents';
+const source=read('cloud').replace('/*CLASS_WEEKS*/null',()=>read('weekly-cloud')).replace('__PUBLIC_PROJECT__','weekly-test');
+const root='https://firestore.googleapis.com/v1/projects/weekly-test/databases/(default)/documents';
 const copy=x=>JSON.parse(JSON.stringify(x));
 const sample=(course='g11',week=2)=>({course,year:2026,week,title:'Example',questions:['Convert bytes','Pixel data'],
   maxima:[2,4],due:'2027-01-03',policy:'hints',open:true});
@@ -562,6 +562,104 @@ async function prepared(db){
   return {s,code,read:getVersion,age,question,teacher:teacher.api,learner:pupil.api};
 }
 const oneReply={answer:'123 bytes',working:'Divide bits by 8.',help:'none',stuck:false};
+
+async function checkTab(db){
+  const dom=mockDOM(),location=new URL('https://weekly-test.web.app/#weekly');
+  function storage(){
+    const data=new Map();
+    return {data,getItem:key=>data.get(key)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)};
+  }
+  const sessionStorage=storage(),localStorage=storage();
+  const user=await client(db,0,{location,sessionStorage,localStorage,crypto:require('node:crypto').webcrypto,document:dom.document});
+  user.cloud.persist(false);
+  const history={state:{homeworkChapter:2},replaceState(state){this.state=state;}};
+  Object.assign(user.ctx.window,{history,location,confirm:()=>true,addEventListener(){},removeEventListener(){}});
+  for(const part of ['weekly-python','weekly-student'])vm.runInContext(read(part),user.ctx);
+  const view=user.ctx.window.WeeklyStudent;
+  async function reload(){
+    view.stop();dom.root.replaceChildren();
+    await user.cloud.restore('student');
+    view.mount(dom.root,()=>{});
+    await settle();
+  }
+  const cached=()=>[...sessionStorage.data].find(([key])=>key.endsWith(':check-drafts'))?.[1];
+  return {...dom,...user,reload,view,history,cached,sessionStorage};
+}
+
+test('a signed tab resumes the exact pending check, asks for disclosure again and clears it on receipt',async()=>{
+  const db=fixture(),{teacher,s,read,age,code,question}=await prepared(db);
+  age(3);
+  const v=await read();
+  await teacher.issue(s,code,v,'day2',question(v,'day2'));
+  const tab=await checkTab(db);
+  await tab.reload();await tab.click('Open check →');
+  const count=db.log.length;
+  tab.change('textarea',0,' 123 bytes ');
+  tab.change('textarea',1,'step 1\nstep 2');
+  tab.change('select',0,'none');
+  assert.equal(db.log.length,count);
+  assert.equal(tab.view.prepareLeave(),true);
+  assert.ok(tab.cached());
+  assert.doesNotMatch(tab.cached(),/example-g11|synthetic|help|prompt/);
+  assert.doesNotMatch(JSON.stringify(tab.history.state),/bytes|step/);
+  await tab.reload();
+  assert.deepEqual(tab.nodes('textarea').map(x=>x.value),[' 123 bytes ','step 1\nstep 2']);
+  assert.equal(tab.nodes('select')[0].value,'');
+  await tab.click('Submit check');
+  assert.ok(tab.contains('Choose the AI use'));
+  await tab.click('‹ All weeks');
+  assert.deepEqual(copy(tab.history.state),{homeworkChapter:2});
+  await tab.reload();await tab.click('Resume check →');
+  tab.change('select',0,'none');
+  await tab.click('Submit check');
+  assert.ok(tab.contains('Check sent to your teacher'));
+  assert.equal(tab.cached(),undefined);
+  assert.equal((await read()).tasks.day2.reply.working,'step 1\nstep 2');
+});
+
+test('withdrawals, replaced prompts, different versions and sign-out cannot revive an earlier reply',async()=>{
+  const db=fixture(),tab=await checkTab(db),notes=tab.cloud.checkDrafts();
+  const t={sheet:'2026-w2',question:0,version:1,stage:'day2',prompt:'First prompt',stamp:'initial',state:'sent'};
+  notes.save(t,oneReply);
+  for(const patch of [{stage:'day7'},{sheet:'2026-w3'},{question:1},{version:2},{state:'answered'},
+    {state:'closed'},{stamp:'replaced',prompt:'Replacement'}])assert.equal(notes.get({...t,...patch}),undefined);
+  notes.reconcile([]);
+  assert.equal(tab.cached(),undefined);
+  notes.save(t,oneReply);
+  const write=tab.sessionStorage.setItem;
+  tab.sessionStorage.setItem=()=>{throw Error('Quota');};
+  assert.throws(()=>notes.save(t,{...oneReply,working:'A later change'}));
+  assert.equal(notes.get(t),undefined);
+  tab.sessionStorage.setItem=write;
+  notes.save(t,oneReply);
+  await tab.cloud.logout('student');
+  assert.equal(tab.cached(),undefined);
+  assert.throws(()=>notes.save(t,oneReply));
+  assert.equal((await client(db)).cloud.checkDrafts(),null);
+});
+
+test('a missing acknowledgement reopens the server receipt without resending or overwriting another answer',async()=>{
+  for(const changed of [false,true]){
+    const db=fixture(),{teacher,s,read,age,code,question,learner}=await prepared(db);
+    age(3);
+    const v=await read();
+    await teacher.issue(s,code,v,'day2',question(v,'day2'));
+    const tab=await checkTab(db);
+    await tab.reload();await tab.click('Open check →');
+    tab.change('textarea',0,changed?'Earlier local answer':oneReply.answer);
+    tab.change('textarea',1,oneReply.working);
+    // A response arrived at the server but the current tab never saw it.
+    await learner.answerTask((await learner.inbox())[0],oneReply);
+    db.log.length=0;
+    await tab.reload();
+    assert.ok(tab.contains('Check sent to your teacher')&&tab.contains(oneReply.answer));
+    assert.equal(tab.contains('Different draft in this tab'),changed);
+    assert.equal(tab.contains('Earlier local answer'),changed);
+    assert.equal(tab.nodes('textarea').length,0);
+    assert.equal(tab.cached(),undefined);
+    assert.ok(!db.log.some(key=>key.startsWith('WRITE ')));
+  }
+});
 test('Today requests only headers, rechecks after a draft or a submission and keeps answers out',async()=>{
   const db=fixture(),{s,pupil,teacher}=await lesson(db);
   const seen=[],fetch=pupil.ctx.fetch;
