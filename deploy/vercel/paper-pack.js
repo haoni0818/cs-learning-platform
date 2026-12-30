@@ -140,7 +140,7 @@ window.PaperPack=(()=>{
     return {base:draft.base,question:ids.indexOf(draft.current)+1,answered};
   }
 
-  function archive(pack,{profile,storageKey,cloud,due},versions=[],accountDraft=null) {
+  function archive(pack,{profile,storageKey,cloud,due,draftUnavailable},versions=[],accountDraft=null) {
     valid(typeof profile==='string' && code.test(profile) && typeof storageKey==='string' && storageKey.length,
       'Select a student or local profile before opening a paper.');
     const ids=pack.items.map(q=>q.id);
@@ -207,18 +207,26 @@ window.PaperPack=(()=>{
     }
     function save(state,replace=false){
       const text=JSON.stringify(inspect(cloud?{versions:[],draft:state.draft}:state));
+      const hadEdits=!atBaseline();
       unchanged();
       localStorage.setItem(key,text);
       previous=text;work=state;
       places?.updated(state.draft,replace);
-      rememberOrigin();
+      rememberOrigin(hadEdits);
     }
     // Store version metadata only. Timed papers must still show whatever is
     // queued for submission if removing a reset draft was interrupted.
-    function rememberOrigin(){
+    function rememberOrigin(hadEdits=false){
       if(!cloud)return;
       try{
         unchanged();
+        // Moving between questions also saves the position. A failed account
+        // read must not erase an earlier reset. For a new reset, omit the
+        // unverified stamp so a later account copy always needs comparison.
+        if(draftUnavailable&&!due&&!remote&&atBaseline()){
+          if(hadEdits)localStorage.setItem(origin,resetKey({base:work.versions.length}));
+          return;
+        }
         if(remote&&reviewed&&(work.draft||!due))localStorage.setItem(origin,(!due&&atBaseline()?resetKey(remote):'')+remote.stamp);
         else localStorage.removeItem(origin);
       }catch{/* The answer archive itself was already saved. */}
@@ -582,7 +590,7 @@ window.PaperPack=(()=>{
         (await decode(item)).close();
       }
       if(!anchor.isConnected)return;
-      const local=archive(data,{profile,storageKey,cloud,due},versions,copy);
+      const local=archive(data,{profile,storageKey,cloud,due,draftUnavailable},versions,copy);
       pack=data;book=local;
       current=Math.max(0,pack.items.findIndex(q=>q.id===book.current));
       if(showNotes)notebook?.open(true);
