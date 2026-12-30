@@ -176,7 +176,7 @@ def make_voice_router(student_dependency, *, context_loader=None):
         page = WEB / "school-voice.html"
         headers = {
             "Content-Security-Policy": (
-                "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; "
+                "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; "
                 "connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
             ),
             "Referrer-Policy": "no-referrer",
