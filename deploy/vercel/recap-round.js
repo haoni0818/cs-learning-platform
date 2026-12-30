@@ -140,7 +140,7 @@ window.RecapRound=(()=>{
         const result=results[slot];
         result.correct=correct;
         if(!retry){
-          result.first=correct&&!correction;
+          result.first=correct&&!correction&&!item.replay;
           if(!correct)missed.push(slot);
         }
         segments[slot].className=correct?'lit':'missed';
@@ -148,7 +148,7 @@ window.RecapRound=(()=>{
         form.remove();
         const feedback=add(stage,'div','feedback '+(correct?'yes':'no'));
         feedback.tabIndex=-1;
-        add(feedback,'strong','',correct?(retry?'Corrected':'Correct'):(retry?'Keep practising':'Try again at the end'));
+        add(feedback,'strong','',correct?(result.first?'Correct':'Corrected'):(retry?'Keep practising':'Try again at the end'));
         const key=add(feedback,'p','recap-round-answer fb-answer',(correct?'':'Correct answer · ')+item.choices[item.answer]);
         window.ExamLayout?.option(key,item.prompt);
         add(feedback,'p','recap-round-why fb-why',item.why);
