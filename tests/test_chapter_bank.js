@@ -166,7 +166,9 @@ test('a chapter miss keeps an in-flight daily variant and the existing error sou
 });
 
 test('all real chapter prompts map back to the same skill and variant, with no solution data',()=>{
-  const totals=[370,120,84,84,60,60,45,84,42,69,45,54,21,21,21,21,21,27,9,45];
+  // Original and expanded Chapter 1 releases share all earlier IDs.
+  const expanded=typeof window.PaperFocus.variantLabel==='function';
+  const totals=[expanded?398:370,120,84,84,60,60,45,84,42,69,45,54,21,21,21,21,21,27,9,45];
   const keys=new Set();
   for(const [i,total] of totals.entries()){
     const chapter=i+1,bank=build({topics,chapter,day});
@@ -181,8 +183,19 @@ test('all real chapter prompts map back to the same skill and variant, with no s
     assert.equal(picked.length,chapter===19?3:5);
     assert.equal(new Set(picked.map(row=>row.skill)).size,picked.length);
   }
-  assert.equal(keys.size,1303);
+  assert.equal(keys.size,totals.reduce((sum,n)=>sum+n,0));
   assert.equal(build({topics:topics.slice(0,6),chapter:20,day}).items.length,0);
+});
+
+test('a teacher-selected operation excludes the exact same question the Daily player will show',()=>{
+  const daily={ids:[0,1,3],pick:3,paper:'9618_w23_12_q3'};
+  const state={recent:{3:1}},bank=build({topics,state,chapter:1,day,daily});
+  const count=topics[0].skills[3].items.length;
+  const selected=window.PaperFocus.example(state,3,day,count,daily.paper);
+  if(count===24)assert.ok(selected>=16&&selected<20);
+  const reserved=bank.items.filter(q=>q.skill===3&&bank.exclude.includes(q.key));
+  assert.deepEqual(Array.from(reserved,q=>q.variant),[selected]);
+  assert.ok(!JSON.stringify(bank).includes(daily.paper));
 });
 
 test('normalise full prompts, keep all skill edges, and reserve identical wording across variants',()=>{

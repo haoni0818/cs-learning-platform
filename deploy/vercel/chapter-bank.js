@@ -63,11 +63,11 @@ window.ChapterBank=(()=>{
         if(today(Number(d)))mark(exclude,row?.id,row?.index);
       }
     }
-    function reserve(id,variant,teacher=false){
+    function reserve(id,variant,teacher=false,paper){
       const size=bank(id).length;
       if(!size)return;
       if(!index(variant)&&index(day)){
-        if(teacher)variant=window.PaperFocus?.example?.(state,id,day,size);
+        if(teacher)variant=window.PaperFocus?.example?.(state,id,day,size,paper);
         variant??=recall?.pick?.(state,id,day,size);
       }
       mark(exclude,id,variant);
@@ -89,7 +89,7 @@ window.ChapterBank=(()=>{
         if(!index(id))return; // Homework transfer IDs live in a separate bank.
         const v=(i===pos?run.item:undefined)??run.variants?.[id]??(id===run.quick?.id?run.quick.index:undefined);
         if(i<pos)mark(exclude,id,v);
-        else reserve(id,v,id===run.pick);
+        else reserve(id,v,id===run.pick,run.paper);
       });
     }
     return result();
