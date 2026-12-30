@@ -64,3 +64,64 @@ test('an older homework response cannot replace a newer edit or cross a session 
   assert.equal(store('other').read(book).hasSource,false);
   assert.equal(a.edit(book,'late'),false);
 });
+
+test('continue uses the most recent unfinished task, and results belong to the checked text',()=>{
+  const {store,book,log}=setup(),a=store('one');
+  assert.equal(a.last(),undefined);
+  a.edit(book,'first');
+  a.record(book,5,'first');
+  a.edit(book,'first',{key:sheet,cursor:3});
+  assert.equal(a.read(book).checked,5);
+  assert.equal(a.last(),undefined);
+  a.edit(log,'test');
+  a.record(log,0,'test');
+  assert.equal(a.read(log).checked,0);
+  assert.equal(a.last(),log);
+  a.edit(log,'');
+  a.edit(book,'second');
+  a.record(book,5,'first');
+  assert.equal(a.read(book).best,5);
+  assert.equal(a.read(book).checked,undefined);
+  assert.equal(store('one').last(),book);
+  assert.equal(store('another').last(),undefined);
+  a.edit(book,book.starter);
+  assert.equal(a.last(),undefined);
+});
+
+test('another tab cannot advance an unconfirmed answer with an earlier account copy',async()=>{
+  const {store,window,book}=setup(),home=store('one'),practice=store('one');
+  window.ClassCloud={g12:true,g12Work:()=>({pythonDrafts:async()=>({book:'old'})})};
+  home.edit(book,'first',{key:sheet,pending:true});
+  home.edit(book,'second',{key:sheet,pending:true});
+  home.confirm(book,'first',{key:sheet});
+  home.confirm(book,'second',{key:'other'});
+  await practice.restore(book);
+  practice.observe(book,'old',{key:sheet});
+  assert.equal(practice.read(book).source,'second');
+  assert.equal(practice.edit(book,'stale edit',{expected:'first'}),false);
+  assert.equal(practice.resume(book,book.starter,{key:sheet,pristine:true}).mode,'conflict');
+  home.confirm(book,'second',{key:sheet});
+  assert.equal(practice.read(book).anchor.pending,false);
+  practice.observe(book,'newer',{key:sheet});
+  assert.equal(practice.read(book).source,'newer');
+});
+
+test('an old homework read is retried once if the same task changed in a different tab',async()=>{
+  const {store,book,log}=setup(),a=store('one'),b=store('one');
+  let calls=0;
+  const result=await b.freshWork(async()=>{
+    if(++calls===1){
+      a.edit(book,'saved',{key:sheet,pending:true});
+      a.confirm(book,'saved',{key:sheet});
+      return 'stale';
+    }
+    a.edit(log,'unrelated');
+    return 'saved';
+  },[book.id],()=>true);
+  assert.equal(result,'saved');
+  assert.equal(calls,2);
+  await assert.rejects(b.freshWork(async()=>{
+    a.edit(book,String(++calls));
+  },[book.id],()=>true),/another tab/);
+  assert.equal(calls,4);
+});

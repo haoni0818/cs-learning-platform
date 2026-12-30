@@ -28,13 +28,20 @@ function fixture(id='constructor',state={},answer='',custom=false,context={}){
       return {mode:state.mode||'none',source:state.source,cursor:state.cursor,linked:state.linked};
     },
     observe(t,text,opts){assert.equal(t,original);events.push(['observe',text,opts.key]);},
-    edit(t,text,opts){assert.equal(t,original);events.push(['edit',text,opts.key,opts.cursor]);},
+    edit(t,text,opts){
+      assert.equal(t,original);assert.equal(opts.pending,true);assert.equal(opts.expected,state.source);
+      state.source=text;state.anchor={key:opts.key,source:text,pending:opts.pending};
+      events.push(['edit',text,opts.key,opts.cursor]);
+    },
+    confirm(t,text,opts){
+      assert.equal(t,original);events.push(['confirm',text,opts.key]);state.anchor.pending=false;
+    },
     attempt(t){assert.equal(t,original);events.push('attempt');state.attempted=true;},
     record(t,n,source){assert.equal(t,original);events.push([n,source]);state.best=Math.max(n,state.best||0);}
   };
   const host=createElement('section'),input=W.field(host,'Python code','textarea',answer,4000);
   const editor=window.WeeklyEditor.create(()=>true,link);
-  const edited=editor.mount(host,input,P.match('g12',prompt),undefined,{key,pristine:!answer,...context});
+  const edited=editor.mount(host,input,P.match('g12',prompt),undefined,{key,index:0,pristine:!answer,...context});
   input.oninput=()=>{events.push('input');edited();};
   editor.resume();
   const check=async rows=>{
@@ -83,6 +90,36 @@ test('draft conflicts require confirmation and can be undone without mirroring o
   find('Undo replacement').onclick();
   assert.equal(input.value,'print(3)');
   assert.equal(events.at(-1),'input');
+});
+
+test('rechecks the practice draft before the dialog, on return, on undo and on later edits',()=>{
+  for(const stage of ['before','during','undo','edit']){
+    const state={source:'print(1)',mode:'conflict'};
+    const {find,input,window}=fixture('constructor',state,'print(2)');
+    let prompts=0;
+    window.confirm=()=>{prompts++;if(stage==='during')state.source='print(3)';return true;};
+    if(stage==='before')state.source='print(3)';
+    find('Use practice draft').onclick();
+    if(stage==='undo'||stage==='edit')state.source='print(3)';
+    if(stage!=='edit')find('Undo replacement').onclick();
+    assert.equal(input.value,stage==='undo'||stage==='edit'?'print(1)':'print(2)');
+    assert.equal(state.source,'print(3)');assert.equal(prompts,stage==='before'?0:1);
+    input.value='changed again';input.oninput();assert.equal(state.source,'print(3)');
+  }
+});
+
+test('only matching private draft receipts clear pending for the correct key, text and index',()=>{
+  const state={source:'print(1)',mode:'resume'};
+  const {editor,input,events}=fixture('constructor',state,'',false,{index:1});
+  assert.ok(state.anchor.pending);
+  editor.confirm(['print(1)','other']);assert.ok(state.anchor.pending);
+  input.value='print(2)';input.oninput();
+  editor.confirm(['text','print(1)']);assert.ok(state.anchor.pending);
+  state.anchor.key='weekly-other';editor.confirm(['text','print(2)']);assert.ok(state.anchor.pending);
+  state.anchor.key=key;state.anchor.source='older';editor.confirm(['text','print(2)']);assert.ok(state.anchor.pending);
+  state.anchor.source='print(2)';state.source='elsewhere';editor.confirm(['text','print(2)']);assert.ok(state.anchor.pending);
+  state.source='print(2)';editor.confirm(['text','print(2)']);assert.equal(state.anchor.pending,false);
+  assert.deepEqual(events.at(-1),['confirm','print(2)',key]);
 });
 
 test('only exact Paper 4 tasks get a link and only valid, non-starter code can be inserted',()=>{

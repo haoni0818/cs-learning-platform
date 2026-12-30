@@ -70,6 +70,21 @@ window.WeeklyEditor=(()=>{
       const valid=value=>window.Weekly.answers({questions:[task.prompt]},[value])&&!P.unfinished(task,value);
       const writable=()=>active()&&!saving&&!running&&!input.disabled&&!input.readOnly;
       let attempted=false,started=false,separate=false,notice='',copy,compare,undo;
+      const read=()=>pythonProgress.read?.(original);
+      // A dialog, an open diff or a pending save can outlive another tab's edit.
+      // Compare the actual text and ownership again, not just the last check count.
+      const snapshot=x=>({source:x?.source,hasSource:x?.hasSource,key:x?.anchor?.key,base:x?.anchor?.source});
+      let seen=snapshot(read());
+      function current(){
+        const now=snapshot(read());
+        if(Object.keys(seen).every(k=>seen[k]===now[k]))return true;
+        separate=true;
+        if(undo)undo.hidden=true;
+        if(compare){compare.hidden=true;compare.open=false;}
+        notice='Practice changed elsewhere. Your homework is unchanged. Reopen the assignment to compare the latest drafts.';
+        refresh();
+        return false;
+      }
       function conflict(other){
         separate=true;
         notice='Your homework and Paper 4 drafts differ. Both are safe.';
@@ -83,15 +98,19 @@ window.WeeklyEditor=(()=>{
         action(actions,'Keep homework',()=>{compare.open=false;});
         let previous;
         action(actions,'Use practice draft',()=>{
-          if(!writable()||!separate||!window.confirm('Replace this homework draft with the practice code? You can undo this before editing.'))return;
-          previous={value:input.value,cursor:input.selectionStart};
+          if(!writable()||!separate||compare.hidden||!current())return;
+          const before={value:input.value,cursor:input.selectionStart};
+          if(!window.confirm('Replace this homework draft with the practice code? You can undo this before editing.')||
+             !writable()||!separate||input.value!==before.value||!current())return;
+          previous=before;
           separate=false;compare.hidden=true;compare.open=false;
           insert(other.source,other.cursor);
+          if(separate)return;
           notice='Practice code restored to your homework draft.';
           undo.hidden=false;refresh();
         });
         undo=action(row,'Undo replacement',()=>{
-          if(!writable()||undo.hidden||!previous||input.value!==other.source)return;
+          if(!writable()||undo.hidden||!previous||input.value!==other.source||!current())return;
           separate=true;compare.hidden=false;
           notice='Homework restored. Your practice draft is unchanged.';
           insert(previous.value,previous.cursor);
@@ -102,7 +121,12 @@ window.WeeklyEditor=(()=>{
         if(started||!writable())return;
         started=true;
         const saved=pythonProgress.resume?.(original,input.value,{key,pristine});
+        seen=snapshot(read());
         if(saved?.mode==='resume'||saved?.mode==='conflict'){
+          if(seen.source!==saved.source){
+            separate=true;notice='Practice changed elsewhere. Reopen the assignment to see the latest draft.';
+            refresh();return;
+          }
           if(typeof saved.source==='string'&&saved.source.length>input.maxLength){
             separate=true;notice='Your Paper 4 draft exceeds the '+input.maxLength+' character limit. It stays in practice.';
           }else if(valid(saved.source)&&saved.source!==input.value){
@@ -114,17 +138,36 @@ window.WeeklyEditor=(()=>{
         }else if(saved?.mode==='same'&&Number.isInteger(saved.cursor)){
           input.setSelectionRange?.(saved.cursor,saved.cursor);
         }
-        if(!separate&&saved?.mode!=='resume'&&valid(input.value))pythonProgress.observe?.(original,input.value,{key});
+        if(!separate&&saved?.mode!=='resume'&&valid(input.value)&&current()){
+          pythonProgress.observe?.(original,input.value,{key});
+          seen=snapshot(read());
+        }
         refresh();
       }
       function edited(){
         started=true;
         if(undo)undo.hidden=true;
         if(copy)copy.textContent=input.value||'Empty';
-        if(!separate&&active()){
+        if(!separate&&active()&&current()){
           notice='';
-          pythonProgress.edit?.(original,input.value,{key,cursor:input.selectionStart});
+          const stored=pythonProgress.edit?.(original,input.value,{
+            key,cursor:input.selectionStart,pending:true,expected:seen.source
+          });
+          if(stored===false){
+            if(current()){
+              separate=true;
+              notice='Could not update the practice draft on this device. Your homework is still editable.';
+            }
+            return;
+          }
+          seen=snapshot(read());
         }
+      }
+      function confirm(source){
+        if(!active()||separate||typeof source!=='string'||input.value!==source)return;
+        const entry=read();
+        if(entry?.source===source&&entry.anchor?.key===key&&entry.anchor.source===source)
+          pythonProgress.confirm?.(original,source,{key});
       }
       function refresh(){
         if(!attempted&&active()&&valid(input.value)){
@@ -136,7 +179,7 @@ window.WeeklyEditor=(()=>{
         row.hidden=!(notice||progress);
         label.textContent=[notice,progress&&'Paper 4 practice · '+progress].filter(Boolean).join(' ');
       }
-      return {refresh,resume,edited,record:(count,source)=>pythonProgress.record?.(original,count,source)};
+      return {refresh,resume,edited,confirm,record:(count,source)=>pythonProgress.record?.(original,count,source)};
     }
     function mount(host,input,task,signal=()=>{},context){
       const coach=window.CodeCoach;
@@ -198,7 +241,7 @@ window.WeeklyEditor=(()=>{
         linked?.edited();
         report.replaceChildren();refresh();
       }
-      editors.push({sync:refresh,resume:linked?.resume});refresh();
+      editors.push({sync:refresh,resume:linked?.resume,confirm:linked?.confirm,index:context?.index});refresh();
 
       async function run(mark){
         if(!active()||saving||running)return;
@@ -238,7 +281,10 @@ window.WeeklyEditor=(()=>{
       }
       return edited;
     }
-    return {mount,stop,lock,resume(){for(const editor of editors)editor.resume?.();}};
+    return {mount,stop,lock,
+      resume(){for(const editor of editors)editor.resume?.();},
+      confirm(answers){for(const editor of editors)editor.confirm?.(answers[editor.index]);}
+    };
   }
   return Object.freeze({create});
 })();

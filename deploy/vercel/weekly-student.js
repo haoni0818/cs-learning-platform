@@ -318,7 +318,9 @@ window.WeeklyStudent=(()=>{
       const token=header(s),note=status(panel);
       note('Checking drafts and receipts…');
       try{
-        const data=await api.work(s);
+        const ids=s.questions.map(text=>window.WeeklyPython?.match(course(),text)?.id).filter(Boolean);
+        const data=await (ids.length&&pythonProgress?.freshWork?
+          pythonProgress.freshWork(()=>api.work(s),ids,()=>active(token)):api.work(s));
         if(active(token))draw(s,data);
       }catch{
         if(!active(token))return;
@@ -447,7 +449,7 @@ window.WeeklyStudent=(()=>{
         };
         answer.onfocus=()=>{if(!busy)stats.touch(i);};
         if(coding)onEdit[i]=editor.mount(card,answer,task,signal,{
-          key:'weekly-'+W.key(s)+'-'+(i+1),
+          index:i,key:'weekly-'+W.key(s)+'-'+(i+1),
           pristine:!latest&&!revise&&!draft&&!local&&!answer.value,
           firstDraft:!latest&&!revise&&!!draft&&!local&&!!answer.value.trim()
         });
@@ -546,6 +548,7 @@ window.WeeklyStudent=(()=>{
           const stored=await inFlight;
           if(!active(token))return;
           stamp=stored.stamp;saved=[...stored.answers];savedHelp=declared;
+          if(saved.length===snapshot.length&&saved.every((answer,i)=>answer===snapshot[i]))editor?.confirm?.(saved);
           if(!changed())cleaned();
           if(!busy){
             update();
@@ -624,6 +627,7 @@ window.WeeklyStudent=(()=>{
             const stored=await api.save(s,n,answers,stamp,timed?help:undefined);
             if(!active(token))return;
             stamp=stored.stamp;saved=stored.answers;savedHelp=help;
+            if(saved.length===answers.length&&saved.every((answer,i)=>answer===answers[i]))editor?.confirm?.(saved);
           }
           cleaned();liveStatus.textContent='Saved to your account · Not submitted';
           if(!final){update();return;}

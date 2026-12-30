@@ -9,9 +9,9 @@ const local='class Book:\n    title = "Practice"';
 const answer='class Book:\n    title = "Homework"';
 const checks=n=>({rows:Array.from({length:5},(_,i)=>({ok:i<n}))});
 
-async function page({existing,practice={},check=()=>checks(5),submitted=false}={}){
+async function page({existing,practice={},setter={},check=()=>checks(5),submitted=false,pending=null,beforeSave}={}){
   const events={addEventListener(){},removeEventListener(){}};
-  const app={children:[]},attempts=[],records=[],writes=[],edits=[],observed=[];
+  const app={children:[]},attempts=[],records=[],writes=[],edits=[],observed=[],confirmed=[];
   const add=(parent,tag,cls='',textContent='')=>{
     const el={...events,tag,textContent,isConnected:true,children:[],
       classList:{add(){},toggle(){}},focus(){},setAttribute(){},scrollIntoView(){},
@@ -31,38 +31,46 @@ async function page({existing,practice={},check=()=>checks(5),submitted=false}={
       return {versions:submitted?[{version:1,received:'2026-12-29T11:00:00Z',answers:filled}]:[],
         draft:existing!==undefined&&!submitted?{stamp:'old',answers:filled}:null};
     },
-    async save(n,answers){writes.push(answers);return 'saved';},
+    async save(n,answers){writes.push(answers);await beforeSave?.(writes.length);return 'saved';},
     async submit(){assert.fail('A practice action must not submit homework');}
   };
-  const window={...events,ClassCloud:{code:'fixture',g12:true,g12Work:()=>api},scrollTo(){},confirm:()=>!!practice.confirm,
-    G12Pending:{read(){},clear(){},save(){return true;}},
+  const window={...events,ClassCloud:{code:'fixture',g12:true,g12Work:()=>api},scrollTo(){},confirm:()=>typeof practice.confirm==='function'?practice.confirm():!!practice.confirm,
+    G12Pending:{read(){return pending;},clear(){pending=null;},save(){return true;},
+      compare(){return {changed:pending.edits.book===existing?[]:[window.G12Week.items[0]],stale:pending.stale!==false};}},
     CodeCoach:{create:()=>({display(){}}),bindEditor(){}},PythonPractice:{run:check}};
   const context=vm.createContext({window,document:events,Event,AbortController,
     setTimeout:fn=>{autosave=fn;return 1;},clearTimeout(){}});
   files.forEach(source=>vm.runInContext(source,context));
   const pythonProgress={
-    read:t=>t.id==='constructor'?practice:{},
+    read:t=>t.id==='constructor'?practice:setter,
     attempt:t=>attempts.push(t.id),
     observe(t,text,{key}){observed.push([t.id,key,text]);},
-    edit(t,text,{key,cursor}){edits.push([t.id,key,text,cursor]);},
+    edit(t,text,{key,cursor,pending,expected}){
+      const current=this.read(t);
+      if(expected!==undefined&&current.source!==expected&&current.source!==text)return false;
+      current.source=text;edits.push([t.id,key,text,cursor,pending]);return true;
+    },
+    confirm(t,text,{key}){confirmed.push([t.id,key,text]);},
     resume(t,text,{pristine}){
-      const source=practice.source;
-      const mode=!source?'none':source===text?'same':pristine||practice.linked?'resume':'conflict';
-      return {mode,source,linked:practice.linked,cursor:4};
+      const {source,linked}=this.read(t);
+      const mode=!source?'none':source===text?'same':pristine||linked?'resume':'conflict';
+      return {mode,source,linked,cursor:4};
     },
     record:(t,n,text)=>{records.push([t.id,n,text]);practice.best=Math.max(n,practice.best||0);}
   };
   window.G12Homework.mount(app,{add,button,pythonProgress});
   await new Promise(resolve=>setImmediate(resolve));
-  return {get,input,writes,attempts,records,edits,observed,compare:()=>all(app).find(el=>el.tag==='details'&&el.children.some(c=>c.textContent==='View practice draft')),save:()=>autosave?.(),
+  return {get,input,writes,attempts,records,edits,observed,confirmed,logout:()=>{window.ClassCloud.code=null;},
+    compare:()=>all(app).find(el=>el.tag==='details'&&el.children.some(c=>c.textContent==='View practice draft')),save:()=>autosave?.(),
     open:()=>get('1. '+window.G12Week.items[0].title).onclick()};
 }
 
 test('Opening an untouched Week 1 question resumes the most recent partial draft and cursor, never submits',async()=>{
   const f=await page({practice:{best:5,passedSource:local,source:'class B'}});
-  assert.ok(f.get('Paper 4 practice · Passed'));assert.deepEqual(f.writes,[]);
+  assert.ok(f.get('Paper 4 · Previous best 5/5'));assert.ok(f.get('Optional checks · 1 not run'));
+  assert.deepEqual(f.writes,[]);
   f.open();assert.equal(f.input().value,'class B');
-  assert.deepEqual(f.edits,[['constructor','g12-week-1','class B',4]]);
+  assert.deepEqual(f.edits,[['constructor','g12-week-1','class B',4,true]]);
   await f.save();assert.equal(f.writes.length,1);assert.equal(f.writes[0].book,'class B');
   f.input().value='';f.input().oninput();
   assert.equal(f.edits.at(-1)[2],'');
@@ -76,7 +84,7 @@ test('A remote homework answer is protected and only matching check results upda
   assert.deepEqual(f.attempts,['constructor']);
   f.open();assert.equal(f.input().value,answer);
   assert.ok(f.get('View practice draft'));assert.deepEqual(f.observed,[['constructor','g12-week-1',answer]]);
-  await f.get('Check code').onclick();assert.ok(f.get('Paper 4 practice · Best 3/5'));
+  await f.get('Check code').onclick();assert.ok(f.get('Paper 4 · Previous best 3/5'));
   result={rows:[{ok:true}]};await f.get('Check code').onclick();
   result={rows:Array(5)};await f.get('Check code').onclick();
   result=checks(5);await f.get('Check code').onclick();
@@ -120,4 +128,82 @@ test('Only an exact linked version can resume over a saved answer. Oversized cod
   const sent=await page({existing:answer,submitted:true,practice:{source:local,linked:true}});
   assert.deepEqual(sent.observed,[['constructor','g12-week-1',answer]]);
   sent.open();assert.equal(sent.input(),undefined);assert.deepEqual(sent.writes,[]);
+});
+
+test('A concurrent tab edit survives typing, confirming a replacement and undoing it',async()=>{
+  const practice={source:answer},f=await page({existing:answer,practice});
+  f.open();practice.source=local;f.input().value='new';f.input().oninput();
+  assert.equal(practice.source,local);assert.deepEqual(f.edits,[]);
+  await f.save();assert.equal(f.writes[0].book,'new');
+  const g=await page({existing:answer,practice});g.open();g.compare().open=true;
+  practice.confirm=()=>{practice.source='new';return true;};
+  g.get('Use practice draft').onclick();
+  assert.equal(g.input().value,answer);assert.deepEqual(g.edits,[]);
+  practice.source=local;practice.confirm=true;g.get('Use practice draft').onclick();
+  practice.source='new';g.get('Undo replacement').onclick();
+  await g.save();assert.equal(g.writes.length,1);assert.equal(g.writes[0].book,answer);
+  assert.equal(practice.source,'new');
+});
+
+test('Week 1 overview resumes both exact task drafts in one write with current test results',async()=>{
+  const second='class ReadingLog:\n    page = 4';
+  const f=await page({practice:{source:local,best:5,checked:5},setter:{source:second,best:5,checked:2}});
+  assert.ok(f.get('2 / 6 answered'));
+  assert.ok(f.get('Resumed Q1 and Q2 from Paper 4. Your draft has not been submitted.'));
+  assert.ok(f.get('Paper 4 · 5/5 checks passed'));
+  assert.ok(f.get('Paper 4 · 2/5 checks passed'));
+  assert.ok(f.get('Optional checks · 1 to review'));
+  assert.equal(f.edits.length,2);
+  assert.ok(f.edits.every(row=>row.at(-1)===true));
+  assert.deepEqual(f.confirmed,[]);
+  await f.save();f.open();await f.save();
+  assert.equal(f.writes.length,1);
+  assert.deepEqual(f.confirmed,[['constructor','g12-week-1',local],['setter','g12-week-1',second]]);
+  assert.equal(f.writes[0].book,local);assert.equal(f.writes[0].log,second);
+  assert.equal(f.edits.length,2);
+});
+
+test('An unrelated practice check cannot validate the homework draft or override pending recovery',async()=>{
+  const practice={source:local,best:5,checked:5};
+  const f=await page({existing:answer,practice});
+  assert.ok(f.get('Paper 4 · Previous best 5/5'));
+  assert.ok(f.get('Optional checks · 1 not run'));
+  await f.save();assert.deepEqual(f.writes,[]);
+  const pending=await page({practice,pending:{edits:{book:answer}}});
+  assert.ok(pending.get('Compare your answers'));assert.deepEqual(pending.edits,[]);
+  await pending.save();assert.deepEqual(pending.writes,[]);
+});
+
+test('Only the latest exact answer gets a confirmation after a successful live save',async()=>{
+  let release;
+  const f=await page({beforeSave:n=>n===1?new Promise(done=>release=done):undefined});
+  f.open();
+  const input=f.input();input.value=local;input.oninput();
+  const saved=f.save();
+  input.value=answer;input.oninput();
+  assert.ok(f.edits.every(row=>row.at(-1)===true));
+  assert.deepEqual(f.confirmed,[]);
+  release();await saved;
+  assert.deepEqual(f.writes.map(x=>x.book),[local,answer]);
+  assert.deepEqual(f.confirmed,[['constructor','g12-week-1',answer]]);
+  const offline=await page({practice:{source:local},beforeSave:()=>{throw Error('offline');}});
+  await offline.save();assert.deepEqual(offline.confirmed,[]);
+  const gone=await page({practice:{source:local},beforeSave:()=>gone.logout()});
+  await gone.save();assert.deepEqual(gone.confirmed,[]);
+});
+
+test('Restored answers stay pending until saved and do not overwrite a different practice copy',async()=>{
+  const pending={edits:{book:answer},stale:false,last:'book'};
+  const f=await page({pending});
+  f.get('Restore answer').onclick();
+  assert.deepEqual(f.edits,[['constructor','g12-week-1',answer,undefined,true]]);
+  assert.deepEqual(f.confirmed,[]);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(f.confirmed,[['constructor','g12-week-1',answer]]);
+  const separate=await page({practice:{source:local},pending});
+  separate.get('Restore answer').onclick();
+  assert.deepEqual(separate.edits,[]);
+  const acknowledged=await page({pending,existing:answer});
+  assert.deepEqual(acknowledged.confirmed,[['constructor','g12-week-1',answer]]);
+  assert.deepEqual(acknowledged.writes,[]);
 });

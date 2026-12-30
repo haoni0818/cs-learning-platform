@@ -48,9 +48,12 @@ window.OOPPractice=(()=>{
       const source=x.source??t.starter;
       const history=Array.isArray(x.history)?x.history.filter(n=>valid(t,n)).slice(-10):[];
       return {source,best,history,hasSource:x.source!==undefined,
+        checked:valid(t,x.checked)?x.checked:undefined,
+        edited:Number.isSafeInteger(x.edited)&&x.edited>0?x.edited:0,
         attempted:!!(valid(t,stat(t))||best||x.attempted===true||(x.attempted==null&&changed(t,source))),
         cursor:Number.isInteger(x.cursor)?Math.min(source.length,Math.max(0,x.cursor)):undefined,
-        anchor:typeof x.anchor?.key==='string'&&text(x.anchor.source)?x.anchor:undefined};
+        anchor:typeof x.anchor?.key==='string'&&text(x.anchor.source)?
+          {key:x.anchor.key,source:x.anchor.source,pending:x.anchor.pending===true}:undefined};
     }
     function score(t,n){
       if(!known(t)||!valid(t,n)||stat(t)>=n)return false;
@@ -72,36 +75,57 @@ window.OOPPractice=(()=>{
       if(dirty)saveProgress();
     }
     function attempt(t){if(score(t,0))saveProgress();}
-    function record(t,n){
+    function record(t,n,source){
       if(!known(t)||!valid(t,n))return;
       const x=read(t);
       x.best=Math.max(n,x.best);x.attempted=true;
       x.history=[...x.history,n].slice(-10);
+      if(x.source===source)x.checked=n;
       store(t,x);
       if(score(t,x.best))saveProgress();
     }
-    function edit(t,source,{key:sheet,cursor}={}){
+    function edit(t,source,{key:sheet,cursor,pending=false,observed=false,expected}={}){
       if(!known(t)||!text(source))return false;
       const x=read(t);
-      if(sheet)x.anchor={key:sheet,source};
+      if(expected!==undefined&&x.source!==expected&&x.source!==source)return false;
+      if(sheet)x.anchor={key:sheet,source,pending};
+      if(source!==x.source)x.checked=undefined;
+      if(!observed&&source!==x.source)x.edited=Date.now();
       x.source=source;x.cursor=cursor;
       if(changed(t,source)){x.attempted=true;attempt(t);}
       return store(t,x);
     }
+    function confirm(t,source,{key:sheet}){
+      if(!known(t))return;
+      const x=read(t);
+      if(x.anchor?.pending&&x.anchor.key===sheet&&x.anchor.source===source){
+        x.anchor.pending=false;store(t,x);
+      }
+    }
+    function last(){
+      // No timestamps on legacy drafts. Only infer a next task from an
+      // undated draft when there is exactly one unfinished candidate.
+      const pending=tasks.map(task=>({task,x:read(task)})).filter(({task,x})=>
+        x.attempted&&changed(task,x.source)&&x.checked!==task.tests.length&&
+        !(x.checked==null&&!x.edited&&x.best===task.tests.length))
+        .sort((a,b)=>b.x.edited-a.x.edited);
+      if(pending.length===1||pending[0]?.x.edited)return pending[0].task;
+    }
     function observe(t,source,{key:sheet}){
       if(!known(t)||!changed(t,source))return;
       const x=read(t);
+      if(x.anchor?.pending)return;
       // Advance from the account only when the local copy is unchanged.
       if(!x.hasSource||x.source===source||
           (x.anchor?.key===sheet&&x.source===x.anchor.source&&changed(t,x.source))){
-        edit(t,source,{key:sheet,cursor:x.source===source?x.cursor:undefined});
+        edit(t,source,{key:sheet,cursor:x.source===source?x.cursor:undefined,observed:true});
       }
     }
     async function restore(t){
       const q=window.G12Week?.items?.find(q=>q.task===t.id);
       if(!q||!known(t)||!window.ClassCloud?.g12)return;
       const local=read(t);
-      if(local.hasSource&&(!local.anchor||local.anchor.key!==window.G12Week.id||
+      if(local.hasSource&&(!local.anchor||local.anchor.pending||local.anchor.key!==window.G12Week.id||
         local.source!==local.anchor.source||!changed(t,local.source)))return;
       const pending=window.G12Pending?.read(window.ClassCloud.code);
       if(pending)return;
@@ -110,6 +134,24 @@ window.OOPPractice=(()=>{
       const current=read(t);
       if(current.source!==local.source||current.hasSource!==local.hasSource)return;
       observe(t,answers[q.id],{key:window.G12Week.id});
+    }
+    // A different tab may type AND finish saving while this request is
+    // pending. In that case the pending flag alone can't detect a stale read.
+    async function freshWork(load,ids,active){
+      const relevant=tasks.filter(t=>ids.includes(t.id));
+      function snapshot(){
+        return JSON.stringify(relevant.map(t=>{
+          const x=read(t);
+          return [x.hasSource,x.source,x.anchor];
+        }));
+      }
+      for(let n=0;n<2;n++){
+        const before=snapshot();
+        const result=await load();
+        if(!live()||!active())throw Error('Session changed');
+        if(before===snapshot())return result;
+      }
+      throw Error('Draft changed in another tab');
     }
     function resume(t,answer,{key:sheet,pristine}){
       if(!known(t)||!text(answer))return {mode:'none'};
@@ -123,7 +165,7 @@ window.OOPPractice=(()=>{
       const linked=x.anchor?.key===sheet&&x.anchor.source===answer;
       if(!changed(t,source))return {mode:'none'};
       const untouched=pristine&&(!answer.trim()||answer===t.starter);
-      return {mode:linked||untouched?'resume':'conflict',source,cursor,linked};
+      return {mode:!x.anchor?.pending&&(linked||untouched)?'resume':'conflict',source,cursor,linked};
     }
     function reset(){
       for(const t of tasks){
@@ -133,16 +175,29 @@ window.OOPPractice=(()=>{
         store(t,{source:x.source,cursor:x.cursor,anchor:x.anchor,best:0,attempted:false,history:[]});
       }
     }
-    return {read,edit,attempt,record,migrate,resume,observe,restore,reset};
+    return {read,edit,attempt,record,migrate,resume,observe,restore,reset,confirm,last,freshWork};
   }
   function tile(host,{add,button,storageKey,open,pythonProgress}){
-    const {read}=pythonProgress||library(storageKey);
-    const done=tasks.filter(t=>read(t).best===t.tests.length);
+    const progress=pythonProgress||library(storageKey);
+    const recent=progress.last?.();
     const row=add(host,'section','python-tile');
     const picture=add(row,'span','python-glyph','>_');
     picture.setAttribute('aria-hidden','true');
     const words=add(row,'div','');
     add(words,'small','','Paper 4 · Python');
+    if(tasks.includes(recent)){
+      const {history,best}=progress.read(recent);
+      const latest=history?.at(-1);
+      const checks=Number.isInteger(latest)?latest:best||null;
+      add(words,'h2','',recent.title);
+      add(words,'p','',checks===null?'Draft saved on this device':
+        (Number.isInteger(latest)?'Last check':'Best result')+' · '+checks+' of '+recent.tests.length+' passed');
+      const actions=add(row,'div','oop-resume-actions');
+      button(actions,'oop-all','All tasks',()=>open());
+      button(actions,'primary','Continue',()=>open(recent.id)).setAttribute('aria-label','Continue '+recent.title);
+      return;
+    }
+    const done=tasks.filter(t=>progress.read(t).best===t.tests.length);
     add(words,'h2','',groups.size>1?'OOP, algorithms and files':'Object-oriented programming');
     add(words,'p','',done.length+' / '+tasks.length+' passed');
     button(row,'secondary','Choose a task',()=>open());
@@ -156,6 +211,7 @@ window.OOPPractice=(()=>{
     button(top,'exit','‹ G12',back);
     add(top,'strong','','Paper 4 · Python');
     if(!task){
+      const recent=(pythonProgress||library(storageKey)).last?.();
       add(panel,'h1','','Python practice');
       add(panel,'p','oop-note','Matching homework and practice tasks share your work on this device.');
       const paths=add(panel,'div','oop-paths');
@@ -169,7 +225,8 @@ window.OOPPractice=(()=>{
           const name=add(row,'span','');
           add(name,'strong','',t.title);
           add(name,'small','',t.skill);
-          add(row,'span','oop-progress',best===t.tests.length?'Passed':best?best+' / '+t.tests.length:attempted||source!==t.starter?'Resume':'Start');
+          if(t===recent)row.setAttribute('aria-current','step');
+          add(row,'span','oop-progress',t===recent?'Continue':best===t.tests.length?'Passed':best?best+' / '+t.tests.length:attempted||source!==t.starter?'Resume':'Start');
         }
       }
       return;
@@ -240,8 +297,12 @@ window.OOPPractice=(()=>{
     report.setAttribute('role','status');report.tabIndex=-1;
     const note=add(desk,'p','oop-note','Practice only · Python runs on this device. ');
     const legal=add(note,'a','','Runtime notices');legal.href='./python-notices.txt';legal.target='_blank';legal.rel='noopener';
+    let previous=current.source;
     const update=()=>{
-      saveState.textContent=edit(task,current.source,{cursor:input.selectionStart})?'Saved on this device':'Unsaved · Download .py';
+      const saved=edit(task,current.source,{cursor:input.selectionStart,expected:previous});
+      if(saved)previous=current.source;
+      saveState.textContent=saved?'Saved on this device':
+        read(task).source!==previous?'Draft changed in another tab · Download .py':'Unsaved · Download .py';
     };
     const lines=()=>{
       numbers.textContent=Array.from({length:input.value.split('\n').length},(_,i)=>i+1).join('\n');
@@ -276,7 +337,7 @@ window.OOPPractice=(()=>{
       });
     }
     const coach=window.CodeCoach.create({input,report,task,add,button,onPassed(passed,summary){
-      record(task,passed);showBest();
+      record(task,passed,input.value);showBest();
       if(passed===task.tests.length){
         if(task.follow){
           const transfer=add(report,'details','oop-hint');
