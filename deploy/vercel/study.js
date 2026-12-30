@@ -1620,10 +1620,20 @@
     return null;
   }
   function reviewChoice(today){
-    const {due:skills}=dueSet(personalDue(today),3);
+    const rows=personalDue(today);
+    const active=rows[0];
+    if(active?.slot){
+      const run=state.sessions[active.slot];
+      return {type:'verification',label:'Resume check',name:reviewName(active.id),
+        item:{day:today,id:active.id,index:run.item,slot:active.slot}};
+    }
+    const skills=reviewBatch(rows,today);
     return window.NextReview.pick({state,today,current:currentSkill,scheduled:sameReviewYear,
       skills,deck:cardPlan(today,true),course:reviewCourse(),
       skillName:reviewName,cardName:id=>cardTopic(id).name});
+  }
+  function reviewBatch(rows,today){
+    return dueSet(rows.filter(r=>!openPracticeSlot(r.id,today)),3).due;
   }
   // Both launchers use the same validated item, even when the weekly
   // summary was opened from a different tab. Never open a stale suggestion.
@@ -1639,7 +1649,7 @@
       choice=reviewChoice(today);
       // Today lists cards and due checks. Keep the shortcuts in the weekly
       // summary and leave unfinished question batches reachable.
-      link.hidden=!choice||!!window.TodayTask&&(choice.type==='cards'||
+      link.hidden=!choice||!!window.TodayTask&&(choice.type==='cards'||choice.type==='verification'||
         choice.type==='scheduled'&&!state.sessions.scheduled);
       if(!choice){
         delete link.dataset.review;
@@ -1660,8 +1670,9 @@
       refresh();
       if(!choice||choice.type!==prior?.type||choice.name!==prior.name||choice.label!==prior.label||
           choice.item?.id!==prior.item?.id||choice.item?.index!==prior.item?.index||
-          choice.item?.day!==prior.item?.day)return;
+          choice.item?.day!==prior.item?.day||choice.item?.slot!==prior.item?.slot)return;
       const {type,item}=choice;
+      if(type==='verification')return startDueCheck(item.id,today);
       if(type==='topic')return openReview(null,item.topics);
       if(type==='case')return openCase(item.mode,item.id,'today');
       if(type==='lab')return openLab(item.id,'today');
@@ -1900,7 +1911,8 @@
       if(done)for(const row of personalDue(today)){
         const title=reviewName(row.id);
         if(title)list.push({kind:'verification',id:row.id,title,lagDays:Number.isInteger(row.day)?today-row.day:undefined,
-          reason:currentSkill(row.id)?undefined:'Optional review from another chapter. Try a fresh question without hints.',
+          cta:row.slot?'Resume check':undefined,
+          reason:row.slot?'Pick up where you left off.':currentSkill(row.id)?undefined:'Optional review from another chapter. Try a fresh question without hints.',
           open:()=>startDueCheck(row.id,today)});
       }
       // Daily lifecycle via the shared helper so the main card matches
@@ -2240,7 +2252,20 @@
     // review once both goals are done. Do not replace this week's lesson.
     const expand=!scope&&state.days.includes(today)&&Number.isInteger(state.goalCards?.[today]);
     const rows=ready.filter(r=>expand?sameReviewYear(r.id):inCourse(scope||state,r.id));
-    return window.PersonalReview?.order(scope||state,today,rows)??rows;
+    const ordered=window.PersonalReview?.order(scope||state,today,rows)??rows;
+    // Today and History share the current unanswered prompt. Keep it in
+    // its original slot so its variant, hint use and tab draft survive.
+    if(scope)return ordered;
+    return ordered.map(row=>{
+      if(row.status!=='due')return row;
+      const slot=[openPracticeSlot(row.id,today),'single','scheduled'].find(key=>{
+        if(!key)return false;
+        const run=state.sessions[key];
+        return pendingReview(run,row.id,today)&&(key!=='scheduled'||run.ids.every(sameReviewYear))&&
+          (!followSkills.has(row.id)||run.item===undefined||run.item===row.index);
+      });
+      return slot?{...row,slot}:row;
+    }).sort((a,b)=>Number(!!b.slot)-Number(!!a.slot));
   }
   function pendingReview(run,id,today){
     return run?.day===today&&!run.cards&&!run.optional&&run.scheduled?.includes(id)&&
@@ -2271,16 +2296,11 @@
     return true;
   }
   function startDueCheck(id,today){
-    if(day()!==today||!personalDue(today).some(r=>r.id===id))return home();
-    const practice=openPracticeSlot(id,today);
-    if(practice&&pendingReview(state.sessions[practice],id,today))return start(practice);
-    // Reuse a scheduled prompt already on screen, including its hint history.
-    for(const key of ['single','scheduled']){
-      const run=state.sessions[key];
-      if(pendingReview(run,id,today)){
-        if(key==='single')fromGoalReview=true;
-        return start(key);
-      }
+    const row=day()===today&&personalDue(today).find(r=>r.id===id);
+    if(!row)return home();
+    if(row.slot){
+      if(row.slot==='single')fromGoalReview=true;
+      return start(row.slot);
     }
     // Don't overwrite a different unfinished retry or skip ahead in a set.
     const {single,scheduled}=state.sessions;
@@ -2492,7 +2512,7 @@
     }
     if(key==='scheduled'){
       const rows=fromToday?personalDue(today):dueNow();
-      const {due:ids}=dueSet(rows.filter(r=>!openPracticeSlot(r.id,today)),3);
+      const ids=reviewBatch(rows,today);
       if(ids.length)rebuildSession(key,ids,'Mistake review',ids);
       else if(rows.length&&openPracticeSlot(rows[0].id,today))start(openPracticeSlot(rows[0].id,today));
       else home();
@@ -2519,7 +2539,7 @@
     wrap.setAttribute('aria-label','Mistake reviews');
     const ready=dueNow();
     if(trimReviewBatch(ready,day()))save();
-    const batch=dueSet(ready,3).due,paused=state.sessions.scheduled;
+    const batch=reviewBatch(ready,day()),paused=state.sessions.scheduled;
     if(paused||batch.length>1){
       const top=add(wrap,'div','review-batch');
       const text=add(top,'div');
