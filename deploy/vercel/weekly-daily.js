@@ -45,6 +45,9 @@ window.WeeklyDaily=(()=>{
         new Set(ids).size!==3||!ids.every(Number.isInteger)||due.length>1||pick!=null||quick||
         (focus&&!due.includes(focus.id)))return null;
     const scope=planned?.scope||state,net=window.GuestNetworks;
+    // The first due review can hide a second, independently chosen weak
+    // skill in plan.focus. Preserve that choice as well as the due slot.
+    if(due.length&&window.PersonalReview?.focus(scope,today,ids.filter(id=>!due.includes(id))))return null;
     const free=other=>!due.includes(other)&&other!==planned?.point&&other!==focus?.id;
     const isCode=id=>net.isProgramming(topic(id));
     const exam=id=>!!topics[topic(id)]?.examChapter;
