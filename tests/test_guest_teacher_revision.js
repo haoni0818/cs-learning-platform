@@ -3,7 +3,7 @@
 // Exercise the real plan and dashboard with synthetic adapters only.
 const assert=require('node:assert/strict'),test=require('node:test');
 const {readFileSync}=require('node:fs'),vm=require('node:vm');
-function dashboard(hash='#revision'){
+function dashboard(hash='#revision',realMetrics=false){
   const elements={},events={},calls=[];
   function node(tag){
     const n={tagName:tag.toUpperCase(),children:[],attributes:{},className:'',dataset:{},focus(){},
@@ -26,14 +26,17 @@ function dashboard(hash='#revision'){
   const window={scrollTo(){},addEventListener(key,handler){events[key]=handler;},
     history:{replaceState(a,b,path){location.hash=path.startsWith('#')?path:'';}},
     ClassCloud:{readGoals:async()=>[],readTopicShares:async()=>[]},
-    TeacherHomeworkSeries:{load:async()=>[{year:2026,week:2,key:'2026-w2',byCode:{}}]},
+    TeacherHomeworkSeries:{load:async({course})=>[{course,year:2026,week:2,key:'2026-w2',byCode:{}}]},
     TeacherMetrics:{summary:()=>({size:0,today:1}),today:()=>1},
     PastPapers:{stop(){},mount(host,opts){calls.push(['paper',opts.course,opts.focusId]);}},
     WeeklyTeacher:{editing(){return !!this.dirty;},reset(){this.grade=null;},
       start(grade,entry){this.grade=grade;this.entry=entry;calls.push(['weekly',grade,entry?.key,entry?.revision]);}}
   };
   const document={createElement:node,createElementNS:(_,tag)=>node(tag),getElementById:el};
-  for(const file of ['g11-teacher-checks','g11-plan','g11-revision','teacher-dashboard']){
+  const scopes=[];
+  window.TeacherTopics={setCourse:grade=>scopes.push('topics-'+grade)};
+  window.TeacherGoals={setCourse:grade=>scopes.push('goals-'+grade)};
+  for(const file of ['g11-teacher-checks','g11-plan','g11-revision',...(realMetrics?['teacher-metrics']:[]),'teacher-dashboard']){
     const source=readFileSync(__dirname+'/../deploy/vercel/'+file+'.js','utf8');
     vm.runInNewContext(source,{window,document,location});
   }
@@ -43,8 +46,42 @@ function dashboard(hash='#revision'){
   const tab=id=>el('class-reports').all().find(n=>n.dataset.tab===id);
   const week=n=>{const w=find('select');w.value=String(n);w.onchange();};
   const grade=value=>{picker.value=value;picker.onchange();};
-  return {window,calls,location,find,tab,week,grade,events,picker,el};
+  return {window,calls,location,find,tab,week,grade,events,picker,el,scopes};
 }
+
+test('the class picker scopes both details and the main chart before any delayed responses',async()=>{
+  const {window,grade,el,scopes}=dashboard('',true);
+  assert.deepEqual(scopes,['goals-g11','topics-g11']);
+  assert.deepEqual(dashboard('#paper-card-teacher').scopes,['goals-g12','topics-g12']);
+  const text=()=>el('class-reports').all().map(n=>n.textContent).join(' ');
+  const g11={code:'CS-AAAAAAAA',course:'g11',card:true,daily:false};
+  const g12={code:'CS-BBBBBBBB',course:'g12',card:true,daily:true};
+  let finish;
+  window.ClassCloud.readGoals=()=>new Promise(resolve=>{finish=resolve;});
+  const previous=window.TeacherDashboard.refresh();
+  const options=[];
+  window.ClassCloud.readGoals=async opts=>{options.push(opts.classOnly);return [g11,g12];};
+  window.ClassCloud.readTopicShares=async opts=>{options.push(opts.classOnly);return [];};
+  window.TeacherHomeworkSeries.load=async()=>[];
+  grade('g12');
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(scopes,['goals-g11','topics-g11','goals-g12','topics-g12']);
+  assert.deepEqual(options,[true,true]);
+  assert.match(text(),/CS-BBBBBBBB/);
+  assert.doesNotMatch(text(),/CS-AAAAAAAA/);
+  const before=text();
+  finish([g11]);await previous;
+  assert.equal(text(),before);
+  window.ClassCloud.readGoals=async()=>{throw Error('offline');};
+  window.TeacherHomeworkSeries.load=async()=>[{course:'g11',week:2,expected:1,submitted:0,
+    byCode:{[g11.code]:{submitted:false,graded:false}}}];
+  await window.TeacherDashboard.refresh();
+  assert.match(text(),/Daily reports unavailable/);
+  assert.match(text(),/homework records are unavailable/);
+  assert.doesNotMatch(text(),/CS-|Done today|0 \/ 1/);
+  el('class-sidebar').all().find(n=>n.dataset.section==='daily').onclick();
+  assert.equal(el('class-reports').querySelector('progress'),undefined);
+});
 
 test('class review shows the graded denominator and opens only the chosen class and week',async()=>{
   const {window,find,calls}=dashboard('');

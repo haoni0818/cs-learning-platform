@@ -76,6 +76,12 @@ window.TeacherDashboard=(()=>{
     el('class-heading').textContent='Class overview';el('class-eyebrow').textContent='';
     for(const item of tools.children)item.classList.remove('active-tool');
   }
+  function scopeReports(){
+    // Invalidate open detail panels and late replies before drawing a new
+    // class. A switch itself never starts another detail request.
+    window.TeacherGoals?.setCourse?.(course);
+    window.TeacherTopics?.setCourse?.(course);
+  }
   function start(){
     if(!side||started)return;
     started=true;
@@ -89,6 +95,7 @@ window.TeacherDashboard=(()=>{
     scope.onchange=()=>{
       if(locked()){scope.value=course;return;}
       course=scope.value;person=null;data=null;checkedAt=0;selectedWeek=null;register={};
+      scopeReports();
       if(tab==='legacy'||tab==='revision')tab='first';
       planQuestion=reviewKey=null;syncRoute();
       window.WeeklyTeacher?.reset();window.WeeklyTeacher?.start(course);
@@ -110,6 +117,7 @@ window.TeacherDashboard=(()=>{
     const logout=el('sign-out');logout.textContent='';icon(logout,'logout');add(logout,'span','','Sign out');footer.append(logout);
     if(location.hash==='#p3-insights')page='reports';
     scope.value=course=initialGrade();
+    scopeReports();
     if(location.hash==='#paper-card-teacher')page='cards';
     if(location.hash==='#p3-round-teacher')page='daily';
     if(location.hash==='#past-papers'&&window.PastPapers)page='papers';
@@ -188,8 +196,11 @@ window.TeacherDashboard=(()=>{
         data={args,weeks:null,pending:true,goals:true,base:M.summary(args),attendance:a.value};
         draw(false);
       }
-      const weeks=await history;
+      const snapshot=await history;
       if(!current())return;
+      // The history also supplies the fallback roster when goals are
+      // unavailable. Never relabel another class's codes for that fallback.
+      const weeks=Array.isArray(snapshot)&&snapshot.every(w=>w?.course===grade)?snapshot:null;
       const codes=weeks?.[0]?Object.keys(weeks[0].byCode):a.value?.rows.map(r=>r.code)||[];
       const fallback=codes.map(code=>({code,course:grade,card:false,daily:false}));
       const args={course:grade,goals:goals||fallback,shares:s.value||null};
@@ -418,7 +429,7 @@ window.TeacherDashboard=(()=>{
     const hasScores=list.some(w=>w.graded),hasChecks=list.some(w=>w.checked);
     const key=metric==='mastery'&&hasChecks?'mastery':metric==='participation'||!hasScores?'participation':'rate';
     const switches=add(card,'div','td-switch');
-    for(const [id,text] of [['rate','Scores'],['participation','Submissions'],['mastery','Mastery']]){
+    for(const [id,text] of [['rate','Scores'],['participation','Submissions'],['mastery','Initial checks']]){
       if(id==='mastery'&&!hasChecks)continue;
       const b=button(switches,'',text,()=>{metric=id;draw(false);reports.querySelector('.td-switch [aria-pressed="true"]')?.focus({preventScroll:true});});
       b.disabled=id==='rate'&&!hasScores;
@@ -429,7 +440,7 @@ window.TeacherDashboard=(()=>{
       consecutive:weeks[i-1]?.year===w.year&&weeks[i-1]?.week===w.week-1,
       note:w.unavailable?'Unavailable':w.title+' · '+(key==='mastery'?ratio(w.demonstrated,w.checked)+' demonstrated':
         key==='rate'?word(w.graded,'return'):ratio(w.submitted,w.expected)+' submitted')})),key);
-    const help=key==='mastery'?'Independent explanation demonstrated / observed in class':
+    const help=key==='mastery'?'Demonstrated / observed at the first in-class check. Follow-ups appear in Weekly assignments':
       key==='rate'?(person?'Returned scores':'Class mean of returned scores'):'Submitted / assigned';
     hint(card,help+' · Latest versions only. A dash means no data.');
     if(key==='mastery')hint(card,weeks.filter(w=>w.checked).map(w=>'W'+w.week+' '+ratio(w.demonstrated,w.checked)).join('  ·  '));
@@ -523,6 +534,7 @@ window.TeacherDashboard=(()=>{
   function goals(host,m){
     const card=section(host,'Today’s activity',person?null:'Students',()=>go('students'));
     if(!data.goals)return hint(card,'Daily reports unavailable.');
+    if(!m.size)return hint(card,'No student reports available.');
     if(person){
       for(const [name,key] of [['Daily three','dailyDay'],['Flashcards','cardDay']]){
         const day=m.rows[0]?.[key],line=add(card,'div','td-dated');
@@ -671,7 +683,7 @@ window.TeacherDashboard=(()=>{
   function assignments(host,rows){
     const card=section(host,'Assignment history');
     if(!rows.length)return hint(card,'No records to display.');
-    const body=table(card,['Week','Assignment','Submitted','Returned','Score','In-class check']);
+    const body=table(card,['Week','Assignment','Submitted','Returned','Score','Initial in-class check']);
     for(const w of [...rows].reverse()){
       const tr=add(body,'tr');
       add(tr,'td','','W'+w.week);
@@ -679,7 +691,7 @@ window.TeacherDashboard=(()=>{
       add(tr,'td','',w.submitted?'Yes':'Waiting');
       add(tr,'td','',w.graded?'Yes':'—');
       add(tr,'td','',w.graded?ratio(w.mark,w.max):'—');
-      add(tr,'td','',w.checked?w.demonstrated?'Demonstrated':'Needs practice':'—');
+      add(tr,'td','',w.checked?w.demonstrated?'Demonstrated':'Needed practice':'—');
     }
   }
   function topicList(m){
@@ -766,7 +778,7 @@ window.TeacherDashboard=(()=>{
     if(page==='community'||page==='reports'){
       if(page==='community'&&window.ClassCloud.garden)classProfiles();
       hint(reports,page==='community'?'Review class contributions and anonymous ratings across both grades.':
-        'These detailed reports have their own grade filters.');
+        'Daily goals follow the selected class. Learning analytics covers both grades for Week 1 and G12 for Paper 3.');
       return;
     }
     if(!data){
@@ -806,7 +818,7 @@ window.TeacherDashboard=(()=>{
       const key=page==='cards'?'card':'daily';
       const card=section(reports,page==='cards'?'Flashcard check-in':'Daily three check-in');
       add(card,'strong','td-count',ratio(m[key],data.goals?m.size:0));
-      track(card,m[key],data.goals?m.size:0,key==='card'?'violet':'green');
+      if(data.goals&&m.size)track(card,m[key],m.size,key==='card'?'violet':'green');
       hint(card,'Students who reported completing this goal today · '+asDate(m.today)+' Shanghai');
       studentList(m,rows);
     }

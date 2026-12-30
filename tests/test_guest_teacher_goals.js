@@ -24,7 +24,7 @@ function fixture() {
   document.getElementById = id => id === 'teacher-goals' ? panel : null;
   document.createElement = element;
   const calls = [], timers = new Map();
-  const cloud = {readGoals() { calls.push(true); return cloud.next(); }, next:() => roster};
+  const cloud = {readGoals(opts) { calls.push(opts?.classOnly); return cloud.next(); }, next:() => roster};
   const window = {ClassCloud:cloud};
   let now = Date.parse('2026-12-26T16:01:00Z');
   class Clock extends Date { static now() { return now; } }
@@ -58,11 +58,12 @@ test('only an open signed-in panel reads the report and keeps grade totals separ
   assert.equal(calls.length, 1);
   assert.match(panel.textContent, /27 Dec 2026 .*00:01 Shanghai/);
   assert.match(panel.textContent, /Only goals completed while signed in appear here/);
-  const [g11, g12] = tables();
+  assert.deepEqual(calls,[true]);
+  assert.equal(tables().length,1);
+  const [g11] = tables();
   assert.match(g11.textContent, /G11 1 of 2 completed both Student Flashcard 2 of 2 Daily three 1 of 2/);
   assert.match(g11.textContent, /CS-AAAAAAAA Done Done CS-BBBBBBBB Done No report/);
-  assert.match(g12.textContent, /G12 0 of 2 completed both Student Flashcard 0 of 2 Daily three 1 of 2/);
-  assert.match(g12.textContent, /CS-CCCCCCCC No report Done CS-DDDDDDDD No report No report/);
+  assert.doesNotMatch(panel.textContent, /G12|CS-CCCCCCCC/);
   cloud.next = () => [...roster].reverse();
   await tick(90000);
   assert.equal(tables()[0], g11);
@@ -71,6 +72,26 @@ test('only an open signed-in panel reads the report and keeps grade totals separ
   assert.equal(timers.size, 0);
   await api.refresh();
   assert.equal(calls.length, 2);
+});
+
+test('switching class clears the previous check-ins and ignores a late response without polling', async () => {
+  const {api,panel,cloud,toggle,tables,timers,calls}=fixture();
+  api.start();toggle(true);await api.refresh();
+  let finish;
+  cloud.next=()=>new Promise(resolve=>{finish=resolve;});
+  const previous=api.refresh();
+  api.setCourse('g12');
+  assert.equal(panel.open,false);
+  assert.equal(timers.size,0);
+  assert.equal(tables().length,0);
+  assert.deepEqual(calls,[true,true]);
+  cloud.next=()=>roster;toggle(true);await api.refresh();
+  finish([roster[1]]);await previous;
+  assert.equal(tables().length,1);
+  assert.match(panel.textContent,/G12 0 of 2 completed both Student Flashcard 0 of 2 Daily three 1 of 2/);
+  assert.match(panel.textContent,/CS-CCCCCCCC No report Done CS-DDDDDDDD No report No report/);
+  assert.doesNotMatch(panel.textContent,/G11|CS-AAAA/);
+  assert.deepEqual(calls,[true,true,true]);
 });
 
 test('hidden pages stop checks and a late reply cannot overwrite a new login', async () => {
@@ -90,6 +111,7 @@ test('hidden pages stop checks and a late reply cannot overwrite a new login', a
   assert.equal(panel.open, false);
   assert.doesNotMatch(panel.textContent, /CS-/);
   cloud.next = () => [roster[0]];
+  api.setCourse('g12');
   api.start();
   toggle(true);
   await api.refresh();
@@ -130,7 +152,7 @@ test('Shanghai midnight discards yesterday even when a refresh crosses the bound
   cloud.next = () => { setTime('2026-12-28T16:00:01Z'); return roster; };
   await api.refresh();
   assert.doesNotMatch(panel.textContent, /CS-/);
-  cloud.next = () => [roster[0]];
+  cloud.next = () => [roster[1]];
   await tick(0);
-  assert.match(panel.textContent, /29 Dec 2026 .*CS-CCCC/);
+  assert.match(panel.textContent, /29 Dec 2026 .*CS-BBBB/);
 });

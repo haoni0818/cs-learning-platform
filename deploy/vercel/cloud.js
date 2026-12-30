@@ -1937,7 +1937,7 @@ window.ClassCloud=(()=>{
     const a=classMember('teacher');
     // No private progress, authentication history, drafts, answers or names.
     const [members,papers,versions,checks]=await Promise.all([
-      list(a,'members',['role','course']),list(a,paperPath.slice(1)+'/handins',['uid','version']),
+      list(a,'members',['role','course'],true),list(a,paperPath.slice(1)+'/handins',['uid','version']),
       list(a,library+'versions',['uid','version']),list(a,'p3RoundChecks',['task','rating','outcome','received'])
     ]);
     if(account!==a)throw Error('Signed out');
