@@ -42,7 +42,11 @@ def digest(value):
 def fingerprints():
     data = {'daily': digest(build_vercel.bank()), 'choice': digest(build_vercel.public_topics()),
             'Paper 3 pack': digest(p3_round_pack.manifest()),
-            'Paper 3 flashcard revisions': digest(json.loads(paper_card_pack.EXAM.read_text('utf-8')))}
+            # Both the edited fields and the worked-example split affect what
+            # a learner sees before flipping a verified card.
+            'Paper 3 flashcard revisions': digest([
+                json.loads(paper_card_pack.EXAM.read_text('utf-8')),
+                (ROOT / 'deploy/vercel/paper-card-pack.js').read_text('utf-8')])}
     for group, names in SOURCES.items():
         data[group] = digest({name: (ROOT / 'deploy/vercel' / (name + '.js')).read_text('utf-8')
                               for name in names})

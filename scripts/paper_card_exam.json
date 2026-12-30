@@ -71,7 +71,7 @@
     "back": "Sequential file: search the index of record keys for the target address.\nRandom file: apply a hashing algorithm to the target key to calculate its expected address. If another record occupies it, follow the collision resolution method."
   },
   "p3-13-66": {
-    "source": "Original card · 13.2",
+    "source": "W24/31 Q5(a) · record address",
     "front": "In random file organisation, how does hashing use a record key to locate a record?"
   },
   "p3-13-68": {
@@ -80,7 +80,7 @@
     "back": "Linear probing: search successive locations from the calculated address and store the record in the first free location.\nOverflow area: store the record in the next free location in a separate overflow area."
   },
   "p3-13-75": {
-    "source": "Original card · 13.2",
+    "source": "S25/32 Q13 · file commands",
     "front": "Why are READFILE and WRITEFILE unsuitable for accessing complete records at random positions in a file?"
   },
   "p3-13-76": {
@@ -92,7 +92,7 @@
     "front": "Open StudentFile.Dat for random access, write ThisStudent to location Address, then close the file."
   },
   "p3-13-80": {
-    "source": "Original card · 13.3",
+    "source": "W22/31 Q1(a) · binary point",
     "front": "In the Cambridge floating-point format with a two’s complement mantissa, where is the binary point?"
   },
   "p3-13-89": {
@@ -125,7 +125,7 @@
     "back": "Provide the Internet layer with access to the physical medium.\nFormat packets into frames.\nMap IP addresses to physical MAC addresses.\nTransfer frames across the local network segment."
   },
   "p3-14-19": {
-    "source": "Original card · 14.1",
+    "source": "S24/31 Q2(b) · retransmission",
     "front": "When TCP is used, how does the Transport layer recover from lost or corrupted segments?"
   },
   "p3-14-29": {
@@ -148,11 +148,11 @@
     "back": "Circuit switching reserves a single route. Packets can take different routes.\nA circuit reserves bandwidth for the connection. Packet-switched traffic shares bandwidth.\nCircuit-switched data arrives in order. Packets may need to be reordered at the destination."
   },
   "p3-14-50": {
-    "source": "Original card · 14.2",
+    "source": "S23/31 Q5(b) · S23/32 Q7(a)",
     "front": "How does a failed link affect a fixed circuit, and how can a packet-switched network respond?"
   },
   "p3-14-52": {
-    "source": "Original card · 14.2",
+    "source": "S23/31 Q5(a) · S23/32 Q7(a)",
     "front": "Choose between circuit and packet switching for sustained live audio requiring reserved bandwidth and for intermittent email transfers."
   },
   "p3-14-57": {
@@ -164,7 +164,7 @@
     "back": "RISC has a smaller instruction set than CISC.\nRISC typically has more general-purpose registers than CISC."
   },
   "p3-15-14": {
-    "source": "Original card · 15.1",
+    "source": "S23/32 Q8(b) · cycle count only",
     "front": "An empty five-stage pipeline takes one cycle per stage. One instruction enters each cycle. With no stalls, how many cycles until six instructions finish?"
   },
   "p3-15-18": {
@@ -186,8 +186,9 @@
     "back": "Many processors are linked to form one powerful computer.\nThey work simultaneously on the same problem, each handling a separate part.\nThey communicate through an interconnection network or shared memory."
   },
   "p3-15-32": {
-    "source": "Original card · 15.1",
-    "front": "Which property makes a problem suitable for a massively parallel computer?"
+    "source": "S26/33 Q4(a) · suitability",
+    "front": "Which property makes a problem suitable for a massively parallel computer?",
+    "back": "The problem can be split into independent tasks that many processors work on at the same time. Their results can then be combined."
   },
   "p3-15-37": {
     "source": "S26/32 Q5 · S24/32 Q9 · S26/31 Q5",
@@ -205,7 +206,7 @@
     "back": "Use Gray code order for the labels. Enter 1 in every cell that matches a product term. An omitted variable can be either 0 or 1, so include both possibilities. Write 0 in all remaining cells.\nCover the 1s with large rectangular groups of 1, 2, 4 or 8 cells, or the whole map if all cells are 1. Groups can overlap and wrap across edges.\nKeep only the variables that stay constant within each group. OR the resulting terms together."
   },
   "p3-15-67": {
-    "source": "Original card · 15.2",
+    "source": "S24/32 Q6(c)(ii) · grouping rules",
     "front": "When simplifying a sum of products with a Karnaugh map, which rules govern grouping the 1s?"
   },
   "p3-15-76": {
@@ -246,7 +247,7 @@
     "back": "A required page is absent from RAM. The operating system loads it from secondary storage into a frame, replacing a page if necessary. It updates the page table and retries the interrupted instruction."
   },
   "p3-16-43": {
-    "source": "Original card · 16.2",
+    "source": "S25/31 Q6 · loop execution",
     "front": "Why can a loop run more slowly with a statement-by-statement interpreter than in a compiled executable?"
   },
   "p3-16-47": {
@@ -254,11 +255,12 @@
     "back": "A lexeme is a sequence of source characters, such as Price in Price ← 10. Its token category describes what it represents, in this case an identifier."
   },
   "p3-16-62": {
-    "source": "Original card · 16.2",
-    "front": "In BNF, <letter> and <digit> each represent one character of the specified kind. Define <code> as exactly two letters followed by one digit."
+    "source": "W24/32 Q7(c)(ii) · single BNF rule",
+    "front": "In BNF, <letter> and <digit> each represent one character of the specified kind. Define <code> as exactly two letters followed by one digit.",
+    "back": "<code> ::= <letter><letter><digit>"
   },
   "p3-16-66": {
-    "source": "Original card · 16.2",
+    "source": "S23/31 Q6(c) · bypass only",
     "front": "A syntax diagram has a letter followed by a digit section. How can it require the letter but allow the digit section to be skipped?"
   },
   "p3-16-74": {
@@ -267,11 +269,12 @@
     "back": "Pop 3 as the right operand and 20 as the left operand. Calculate 20 − 3 and push 17."
   },
   "p3-16-82": {
-    "source": "Original card · 16.2",
-    "front": "When converting A + B * C to postfix, why does * leave the operator stack before +?"
+    "source": "W22/31 Q5(a) · RPN conversion",
+    "front": "Write A + B * C in Reverse Polish Notation (RPN).",
+    "back": "A B C * +\nMultiply B by C first. Then add A to the result."
   },
   "p3-17-11": {
-    "source": "Original card · 17.1",
+    "source": "S26/31 Q8(b) · receiving a message",
     "front": "Alice encrypts a report with Organisation O’s public key. Which key does O use to read the report?"
   },
   "p3-17-15": {
@@ -279,12 +282,12 @@
     "back": "For confidentiality, use the recipient’s public key to encrypt and the recipient’s private key to decrypt.\nFor a signature, the sender signs with the sender’s private key. The receiver verifies using the sender’s public key."
   },
   "p3-17-23": {
-    "source": "W22/31 Q6(c)",
+    "source": "W22/31 Q6(c) · digest comparison only",
     "front": "Which two digests does a receiver compare to check a digitally signed message for changes?",
     "back": "Compare the digest authenticated by the sender’s signature with a digest calculated from the received message using the same hash algorithm. A match indicates that the message has not been altered."
   },
   "p3-17-24": {
-    "source": "Original card · 17.1",
+    "source": "W22/31 Q6(c) · choice of keys",
     "front": "Alice signs a message and encrypts the signed package with Bob’s public key. Which key does Bob use for decryption and which for signature verification?"
   },
   "p3-17-34": {
@@ -296,7 +299,7 @@
     "back": "The client verifies the server’s certificate and obtains the server’s public key. The parties agree on encryption algorithms and establish symmetric session keys for the secure connection."
   },
   "p3-17-56": {
-    "source": "Textbook example · 17.1",
+    "source": "Hodder §17.1 p. 412 · textbook extension",
     "front": "In a toy key agreement, g = 7, p = 11, x = 2 and y = 4. Both parties calculate g^(x × y) MOD p. What value do they obtain?"
   }
 }

@@ -51,3 +51,19 @@ dialog.paper-shelf-dialog{width:min(94%,580px);padding:0;border-radius:22px;over
  .paper-shelf-filter,.paper-shelf-topics{min-height:36px;padding-block:4px}
  .paper-shelf-tools{padding-block:6px 10px}
 }
+/* Keep the credit and progress visible without spending a row on each filter. */
+@media(max-width:460px) and (max-height:680px),(max-height:460px){
+ dialog.paper-shelf-dialog[open]{display:grid;width:min(580px,calc(100vw - 16px));max-width:100%;max-height:calc(100dvh - 16px);grid-template-columns:minmax(0,1fr) 52px;grid-template-rows:auto auto auto minmax(0,1fr) auto auto}
+ .paper-shelf-dialog .profile-title{display:contents}
+ .paper-shelf-dialog .profile-title h2{font-size:18px;margin:7px 0 0 12px}
+ .paper-shelf-dialog .close-profiles{grid-area:1/2/3/3;align-self:center}
+ .paper-shelf-dialog>.paper-card-credit{grid-area:2/1;margin:0 0 3px 12px}
+ .paper-shelf-bar,.paper-shelf-body,.paper-shelf-tools,.paper-shelf-alert{grid-column:1/-1}
+ .paper-shelf-bar{flex-wrap:nowrap;gap:6px;padding:3px 12px 7px}
+ .paper-shelf-bar span{white-space:nowrap}
+ .paper-shelf-filter,.paper-shelf-topics{padding-inline:6px}
+ .paper-shelf-topics{order:0;flex:1 1 0}
+ .paper-shelf-body{padding:12px}
+ .paper-shelf-body h3{font-size:18px;margin:6px 0 10px}
+ .paper-shelf-tools{padding:7px 12px 10px}
+}
