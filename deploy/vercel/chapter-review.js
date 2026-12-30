@@ -215,16 +215,19 @@ window.ChapterReview=(()=>{
 
   // Ordinary practice must leave a different question for the delayed
   // check. Two variant numbers with the same wording count as one prompt.
-  function practiceIndex(state,id,today,topics,preferred,options){
+  function practiceIndex(state,id,today,topics,preferred,{daily=false,options}={}){
     if(!state?.skillMisses?.[id]||state.reviews?.[id]?.due!=null)return preferred;
     const items=list(topics?.[Math.floor(id/4)]?.skills?.[id%4]?.items);
     if(!index(preferred,items.length))return preferred;
     options??=eligible(state,id,today,topics,true,preferred);
     if(!options||!options.fresh.includes(preferred))return preferred;
-    const daily=state.sessions?.daily;
-    const held=daily?.day===today&&list(daily.ids).slice(list(daily.results).length).includes(id);
-    const pinned=held&&((daily.ids[daily.pos]===id?daily.item:undefined)??daily.variants?.[id]??
-      (daily.quick?.id===id?daily.quick.index:options.preferred));
+    // A due Daily answer can itself confirm the check. Before then keep
+    // the final distinct prompt, without treating this Daily as a rival.
+    if(daily&&today>=options.due&&!window.GuestRecall.inHoliday(today))return preferred;
+    const run=state.sessions?.daily;
+    const held=!daily&&run?.day===today&&list(run.ids).slice(list(run.results).length).includes(id);
+    const pinned=held&&((run.ids[run.pos]===id?run.item:undefined)??run.variants?.[id]??
+      (run.quick?.id===id?run.quick.index:options.preferred));
     const other=options.fresh.find(i=>key(items[i])!==key(items[preferred]));
     if(other!==undefined)return held&&key(items[pinned])===key(items[preferred])?other:preferred;
     const seen=items.map((_,i)=>i).filter(i=>key(items[i])&&same(id,preferred,i)&&!options.fresh.includes(i));
@@ -263,7 +266,7 @@ window.ChapterReview=(()=>{
       const options=eligible(state,id,today,topics,true,variant);
       if(!options)continue;
       const {preferred,fresh}=options;
-      const next=practiceIndex(state,id,today,topics,fresh.includes(preferred)?preferred:fresh[0],options);
+      const next=practiceIndex(state,id,today,topics,fresh.includes(preferred)?preferred:fresh[0],{options});
       if(key(topics[topic].skills[id%4].items[next])===key(topics[topic].skills[id%4].items[variant]))continue;
       return {id,index:next,name:topics[topic].skills[id%4].name};
     }
@@ -276,7 +279,7 @@ window.ChapterReview=(()=>{
       if(!state.skillMisses?.[id]||reserved(state,id,today))continue;
       const options=eligible(state,id,today,topics,true);
       if(!options||options.due<=today||!options.pending.some(m=>m.corrected))continue;
-      const next=practiceIndex(state,id,today,topics,options.fresh[0],options);
+      const next=practiceIndex(state,id,today,topics,options.fresh[0],{options});
       if(options.pending.some(m=>key(skills[j].items[next])===key(skills[j].items[m.index])))continue;
       return {id,index:next,name:skills[j].name};
     }
