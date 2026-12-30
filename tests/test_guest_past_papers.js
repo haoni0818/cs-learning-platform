@@ -42,8 +42,56 @@ async function mount(options={},adapter={}){
     const b=all().find(n=>n.tag==='button'&&n.textContent===text&&!n.hidden&&!n.disabled);
     assert.ok(b,'missing button '+text);await b.onclick();await flush();
   };
-  return {calls,route,events,all,get,click,api};
+  return {calls,route,events,all,get,click,api,window};
 }
+
+test('a private draft can be found, resumed and cleared from a fresh Mistakes view without touching the mark',async()=>{
+  const data=new Map();
+  const workspace={read:id=>data.get(id),ids:()=>new Set(data.keys()),
+    write(id,value){if(value===null)data.delete(id);else data.set(id,value);return true;}};
+  const paper=await mount({focusId:second},{workspace});
+  const text='(a)\n    total = 10';
+  type(paper,text);
+  assert.deepEqual(JSON.parse(data.get(second)),{answer:text,marks:4,plain:false,pins:[]});
+  paper.events.pagehide();
+  const ui=await mount({retryOnly:true,history:{[second]:[1,4]}},{workspace});
+  assert.equal(ui.get('past-count').textContent,'1 question');
+  assert.equal(ui.get('past-saved-tag').textContent,'Continue answer');
+  const picker=ui.get('past-status');
+  picker.value='written';picker.onchange();
+  await ui.get('past-row').onclick();
+  assert.equal(ui.get('textarea').value,text);
+  ui.window.confirm=()=>false;
+  await ui.click('Clear answer');
+  assert.equal(ui.get('textarea').value,text);
+  ui.window.confirm=()=>true;
+  await ui.click('Clear answer');
+  assert.equal(data.size,0);
+  assert.ok(ui.get('past-action').disabled);
+  await ui.click('‹ All questions');
+  assert.equal(ui.get('past-saved-tag'),undefined);
+  assert.ok(ui.all().some(n=>n.textContent==='1 / 4'));
+  assert.deepEqual(ui.calls,[['question',second]]);
+});
+
+test('stored text is never a receipt, an AI result or permission to read a protected answer',async()=>{
+  const raw=JSON.stringify({answer:'Own work',marks:4,plain:false,pins:[[99,0,0,0,3,'','']],
+    checked:true,job:{},result:{},hint:{text:'untrusted'}});
+  const workspace={read:()=>raw,write:()=>true,ids:()=>new Set([first,locked])};
+  const ui=await mount({focusId:first},{workspace});
+  assert.equal(ui.get('textarea').value,'Own work');
+  await ui.click('Check against mark scheme');
+  assert.deepEqual(ui.calls,[['question',first],['attempt',first],['scheme',first]]);
+  for(const options of [{focusId:locked},{focusId:first,teacher:true}]){
+    const safe=await mount(options,{workspace});
+    assert.equal(safe.get('textarea'),undefined);
+    assert.equal(safe.get('past-saved'),undefined);
+  }
+  for(const value of ['{broken',JSON.stringify({marks:3,answer:'old'}),JSON.stringify({marks:4,answer:1})]){
+    const clean=await mount({focusId:first},{workspace:{...workspace,read:()=>value}});
+    assert.equal(clean.get('textarea').value,'');
+  }
+});
 
 test('Paper 3 topic frequency counts exam series, preserves mixed topics and respects practice locks',async()=>{
   const q=(id,chapters,tags,locked=false)=>({id,marks:4,topic:'Chapter '+chapters[0]+' · Example',chapters,tags,locked});

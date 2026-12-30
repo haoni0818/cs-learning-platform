@@ -27,6 +27,61 @@ window.ClassCloud=(()=>{
   // Never attach scans to the credentials saved by remember(). Each new
   // login (even to the same account) gets a distinct in-memory cache key.
   const paperImages=new WeakMap();
+  // Ordinary practice never writes answer text to account progress. Keep
+  // edits in this tab only, partitioned by the current sign-in. A shared
+  // Pages origin and browsers without storage get an in-memory workspace.
+  const loosePapers=new WeakMap(),paperPrefix=tab+':past:';
+  function clearPaperTab(keep){
+    if(!onClassSite)return;
+    try{
+      for(let i=sessionStorage.length-1;i>=0;i--){
+        const key=sessionStorage.key(i);
+        if(key?.startsWith(paperPrefix)&&(!keep||!key.startsWith(paperPrefix+keep+':')))
+          sessionStorage.removeItem(key);
+      }
+    }catch{}
+  }
+  function paperWorkspace(a,allowed){
+    if(a.role!=='student')return;
+    if(!loosePapers.has(a))loosePapers.set(a,new Map());
+    const edits=loosePapers.get(a);
+    const prefix=onClassSite&&a===persisted&&a.sid?paperPrefix+a.sid+':':null;
+    const live=()=>a===account&&Date.now()<a.until&&matches(a);
+    const canUse=id=>live()&&allowed(id);
+    function read(id){
+      if(!canUse(id))return null;
+      if(edits.has(id))return edits.get(id);
+      try{return prefix?sessionStorage.getItem(prefix+id):null;}catch{return null;}
+    }
+    function write(id,text){
+      if(!canUse(id))return false;
+      if(text!==null&&(typeof text!=='string'||text.length>96000))return false;
+      edits.set(id,text);
+      if(!prefix)return false;
+      try{
+        if(text===null)sessionStorage.removeItem(prefix+id);
+        else sessionStorage.setItem(prefix+id,text);
+        return true;
+      }catch{
+        // Do not resurrect an older copy on refresh after a quota error.
+        try{sessionStorage.removeItem(prefix+id);}catch{}
+        return false;
+      }
+    }
+    function ids(){
+      const result=new Set();
+      if(!live())return result;
+      if(prefix)try{
+        for(let i=0;i<sessionStorage.length;i++){
+          const key=sessionStorage.key(i);
+          if(key?.startsWith(prefix)&&allowed(key.slice(prefix.length)))result.add(key.slice(prefix.length));
+        }
+      }catch{}
+      for(const [id,text] of edits)if(text&&allowed(id))result.add(id);else result.delete(id);
+      return result;
+    }
+    return Object.freeze({ids,read,write});
+  }
   globalThis.addEventListener?.('pagehide',()=>paperImages.delete(account));
   // These references are never serialised. Restoring a session cannot
   // recreate the one-time opportunity to change a first-login password.
@@ -136,6 +191,7 @@ window.ClassCloud=(()=>{
     if(a.sid)localStorage.setItem(marker(a.role),a.sid);
     if(previous!==a.sid)removeVault(previous);
     persisted=a;
+    if(a.role==='student')clearPaperTab(a.sid);
     watchExpiry();
   }
   function saveTab(a){
@@ -186,6 +242,7 @@ window.ClassCloud=(()=>{
   }
   function discard(role,sid){
     if(!['teacher','student'].includes(role))return;
+    if(role==='student')clearPaperTab();
     try{
       sessionStorage.removeItem(tabKey(role));
       if(role==='student')sessionStorage.removeItem(tab+':review');
@@ -230,6 +287,7 @@ window.ClassCloud=(()=>{
       sessionStorage.removeItem(key);
       if(role==='student'){
         sessionStorage.removeItem(tab+':review');
+        clearPaperTab();
         if(a.uid)sessionStorage.removeItem(tab+':p3:'+a.uid);
       }
     }catch{}
@@ -1288,7 +1346,9 @@ window.ClassCloud=(()=>{
     }
     const marking=/*SCHOOL_MARKING*/null;
     const ai=a.role==='student'&&marking?marking({a,token,check,live}):{};
-    return Object.freeze({list,question,textLayer,attempt,scheme,...ai});
+    const workspace=paperWorkspace(a,id=>catalogue?.has(id)&&!lockedIds.has(id));
+    return Object.freeze({list,question,textLayer,attempt,scheme,workspace,
+      reserved:id=>a.role==='student'&&lockedIds.has(id),...ai});
   }
   async function compactImage(k,encoded){
     if(typeof encoded!=='string')return null;

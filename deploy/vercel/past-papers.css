@@ -55,6 +55,9 @@
 .past-row:after{content:"";height:7px;width:7px;flex:none;margin:0 2px 0 1px;transform:rotate(45deg);
   border:solid #567a70;border-width:2px 2px 0 0}
 .past-info{display:grid;gap:3px;flex:1;min-width:0}
+.past-saved-tag{color:var(--past-leaf);font-weight:650;font-size:.84rem}
+.past-saved:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px;color:var(--past-muted)}
+.past-saved .past-link{font-size:.88rem}
 .past-info strong{font-weight:650;font-size:1rem}
 .past-info small{color:var(--past-muted);font-size:.86rem}
 .past-score{font-size:.88rem;color:var(--past-leaf);white-space:nowrap;font-weight:640}
@@ -98,9 +101,11 @@
 .past-pin .past-link:last-child{color:#963c1a}
 .past-bank .past-pin textarea{display:block;border-radius:6px;padding:5px 8px;line-height:1.3;min-height:32px;height:64px;resize:vertical;max-height:170px;color:#084f72;scrollbar-width:thin}
 .past-pin:not(:focus-within){top:min(var(--pin-y),max(0px,100% - 34px));display:flex;align-items:center;padding:0;background:#f7fffcf2;border-style:dashed}
-.past-pin:not(:focus-within):not([data-part=""])::before{content:attr(data-part);font-weight:650;color:var(--past-leaf);font-size:14px;padding-left:7px;max-width:40%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.past-pin:not(:focus-within):not([data-part=""])::before{content:attr(data-part);flex:none;font-weight:650;color:var(--past-leaf);font-size:14px;padding-left:7px;max-width:40%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.past-pin.past-moving,.past-pin.past-moving *{pointer-events:none}
+.past-pin.past-moving{opacity:.36}
 .past-pin:not(:focus-within) .past-pin-tools{display:none}
-.past-pin:not(:focus-within) textarea{background:transparent;height:32px;border:none;resize:none}
+.past-pin:not(:focus-within) textarea{background:transparent;height:32px;border:none;resize:none;min-width:0;flex:1}
 .past-bank .past-pin :is(input,textarea):focus{outline:1px solid #359c81;outline-offset:-1px}
 .past-files{padding:7px 15px;font-size:.88rem;order:1}
 .past-files .past-link{text-decoration:underline;text-underline-offset:3px}

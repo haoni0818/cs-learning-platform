@@ -21,6 +21,8 @@ function browser(){
     };
     listeners.add(events);
     const storage=map=>({
+      get length(){return map.size;},
+      key(i){return [...map.keys()][i]??null;},
       getItem:key=>map.get(key)??null,
       setItem(key,value){map.set(key,value);notify(key);},
       removeItem(key){if(map.delete(key))notify(key);}
@@ -73,6 +75,13 @@ function browser(){
       }
       const uid=tokens.get(options.headers.Authorization?.slice(7));
       if(!uid)return fail(401);
+      if(url.endsWith('/paperBanks/9618-v1')){
+        assert.equal(options.method,'GET');
+        const rows=Array.from({length:970},(_,i)=>({id:'9618_s'+(10+Math.floor(i/80))+'_31_q'+(i%80+1),
+          marks:3,topic:'Example',chapters:[13],tags:[],locked:i===1}));
+        const name='projects/'+project+'/databases/(default)/documents/paperBanks/9618-v1';
+        return response({name,fields:{data:{stringValue:JSON.stringify(rows)}}});
+      }
       if(url.includes('/members/'+uid+'?')){
         if(service.down)return fail(503);
         if(service.removed)return fail(403);
@@ -92,6 +101,66 @@ function browser(){
   }
   return {page,service,shared,db};
 }
+
+test('paper edits follow only this signed-in tab, never the account, credentials or a new student',async()=>{
+  for(const remember of [false,true]){
+    const {page,shared,service}=browser(),{api,tab}=page();
+    await api.studentLogin(student,'synthetic');await api.persist(remember);
+    const bank=api.pastPapers(),w=bank.workspace;
+    const id='9618_s10_31_q1',text='synthetic draft';
+    assert.equal(w.write(id,text),false);
+    await bank.list();
+    for(const key of ['9618_s10_31_q2','9618_s99_31_q1','not-a-question']){
+      assert.equal(w.write(key,text),false);
+      assert.equal(w.read(key),null);
+    }
+    assert.equal(w.write(id,text),true);
+    assert.deepEqual([...w.ids()],[id]);
+    assert.equal([...shared.values()].some(value=>value.includes(text)),false);
+    api.suspend();
+    assert.equal(w.read(id),null);
+    assert.equal(w.write(id,'late edit'),false);
+    const reopened=page({tab}).api;
+    assert.equal(await reopened.restore('student'),student);
+    const next=reopened.pastPapers();
+    await next.list();
+    assert.equal(next.workspace.read(id),text);
+    if(remember){
+      const sibling=page().api;
+      assert.equal(await sibling.restore('student'),student);
+      const other=sibling.pastPapers();
+      await other.list();
+      assert.equal(other.workspace.read(id),null);
+    }
+    await reopened.logout('student');
+    assert.equal(next.workspace.read(id),null);
+    assert.ok(![...tab.values()].includes(text));
+    const other=page({tab}).api;
+    await other.studentLogin(peer,'synthetic');await other.persist();
+    const clean=other.pastPapers();
+    await clean.list();
+    assert.equal(clean.workspace.ids().size,0);
+    assert.ok(clean.workspace.write(id,text));
+    service.now+=day;
+    assert.equal(clean.workspace.read(id),null);
+    assert.equal(clean.workspace.write(id,'expired'),false);
+  }
+});
+
+test('shared Pages origins use memory only and the teacher never receives an answer store',async()=>{
+  const {page}=browser(),{api,tab}=page({href:'https://example.github.io/course/'});
+  await api.studentLogin(student,'synthetic');await api.persist();
+  const b=api.pastPapers(),id='9618_s10_31_q1';
+  await b.list();
+  assert.equal(b.workspace.write(id,'synthetic draft'),false);
+  const next=api.pastPapers();
+  await next.list();
+  assert.equal(next.workspace.read(id),'synthetic draft');
+  assert.ok(![...tab.values()].some(v=>v.includes('synthetic draft')));
+  await api.logout('student');
+  await api.teacherLogin(teacher,'synthetic');
+  assert.equal(api.pastPapers().workspace,undefined);
+});
 
 test('shared origins and loopback cannot opt into a persistent session',async()=>{
   for(const href of ['https://example.github.io/class/','http://127.0.0.1:8000/',origin.replace('.app/','.app.invalid/')]){
