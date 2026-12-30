@@ -12,6 +12,7 @@ cap, so homework can never be squeezed out by a backlog. Students may opt
 into an extra set (`extra=True`), which presents everything today.
 """
 from datetime import date, timedelta
+from math import isfinite
 from statistics import median
 
 CAPS = {"mistake": 3, "card": 10}
@@ -37,6 +38,12 @@ def plan(items, today, caps=None, extra=False):
     counts. Input items are not mutated.
     """
     caps = {**CAPS, **(caps or {})}
+    # An unknown kind or a non-positive cap could never be presented, so
+    # the pacing loop below would spin forever instead of failing fast.
+    if any(type(cap) is not int or cap < 1 for cap in caps.values()):
+        raise ValueError("Due-queue caps must be positive integers")
+    if any(item.get("kind") not in caps for item in items):
+        raise ValueError("Unknown due-queue item kind")
     ordered = sorted(items, key=lambda i: _priority(i, today))
     if extra:
         return dict(today=ordered, deferred=[], deferred_count=0, next_on=None)
@@ -76,5 +83,5 @@ def deferral_copy(count, next_on=None):
 
 def backlog_median(counts):
     """Teacher guardrail: class median backlog, never a personal ranking."""
-    values = [c for c in counts if isinstance(c, (int, float)) and c >= 0]
+    values = [c for c in counts if type(c) in (int, float) and isfinite(c) and c >= 0]
     return median(values) if values else None
