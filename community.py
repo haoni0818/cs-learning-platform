@@ -89,7 +89,7 @@ class Review(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     action: Literal["approve", "feature", "unfeature", "reject", "remove"]
     reason: str | None = Field(None, max_length=200)
-    revision: int | None = Field(None, strict=True, ge=1)
+    revision: int | None = Field(None, strict=True, ge=1, le=2147483647)
 
 
 # Plain text only. Detect identity fragments split across fields, and check again

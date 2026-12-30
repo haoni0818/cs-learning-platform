@@ -44,7 +44,7 @@ function createG12Insights(host, items, add) {
   function render(rows) {
     const data = g12ClassReview(rows, items);
     const {returned, pending, compared, improved, questions} = data;
-    if (!returned && !pending) return reset();
+    if (!items.length || (!returned && !pending)) return reset();
     const snapshot = JSON.stringify(data);
     if (last === snapshot) return;
     last = snapshot;

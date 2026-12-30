@@ -130,3 +130,4 @@ main:has(.oop-space){width:min(95%,1170px)}
  .python-tile{display:block}
  .python-tile .secondary{width:100%;margin-top:12px}
 }
+@media(pointer:coarse){.oop-input,.oop-mirror,.oop-lines{font-size:16px}}

@@ -263,7 +263,7 @@
           <p id="flag-status" role="status" class="visually-hidden"></p>
           <div class="paper-body">
             <p id="image-message" role="status"></p>
-            <img id="illustration" hidden alt="Original exam question. Click to enlarge.">
+            <img id="illustration" hidden alt="Original exam question. Click to enlarge." tabindex="0" role="button" aria-label="Enlarge original question">
             <div id="transcript" hidden><div id="paper-layout" lang="en" hidden></div><pre id="prompt" lang="en"></pre></div>
           </div>
         </section>
@@ -282,7 +282,7 @@
               <div class="answer-label">
                 <label for="answer">Your answer</label><span id="draft-label" role="status"></span>
               </div>
-              <textarea id="answer" autocomplete="off" class="form-control" placeholder="Start each part on a new line using the labels on the paper, e.g. (a), (b)…" required maxlength="12000"></textarea>
+              <textarea id="answer" autocomplete="off" spellcheck="false" autocapitalize="off" autocorrect="off" class="form-control" placeholder="Start each part on a new line using the labels on the paper, e.g. (a), (b)…" required maxlength="12000"></textarea>
               <div class="answer-foot"><span id="answer-count">0 / 12000</span></div>
               <div id="hw-draft" hidden>
                 <p id="hw-note">Only you can see your draft. Submit it when you’re ready for your teacher to read it.</p>

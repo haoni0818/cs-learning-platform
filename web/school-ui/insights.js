@@ -614,7 +614,7 @@ window.Insights=(()=>{
   function detail(g,right,focus=null){
     right.replaceChildren();
     const src=g.raw;
-    node(right,'span','ix-kicker',src.question_id?'PAPER '+src.question_id.split('_')[2][0]+'  /  '+src.max_marks+' marks':'Student details');
+    node(right,'span','ix-kicker',src.question_id?'PAPER '+(src.question_id.split('_')[2]?.[0]||'?')+'  /  '+src.max_marks+' marks':'Student details');
     node(right,'h3','',g.title);
     if(src.question_id){
       node(right,'p','ix-sub',en(src.topic));

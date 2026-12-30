@@ -27,7 +27,7 @@ async def main(args):
             print(json.dumps(await import_questions(conn, items)))
         elif args.cmd == 'issue-token':
             # Exclusive create before issuing the credential. Failure rolls the transaction back.
-            with os.fdopen(os.open(args.output,os.O_WRONLY | os.O_CREAT | os.O_EXCL,0o600),'w') as f:
+            with os.fdopen(os.open(args.output,os.O_WRONLY | os.O_CREAT | os.O_EXCL,0o600),'w',encoding='utf-8') as f:
                 async with conn.transaction():
                     token = await issue_token(conn,args.tenant,args.subject,args.role,args.hours)
                     f.write(token)

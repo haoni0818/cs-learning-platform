@@ -31,7 +31,7 @@ def snapshot(root,destination):
         classes=read_classes(root/'identity.db');names=['identity.db',*(x+'.class.db' for x in classes)]
         for name in names:copy_database(root/name,stage/name,name=='identity.db')
         manifest={'schema':1,'files':{n:checksum(stage/n) for n in names}}
-        (stage/'manifest.json').write_text(json.dumps(manifest,indent=2));os.chmod(stage/'manifest.json',0o600)
+        (stage/'manifest.json').write_text(json.dumps(manifest,indent=2),encoding='utf-8');os.chmod(stage/'manifest.json',0o600)
         stage.rename(dest)
         return manifest
     except Exception:shutil.rmtree(stage,ignore_errors=True);raise
@@ -39,7 +39,9 @@ def snapshot(root,destination):
 def restore(source,destination):
     src=Path(source).resolve();dest=Path(destination).resolve()
     if dest.exists() or src in dest.parents or dest in src.parents:raise ValueError('Restore requires a new directory outside the backup')
-    manifest=json.loads((src/'manifest.json').read_text());files=manifest.get('files')
+    manifest=json.loads((src/'manifest.json').read_text(encoding='utf-8'))
+    if not isinstance(manifest,dict):raise ValueError('Invalid manifest')
+    files=manifest.get('files')
     if manifest.get('schema')!=1 or not isinstance(files,dict) or 'identity.db' not in files:raise ValueError('Invalid manifest')
     # Validate names before opening any database or following paths.
     from identity import slug

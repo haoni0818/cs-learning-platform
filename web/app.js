@@ -81,7 +81,7 @@ async function render(){await flushDrafts();const data=await api('/api/view');cl
    if(a.imported_history)p.append(el('p',`Imported historical AI suggestion (unverified): ${a.imported_history.old_ai_score??'No mark'} · ${a.imported_history.old_ai_feedback}`,'muted'));
    if(a.activity)p.append(el('p',`${a.activity.mode} · ${a.activity.title}`,'meta'));
    if(a.structured?.kind==='diagram')p.append(diagramPreview(a.structured,a.answer_format?.directed===true));
-   if(a.result){const v=JSON.parse(a.result);p.append(el('p',`Agent suggestion: ${v.suggested_score===null?'Abstained':v.suggested_score+'/'+a.max_marks}. ${v.evidence}`));}
+   if(a.result){let v=null;try{v=JSON.parse(a.result);}catch{}if(v&&typeof v==='object'&&!Array.isArray(v))p.append(el('p',`Agent suggestion: ${v.suggested_score==null?'Abstained':v.suggested_score+'/'+a.max_marks}. ${v.evidence||''}`));else p.append(el('p',a.error||'Agent suggestion unavailable.','muted'));}
    else p.append(el('p',a.error||'No agent suggestion yet. You can still review.','muted'));
    const [ml,m]=field('Mark','input',a.score);m.type='number';m.min=0;m.max=a.max_marks;m.step=1;const [fl,f]=field('Feedback for student','textarea',a.feedback);const eligible=a.help_report==='none_reported'&&!a.prior_variant_seen&&!a.prior_tutor_contact;const confirm=el('input');confirm.type='checkbox';confirm.checked=a.teacher_confirmed===1;confirm.disabled=!eligible;const confirmation=el('label','Confirm this as an independent-assessment candidate (not proof of exam conditions)','speech-option');confirmation.prepend(confirm);const provenance=el('p',eligible?'Student reports no help; no earlier submission or tutor contact for this variant is recorded.':`Independent confirmation unavailable: help report ${a.help_report||'not recorded'}${a.prior_variant_seen?', previously attempted variant':''}${a.prior_tutor_contact?', prior tutor contact':''}.`,'muted');add(p,ml,fl,provenance,confirmation,action('Publish teacher review',async()=>{if(m.value===''||!Number.isInteger(Number(m.value))||Number(m.value)<0||Number(m.value)>a.max_marks)throw Error('Enter a valid integer mark.');await api('/api/review',{id:a.id,score:Number(m.value),feedback:f.value,independent:confirm.checked});teacherReviewDrafts.delete(a.id);notice('Teacher review published.');await render();}));preserveReviewEdits(a,m,f,confirm);reviewRecords.push({node:p,a});queue.append(p);
   }teacherQueueControls(queue,reviewRecords);return;
@@ -135,7 +135,16 @@ async function refreshHistory(){const data=await api('/api/view');drawHistory(da
 function tutorPanel(a){
  const details=el('details',undefined,'tutor');const summary=el('summary','Discuss this answer · Tutor demo');const body=el('div');const messages=el('div');const [label,input]=field('Ask a question about your submitted answer','textarea','');input.maxLength=2000;
  add(body,el('p','Scripted local demo: hints are not AI feedback or marks. Do not enter personal information.','muted'),messages,label,action('Send',async()=>{const message=input.value;if(!message.trim())throw Error('Write a question first.');await api('/api/tutor',{attempt_id:a.id,message});if(input.value===message)input.value='';await load();}));
- async function load(){const data=await api('/api/tutor?attempt_id='+encodeURIComponent(a.id));messages.replaceChildren();for(const t of data.turns){messages.append(el('p','You: '+t.question,'chat-user'),el('p','Tutor: '+t.reply,'chat-tutor'));}}
+ let version=0;
+ async function load(){
+  const token=++version;
+  let data;
+  try{data=await api('/api/tutor?attempt_id='+encodeURIComponent(a.id));}
+  catch(error){if(token===version)throw error;return;}
+  if(token!==version)return;
+  messages.replaceChildren();
+  for(const t of data.turns)messages.append(el('p','You: '+t.question,'chat-user'),el('p','Tutor: '+t.reply,'chat-tutor'));
+ }
  details.ontoggle=()=>{if(details.open)load().catch(e=>notice(e.message));};add(details,summary,body);return details;
 }
 

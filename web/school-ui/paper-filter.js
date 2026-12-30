@@ -153,8 +153,8 @@ window.PaperFilter = (() => {
     if (f.kw) {
       const hay = [g.gid, g.section, g.secondary, (DATA.section_names[g.section] || ''),
         g.fine_codes.join(' '), g.sources.map(s => s.label).join(' '),
-        'Chapter ' + g.chapter, DATA.chapters[g.chapter].name].join(' ').toLowerCase();
-      if (!hay.includes(f.kw.toLowerCase())) return false;
+        'Chapter ' + g.chapter, DATA.chapters[g.chapter].name].join(' ').normalize('NFKC').toLowerCase();
+      if (!hay.includes(f.kw.normalize('NFKC').toLowerCase())) return false;
     }
     return true;
   }

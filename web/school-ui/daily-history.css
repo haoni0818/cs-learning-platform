@@ -33,6 +33,7 @@ dialog.dh-dialog{
 .dh-dialog .dh-day[aria-pressed=true]:focus-visible{outline-color:#ffe9a8}
 .dh-body{padding:16px var(--edge) 22px;background:#f6faf8;overflow-y:auto;min-height:0;overscroll-behavior:contain;scrollbar-width:thin}
 .dh-body:focus,.dh-version:focus{outline:none}
+.dh-body:focus-visible,.dh-version:focus-visible{outline:3px solid #2b7a5f;outline-offset:-3px}
 .dh-count{justify-content:space-between;gap:10px;margin-bottom:12px;font-size:14px}
 .dh-count span,.dh-skill small{color:var(--muted);font-size:13px}
 .dh-empty{padding:24px 10px;text-align:center;color:var(--muted)}
