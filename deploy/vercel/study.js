@@ -131,6 +131,7 @@
     });
   }
   function clear(){
+    stopDailyClock();
     dailyReview=reviewList=null;
     window.StudyReminders?.stop();
     window.WeeklyGoal?.stop();
@@ -2209,10 +2210,45 @@
     if(s.cardReview&&s.cardReview.day!==today)delete s.cardReview;
     if(!done&&!s.daily)return skillPlan(today,false);
   }
+  // A suspended tab may resume after Shanghai midnight. Keep the answer,
+  // feedback and Previous controls in place until the learner chooses to leave.
+  let dailyTimer,expireDaily;
+  function stopDailyClock(){
+    if(dailyTimer!==undefined)window.clearTimeout(dailyTimer);
+    dailyTimer=expireDaily=undefined;
+  }
+  function watchDaily(host,action){
+    if(slot!=='daily'&&!session.catchUp)return;
+    stopDailyClock();
+    const run=session;
+    function expire(){
+      if(expireDaily!==expire||session!==run||!host.isConnected||run.day===day())return;
+      stopDailyClock();
+      const date=new Date(run.day*86400000).toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'});
+      const done=run.results.length===run.ids.length;
+      const score=done?run.results.filter(Boolean).length+' of '+run.ids.length+' correct':
+        run.results.length+' of '+run.ids.length+' answered';
+      const note=add(host,'p','sub',action?date+' · '+score+'. This round closed at midnight.':'Daily results · '+date);
+      note.setAttribute('role','status');
+      if(!action){host.prepend(note);return;}
+      const nav=host.querySelector('form,.daily-nav')||action;
+      nav.before(note);
+      action.disabled=false;
+      action.type='button';
+      action.textContent='Back to today';
+      action.onclick=()=>{if(host.isConnected&&session===run)backToToday();};
+    }
+    expireDaily=expire;
+    const wait=(run.day+1)*86400000-8*3600000-Date.now();
+    if(wait<=0||run.day!==day())expire();
+    else dailyTimer=window.setTimeout?.(expire,wait);
+  }
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)expireDaily?.();});
   // Review moves a separate cursor. Keep the live question mounted so that
   // radio selections, working, hints and unsubmitted text survive the trip.
   function dailyBack(action,question,counter){
     const run=session;
+    watchDaily(question,action);
     if((slot!=='daily'&&!run.catchUp)||!run.pos)return;
     const {pos,ids,results}=run,initial=counter.textContent;
     const answers=dailyAnswers.get(run);
@@ -2411,6 +2447,7 @@
     terms(add(hint,'p'),peer?session.peerHint:item.hint);
     const markHint=()=>{
       if(!form.isConnected||session.hintUsed)return;
+      if((slot==='daily'||session.catchUp)&&session.day!==day()){expireDaily?.();return;}
       session.hintUsed=true;
       // The same pending review may be reopened from Daily three or the
       // book, even if another skill has since occupied the single slot.
@@ -2423,29 +2460,21 @@
     submit.type='submit';
     dailyBack(submit,question,counter);
     if(choice){
-      submit.disabled=true;
-      form.onchange=()=>{submit.disabled=!form.querySelector('input:checked');msg.textContent='';};
+      submit.disabled=submit.type==='submit';
+      form.onchange=()=>{submit.disabled=submit.type==='submit'&&!form.querySelector('input:checked');msg.textContent='';};
     }
     form.onsubmit=e=>{
       e.preventDefault();
       if(!form.isConnected)return;
+      const today=day();
+      if((slot==='daily'||session.catchUp)&&session.day!==today){expireDaily?.();return;}
       let correct,answer;
       try{answer=choice?networks.read(form,item):coach.normalise(item,a.value);correct=matches(item,answer);}
       catch(e){msg.textContent=e.message;a.focus();return;}
       const code=correct||follow?undefined:coach.match(id,index,answer);
-      const today=day();
       if(slot==='scheduled'&&session.day!==today){
         msg.textContent='A new day has started. Open Mistakes for today’s reviews.';
         button(msg,'exit','Back to mistakes',backToMistakes);return;
-      }
-      if(session.catchUp&&session.day!==today){
-        msg.textContent='A new day has started. Check your week on Today.';
-        button(msg,'exit','Back to today',home);return;
-      }
-      if(slot==='daily'&&session.day!==today){
-        msg.textContent='A new day has started. Open today’s three to check in.';
-        button(msg,'exit','Start today’s three',()=>{delete state.sessions.daily;save();start('daily');});
-        return;
       }
       if(hint.open)markHint();
       const prior=sceneProgress();
@@ -2510,6 +2539,7 @@
     if(!choice&&matchMedia('(pointer:fine)').matches)a.focus({preventScroll:true});
   }
   function advance(){
+    if(!session.cards&&(slot==='daily'||session.catchUp)&&session.day!==day()){expireDaily?.();return;}
     if(session.catchUp&&session.cards){
       const {catchUp}=session;
       if(catchUp.today!==day()||!session.results.length)return home();
@@ -2584,6 +2614,7 @@
     // Put the next lesson before the optional rating and authoring tools
     // in both visual order and keyboard navigation.
     if(!unlock)roundActions(end,missed);
+    if(slot==='daily')watchDaily(end);
     const activity=slot==='daily'?'daily':'practice';
     const ratingId=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
     // These ratings are anonymous, so a test entry could never be separated
