@@ -123,10 +123,14 @@ window.TodayTask=(()=>{
         'Tomorrow’s check: '+result.nextVerify+'.':copy.reason);
       return card;
     }
-    add(card,'p','tt-kicker',(STATE_COPY[result.state]?.prefix||'Now')+' · one thing'+
+    // An extra deck and the suggested topic are choices, even when they
+    // move to the top after both goals. Never infer this from a score.
+    const extra=item=>item.kind==='explore'||item.kind==='cards'&&item.id==='cards';
+    const prefix=extra(p)?'Optional':(STATE_COPY[result.state]?.prefix||'Now')+' · one thing';
+    add(card,'p','tt-kicker',prefix+
       (result.progress?' · '+result.progress:''));
     add(card,'h2','tt-title',p.title);
-    add(card,'p','tt-reason',p.reason);
+    add(card,'p','tt-reason',extra(p)&&typeof p.reason==='string'?p.reason.replace(/^Optional review · /,''):p.reason);
     const meta=add(card,'p','tt-meta');
     add(meta,'span','tt-eta','About '+p.etaMinutes+' min');
     add(meta,'span','tt-verify',p.verify);
@@ -136,7 +140,8 @@ window.TodayTask=(()=>{
     cta.onclick=()=>{window.CSMetrics?.primaryTaskClick(METRIC_TASK[p.kind]||'other');
       window.CSMetrics?.firstAction();onOpen(p,cta);};
     if(result.secondary.length){
-      add(card,'h3','tt-next-head','Up next');
+      const onlyExtras=result.secondary.every(extra);
+      add(card,'h3','tt-next-head',onlyExtras?(extra(p)?'More practice':'Optional practice'):'Up next');
       const list=add(card,'ul','tt-next');
       for(const item of result.secondary){
         const li=add(list,'li','');
@@ -144,10 +149,11 @@ window.TodayTask=(()=>{
         b.type='button';b.dataset.kind=item.kind;
         if(item.id!=null)b.dataset.task=item.id;
         const words=add(b,'span','tt-next-words');
-        add(words,'strong','',item.title);
+        const title=!onlyExtras&&extra(item)?'Optional · '+item.title:item.title;
+        add(words,'strong','',title);
         add(words,'small','',item.reason);
         add(b,'small','tt-next-eta','About '+item.etaMinutes+' min');
-        b.setAttribute('aria-label',item.title+'. '+item.reason);
+        b.setAttribute('aria-label',title+'. '+item.reason);
         b.onclick=()=>{window.CSMetrics?.firstAction();onOpen(item,b);};
       }
     }
