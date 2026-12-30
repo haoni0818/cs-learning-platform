@@ -41,7 +41,9 @@ class DraftTests(unittest.TestCase):
         with db(self.path) as c:
             c.executemany('INSERT INTO answer_drafts VALUES(?,?,?,?,?,?)',
                           [('student-a',aid,q,raw,7,1005) for q,raw in broken.items()])
-        saved=drafts.get(self.path,'student-a',aid)
+        self.assertEqual(set(drafts.get(self.path,'student-a',aid)),{'demo-d1'})
+        self.assertEqual(drafts.get(self.path,'student-b',aid,include_recovery=True),{})
+        saved=drafts.get(self.path,'student-a',aid,include_recovery=True)
         self.assertEqual(saved['demo-d1']['answer'],'10')
         for q,raw in broken.items():
             text=saved[q]['recovery']
@@ -50,7 +52,7 @@ class DraftTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'Review the saved draft'):
             drafts.finish(self.path,'student-a',aid)
         self.assertEqual(teacher_view(self.path),[])
-        self.assertEqual(drafts.get(self.path,'student-a',aid),saved)
+        self.assertEqual(drafts.get(self.path,'student-a',aid,include_recovery=True),saved)
         with db(self.path) as c:
             self.assertIsNone(c.execute('SELECT ended FROM activities WHERE id=?',(aid,)).fetchone()[0])
     def test_unreadable_nested_snapshot_cannot_be_replaced_or_silently_submitted(self):
