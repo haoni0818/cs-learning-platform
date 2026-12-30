@@ -705,26 +705,30 @@
     const notes=document.querySelector('[data-core-recall]');
     if(notes)notes.hash='#ch'+networks.notesChapter(state.chapter,topic);
   }
-  // The goal may be interrupted on either side of the card. Keep its live
-  // controls in this document only. No answer or confidence goes into a
-  // session snapshot, and replacing the session releases the whole view.
+  // Keep either face and any written attempt only in this document.
+  // Replacing a round releases its controls. Saved, Mistakes and make-ups
+  // are one-off visits, so they never carry a private answer back in.
   const goalFaces=new WeakMap();
   function flashcard(panel,id){
     const card=concept(id);
     linkNotes(Math.floor(id/10));
-    const goal=slot==='cardGoal'?session:null;
-    const owner=goal&&profileKey();
+    const round=session,key=slot,pos=round.pos,owner=profileKey(),opened=day();
+    const daily=key==='cardGoal'||key==='cardReview';
+    const resumable=daily||key.startsWith('cards-');
+    const prior=state.cardReviews?.[id];
     function live(today){
-      if(!goal)return true;
-      if(session!==goal)return false;
-      if(goal===state.sessions.cardGoal&&goal.day===today&&owner===profileKey()&&
+      if(session!==round||slot!==key||round.pos!==pos||round.ids[pos]!==id)return false;
+      // A deck may span days. Its current face must still be fresh today.
+      if(opened===today&&(!daily||round.day===today)&&(!resumable||state.sessions[key]===round)&&
+          prior===state.cardReviews?.[id]&&owner===profileKey()&&
           (!profiles.cloud||profiles.id===window.ClassCloud?.code))return true;
-      goalFaces.delete(goal);
+      goalFaces.delete(round);
       home();return false;
     }
-    if(goal&&!live(day()))return;
-    const saved=goal&&goalFaces.get(goal);
-    if(saved&&saved.id===id&&saved.owner===owner){
+    if(!live(opened))return;
+    const saved=resumable&&goalFaces.get(round);
+    if(saved&&saved.id===id&&saved.pos===pos&&saved.key===key&&saved.owner===owner&&
+        saved.opened===opened&&saved.prior===prior){
       const view=saved.article;
       panel.append(view);
       // Saved may have changed on another screen while this card was open.
@@ -736,7 +740,7 @@
       return;
     }
     const article=add(panel,'article','memory');
-    if(goal)goalFaces.set(goal,{id,owner,article});
+    if(resumable)goalFaces.set(round,{id,pos,key,owner,opened,prior,article});
     article.dataset.colour=Math.floor(id/10)%3;
     const top=add(article,'div','memory-top');
     const subject=add(top,'div','memory-subject');
@@ -774,6 +778,7 @@
             row.replaceChildren();add(row,'p','error','Check the date on this device before rating.');
             return;
           }
+          goalFaces.delete(round);
           session.results.push(known);
           if(slot==='saved'){save();return backToSaved();}
           advance();
