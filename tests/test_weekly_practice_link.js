@@ -15,7 +15,7 @@ function fixture(id='constructor',state={},answer='',custom=false,context={},wor
   }
   const window={CodeCoach:{create:()=>({display(){}}),bindEditor(){}},PythonPractice:{},confirm:()=>true};
   const ctx=vm.createContext({window,document:{createElement},AbortController});
-  for(const name of ['weekly','oop-tasks','p4-algorithms','weekly-python','weekly-editor']){
+  for(const name of ['weekly','oop-tasks','p4-algorithms','weekly-python','weekly-paper4','weekly-editor']){
     vm.runInContext(fs.readFileSync(path.join(__dirname,'../deploy/vercel',name+'.js'),'utf8'),ctx);
   }
   const W=window.Weekly,P=window.WeeklyPython,task=P.tasks.find(t=>t.id===id);
@@ -203,8 +203,8 @@ test('editing weekly homework cannot overwrite independent notes in a practice s
 test('only exact Paper 4 tasks get a link and only valid, non-starter code can be inserted',()=>{
   const entry={source:'print(1)',attempted:true,mode:'resume'};
   assert.equal(fixture('setter',entry,'',true).input.value,'');
-  assert.equal(fixture('bookmark',entry).input.value,'');
-  assert.equal(fixture('queue',entry).input.value,'');
+  assert.equal(fixture('bookmark',entry,'',true).input.value,'');
+  assert.equal(fixture('queue',entry,'',true).input.value,'');
   const original=fixture('setter').task;
   for(const source of ['','# comment',original.starter,'a'.repeat(4001),'a\0b']){
     const {find,input}=fixture('setter',{...entry,source});
@@ -213,6 +213,42 @@ test('only exact Paper 4 tasks get a link and only valid, non-starter code can b
     assert.ok(find(prefix+'Paper 4 practice · Attempted'));
     assert.equal(input.value,'');
   }
+});
+
+test('all seven additional presets share only their own Paper 4 source, checks and cursor',()=>{
+  const expected=['bookmark','counter','queue','stack','walk','binary','recursive'];
+  const {window}=fixture();
+  assert.deepEqual(Array.from(window.OOPTasks.filter(t=>t.weeklyOnly),t=>t.id),expected);
+  for(const id of expected){
+    const source='print("'+id+'")';
+    const f=fixture(id,{source,attempted:true,mode:'resume',cursor:4});
+    const t=f.window.WeeklyEditor.originalTask(f.task);
+    assert.equal(t.id,id);
+    assert.equal(t.tests,f.task.tests);
+    assert.equal(t.starter,f.task.starter);
+    assert.equal(f.input.value,source);
+    assert.equal(f.input.selectionStart,4);
+    assert.equal(f.window.WeeklyPython.match('g11',t.prompt),undefined);
+    assert.equal(f.window.WeeklyEditor.originalTask({...f.task}),undefined);
+    assert.equal(f.window.WeeklyPython.match('g12',t.prompt+' (different)'),undefined);
+    assert.ok(t.prompt.endsWith([t.brief,...t.requirements].join('\n• ')));
+    assert.ok(t.hint&&t.skill);
+  }
+});
+
+test('a bookmark method never replaces the full Week 1 class or a different profile',()=>{
+  const cache=new Map(),localStorage={getItem:k=>cache.get(k),setItem:(k,v)=>cache.set(k,v)};
+  const open=(id,owner)=>fixture(id,{},'',false,{firstDraft:true},window=>{
+    vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../deploy/vercel/oop.js'),'utf8'),{window,localStorage});
+    return window.OOPPractice.library(owner);
+  });
+  const a=open('bookmark','one');
+  a.input.value='def set_page(self, page):\n    return False';a.input.oninput();
+  assert.equal(open('setter','one').input.value,'');
+  assert.equal(open('bookmark','two').input.value,'');
+  const task=a.window.WeeklyEditor.originalTask(a.task);
+  assert.equal(a.window.OOPPractice.library('one').read(task).source,a.input.value);
+  assert.match(a.window.WeeklyPython.checks(task,a.input.value)[0],/set_page = set_page/);
 });
 
 test('the visible homework result follows exact code through edits, checks, and reopen',async()=>{

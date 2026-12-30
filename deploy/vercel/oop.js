@@ -3,8 +3,11 @@
 // program, output, or errors to shared progress or the feedback payload.
 window.OOPPractice=(()=>{
   const tasks=window.OOPTasks;
+  // Optional weekly presets share the workspace, but never increase the
+  // original practice target or take over the last task's Next button.
+  const core=tasks.filter(t=>!t.weeklyOnly);
   const groups=new Map();
-  for(const task of tasks){
+  for(const task of core){
     const group=task.group||'Object-oriented programming';
     if(!groups.has(group))groups.set(group,[]);
     groups.get(group).push(task);
@@ -250,9 +253,9 @@ window.OOPPractice=(()=>{
       button(actions,'primary','Continue',()=>open(recent.id)).setAttribute('aria-label','Continue '+recent.title);
       return;
     }
-    const done=tasks.filter(t=>progress.read(t).best===t.tests.length);
+    const done=core.filter(t=>progress.read(t).best===t.tests.length);
     add(words,'h2','',groups.size>1?'OOP, algorithms and files':'Object-oriented programming');
-    add(words,'p','',done.length+' / '+tasks.length+' passed at least once');
+    add(words,'p','',done.length+' / '+core.length+' passed at least once');
     button(row,'secondary','Choose a task',()=>open());
   }
   function render(host,id,{add,button,storageKey,open,back,pythonProgress}){
@@ -263,18 +266,16 @@ window.OOPPractice=(()=>{
     const top=add(panel,'div','session');
     button(top,'exit','‹ G12',back);
     add(top,'strong','','Paper 4 · Python');
+    const weekly=tasks.filter(t=>t.weeklyOnly);
     if(!task){
       const recent=(pythonProgress||library(storageKey)).last?.();
       add(panel,'h1','','Python practice');
       add(panel,'p','oop-note','Matching homework and practice tasks share your work on this device.');
-      const paths=add(panel,'div','oop-paths');
-      for(const [group,items] of groups){
-        const list=add(paths,'section','oop-list');
-        add(list,'h2','',group);
+      function rows(list,items){
         for(const t of items){
           const row=button(list,'oop-row','',()=>open(t.id));
           const entry=read(t),{source,best,attempted,checked}=entry;
-          add(row,'span','oop-number',String(tasks.indexOf(t)+1).padStart(2,'0'));
+          add(row,'span','oop-number',String((t.weeklyOnly?weekly:core).indexOf(t)+1).padStart(2,'0'));
           const name=add(row,'span','');
           add(name,'strong','',t.title);
           add(name,'small','',t.skill);
@@ -284,14 +285,28 @@ window.OOPPractice=(()=>{
             unfinished(t,entry)?'Resume':best?'Best '+best+' / '+t.tests.length:attempted||source!==t.starter?'Resume':'Start');
         }
       }
+      if(weekly.length){
+        const extra=add(panel,'details','oop-weekly');
+        const count=weekly.filter(t=>read(t).best===t.tests.length).length;
+        add(extra,'summary','','Weekly practice · '+count+' / '+weekly.length+' passed at least once');
+        add(extra,'p','oop-note','Optional practice. Submit assigned work from Homework.');
+        extra.open=weekly.includes(recent);
+        rows(add(extra,'div','oop-paths'),weekly);
+      }
+      const paths=add(panel,'div','oop-paths');
+      for(const [group,items] of groups){
+        const list=add(paths,'section','oop-list');
+        add(list,'h2','',group);
+        rows(list,items);
+      }
       return;
     }
-    const pos=tasks.indexOf(task);
+    const sequence=task.weeklyOnly?weekly:core,pos=sequence.indexOf(task);
     button(top,'exit','All tasks',()=>open());
     const current=read(task);
     const grid=add(panel,'div','oop-grid');
     const prompt=add(grid,'article','oop-brief');
-    add(prompt,'div','eyebrow','Task '+(pos+1)+' / '+tasks.length+' · '+task.skill);
+    add(prompt,'div','eyebrow',(task.weeklyOnly?'Weekly practice ':'Task ')+(pos+1)+' / '+sequence.length+' · '+task.skill);
     add(prompt,'h1','',task.title);
     const progress=add(prompt,'p','oop-note');
     const recent=add(prompt,'details','oop-hint');
@@ -313,8 +328,11 @@ window.OOPPractice=(()=>{
     showBest();
     const brief=add(prompt,'p','',task.brief);
     window.ExamLayout?.written(brief);
-    const steps=add(prompt,'ol','');
-    for(const instruction of task.requirements)add(steps,'li','',instruction);
+    if(task.requirements.length){
+      const steps=add(prompt,'ol','');
+      for(const instruction of task.requirements)add(steps,'li','',instruction);
+    }
+    if(task.weeklyOnly&&task.note)add(prompt,'p','oop-note',task.note);
     add(prompt,'strong','', 'Example');
     add(prompt,'pre','oop-example',task.example);
     const hint=add(prompt,'details','oop-hint');
@@ -420,7 +438,7 @@ window.OOPPractice=(()=>{
           add(transfer,'summary','',task.follow[0]);
           add(transfer,'p','',task.follow[1]);
         }
-        const next=tasks[pos+1];
+        const next=sequence[pos+1];
         button(summary,'small-btn',next?'Next task':'Choose another task',()=>open(next?.id));
       }
     }});
@@ -433,7 +451,8 @@ window.OOPPractice=(()=>{
       report.textContent='Preparing…';
       try{
         const checkedSource=input.value;
-        const r=await window.PythonPractice.run(checkedSource,mark?task.tests.map(t=>t.code):[],
+        const checks=!mark?[]:task.weeklyOnly?window.WeeklyPython.checks(task,checkedSource):task.tests.map(t=>t.code);
+        const r=await window.PythonPractice.run(checkedSource,checks,
           control.signal,text=>{report.textContent=text;});
         if(control.signal.aborted||!report.isConnected||input.value!==checkedSource)return;
         coach.display(r,mark);
