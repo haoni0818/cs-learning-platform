@@ -59,7 +59,8 @@ def student(site):
     recall=recall[:start]+"      const bundle=Uint8Array.from(atob('"+runtime+"'),c=>c.charCodeAt(0)).buffer;\n"+recall[end:]
     recall=re.sub(r"host\.src='\./python-runner\.html[^']+';","host.srcdoc=new TextDecoder().decode(Uint8Array.from(atob('"+runner+"'),c=>c.charCodeAt(0)));",recall)
     html=html.replace('</footer>', '<a download="python-notices.txt" href="data:text/plain;base64,'+notices+'">Python notices</a></footer>')
-    content=bank+script('window.GuestArt='+json.dumps(art)+';')+script(inline_avatar(recall))+script(mock)+script(js)
+    lessons=script((site/'course.js').read_text(encoding='utf-8'))
+    content=bank+script('window.GuestArt='+json.dumps(art)+';')+lessons+script(inline_avatar(recall))+script(mock)+script(js)
     return html.replace('</body>',content+'</body>')
 def teacher(site):
     base=(site/'teacher.html').read_text(encoding='utf-8')

@@ -1,5 +1,6 @@
 """Exercise the exact deployment boundary with a dummy web configuration."""
 from pathlib import Path
+from base64 import b64encode
 from hashlib import sha256
 import json
 from tempfile import TemporaryDirectory
@@ -20,7 +21,7 @@ class ClassPages(unittest.TestCase):
                 self.assertFalse(target.exists())
             html = release.build(target, config).read_text('utf8')
             self.assertEqual(set(p.name for p in target.iterdir()),
-                             build_pages.PUBLISHED | {'teacher.html','cloud.js','board.html'})
+                             build_pages.PUBLISHED | {'teacher.html','cloud.js','board.html','course.js'})
             board = (target / 'board.html').read_text('utf8')
             self.assertIn("connect-src 'none'", board)
             self.assertNotRegex(board, r'cloud\.js|classCloud|ClassCloud|sessionStorage|localStorage|fetch\(|WeekOne\.items|unsafe-inline')
@@ -32,9 +33,22 @@ class ClassPages(unittest.TestCase):
             teacher = (target / 'teacher.html').read_text('utf8')
             version, = re.findall(r'src="\./cloud.js\?v=([a-f0-9]{12})"',html)
             self.assertIn(f'src="./cloud.js?v={version}"', teacher)
-            for name in ('bank.json','recall.js','study.css','study.js','cloud.js'):
+            for name in ('bank.json','course.js','recall.js','study.css','study.js','cloud.js'):
                 digest=sha256((target/name).read_bytes()).hexdigest()[:12]
                 self.assertIn(f'"./{name}?v={digest}"',html)
+            course=(target/'course.js').read_bytes()
+            app=(target/'recall.js').read_bytes()
+            pin=b64encode(sha256(course).digest()).decode('ascii')
+            self.assertIn(f'id="lesson-bank" integrity="sha256-{pin}" defer',html)
+            self.assertLess(html.index('./course.js?'),html.index('./recall.js?'))
+            self.assertLess(html.index('./recall.js?'),html.index('./study.js?'))
+            self.assertIn(b'window.GuestNetworks=',course)
+            self.assertNotIn(b'window.GuestNetworks=',app)
+            self.assertNotIn(config['key'].encode(),course)
+            self.assertNotIn(b'window.CloudProgress=',course)
+            self.assertIn(b'if(window.GuestNetworks)',app)
+            self.assertIn('if(!window.GuestNetworks||!window.GuestRecall)',(target/'study.js').read_text('utf8'))
+            self.assertNotIn('./course.js?',teacher)
             bank=release.asset_url(target,'bank.json')
             self.assertIn(f"fetch('{bank}')",(target/'study.js').read_text('utf8'))
             self.assertIn(f'href="{bank}" as="fetch" crossorigin="anonymous"',html)

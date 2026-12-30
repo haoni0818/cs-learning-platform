@@ -32,6 +32,9 @@ SCENES = ("coast.svg", "grove.svg", "starlight.svg")
 PUBLISHED = frozenset((*SITE, *ART, *SCENES, *guest_python.ASSETS, "notes.html", "park-sample.html", "bank.json",
                        "choice-checks.json", "pyright-1403.js"))
 LOGIN = "<!--STUDENT_LOGIN-->"
+# Class releases can cache the synchronous public lessons independently of
+# changes to the app. Guest and single-file builds keep their original order.
+COURSE_END = b"/*END_PUBLIC_LESSONS*/"
 # Keep public copy independent of the private FastAPI routes. The keys identify
 # original templates, never records, and are not included in the exported JSON.
 TOPICS = (
@@ -234,7 +237,7 @@ def build(out, student_origin=None):
                                         _file("deploy/vercel/g11-algorithms.js"),
                                         _file("deploy/vercel/g11-extension.js"),
                                         points.replace(point_slot, payload_points),
-                                        network.replace(slot, content), files["recall.js"], *map(_file, modules),
+                                        network.replace(slot, content), COURSE_END, files["recall.js"], *map(_file, modules),
                                         check_loader(files["choice-checks.json"]),
                                         _file("deploy/vercel/repair-bits.js"),
                                         _file("deploy/vercel/repair-media.js"),
