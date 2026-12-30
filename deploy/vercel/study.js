@@ -2425,6 +2425,20 @@
   }
   function missedExamples(row,id,misses,label){
     const reveal=add(row,'details');
+    const choices=[];
+    // Fetch only the examples the learner actually opens. A corrected
+    // question may still show its last mistake without changing the grade.
+    reveal.ontoggle=()=>{
+      if(!reveal.open)return;
+      for(const {host,item,index} of choices.splice(0)){
+        const profile=profileKey();
+        window.PromptDraft?.readChoice?.({profile,slot:'mistake',id,index,item},false,answer=>{
+          if(!host.isConnected||profileKey()!==profile)return;
+          networks.picked(host,item,answer,{add,terms,label:'Your last mistake in this tab'});
+          host.hidden=false;
+        });
+      }
+    };
     const count=misses.length;
     add(reveal,'summary','',label||(count===1?'Missed question':count+' missed questions'));
     const mixed=new Set(misses.map(m=>window.PaperFocus.variantLabel(id,m.index))).size>1;
@@ -2433,6 +2447,11 @@
       example.dataset.variant=m.index;
       if(mixed)add(example,'strong','',window.PaperFocus.variantLabel(id,m.index));
       terms(add(example,'p'),old.prompt);
+      if(old.format==='choice'){
+        const host=add(example,'div','book-choice');
+        host.hidden=true;
+        choices.push({host,item:old,index:m.index});
+      }
       if(recall.recalledLater(m,day())){
         const days=m.quickPassed-m.quickDay;
         add(example,'small','review-note','Recalled without a hint on a different question '+days+(days===1?' day':' days')+' later.');
@@ -2443,9 +2462,14 @@
       });
       const solution=add(example,'details');
       add(solution,'summary','','Show solution');
-      window.ExamLayout.answer(add(solution,'strong','',coach.display(old,old.answer)),old);
-      terms(add(solution,'p','solution'),old.explanation);
-      quickCheck(solution,id,m.index,m.repair);
+      if(old.format==='choice'){
+        const result=add(solution,'div','book-solution');
+        networks.explain(result,old,undefined,false,false,{add,button,terms});
+      }else{
+        window.ExamLayout.answer(add(solution,'strong','',coach.display(old,old.answer)),old);
+        terms(add(solution,'p','solution'),old.explanation);
+        quickCheck(solution,id,m.index,m.repair);
+      }
     }
   }
   function quickCheck(host,id,index,repair){
@@ -2486,6 +2510,27 @@
   }
   // Review moves a separate cursor. Keep the live question mounted so that
   // radio selections, working, hints and unsubmitted text survive the trip.
+  // Match the checked position, not the next question in a partly completed
+  // round. The prefix is unchanged when more answers are appended.
+  function choiceRef(run,pos,id,index,item){
+    // A retry can replace the active practice in another tab on the same day.
+    // Daily history must still refer to its original check after that retry.
+    const attempt=slot==='daily'||run.catchUp?null:state.tries?.[id];
+    return {profile:profileKey(),slot,id,index,item,
+      run:JSON.stringify([run.day,run.catchUp?.target,attempt,pos,run.ids.slice(0,pos+1),run.results.slice(0,pos)])};
+  }
+  function choiceFeedback(host,item,answer,right,hint,run,pos,id,index,reviewOnly=false){
+    networks.explain(host,item,answer,right,hint,{add,button,terms,reviewOnly});
+    if(right||answer!==undefined||!Number.isInteger(id))return;
+    const meta=choiceRef(run,pos,id,index,item);
+    window.PromptDraft?.readChoice?.(meta,false,value=>{
+      if(!host.isConnected||profileKey()!==meta.profile||run!==session)return;
+      const picked=add(host,'div','restored-choice');
+      networks.picked(picked,item,value,{add,terms});
+      const explanation=host.querySelector('.adt-trace')||host.querySelector('.network-why');
+      explanation?.after(picked);
+    });
+  }
   function dailyBack(action,question,counter){
     const run=session;
     if((slot!=='daily'&&!run.catchUp)||!run.pos)return;
@@ -2498,7 +2543,7 @@
       const item=skillFor(row.id)?.items[row.index];
       if(!item)return;
       const attempt=answers?.[i];
-      const answer=attempt?.id===row.id&&attempt.index===row.index?attempt.answer:undefined;
+      const answer=attempt?.id===row.id&&attempt.index===row.index&&attempt.correct===row.correct?attempt.answer:undefined;
       return {row,item,answer};
     }
     if(!entry(pos-1))return;
@@ -2528,16 +2573,15 @@
       const title=add(review,'h2');
       terms(title,item.prompt);
       const box=add(review,'div','feedback '+(row.correct?'yes':'no'));
-      add(box,'strong','',row.correct?(row.hintUsed?'Correct with a hint':'Correct'):'Incorrect');
-      const key=add(box,'p','daily-key fb-answer',(row.correct&&answer!==undefined?'Your answer: ':'Correct answer: ')+
-        coach.display(item,row.correct&&answer!==undefined?answer:item.answer));
-      if(item.format==='choice')window.ExamLayout.option(key,item.prompt);
-      else window.ExamLayout.answer(key,item);
-      terms(add(box,'p','fb-why'),item.explanation);
-      if(answer!==undefined&&!row.correct){
-        add(box,'p','fb-picked','Your answer: '+coach.display(item,answer));
-        const tip=item.tips?.[item.options?.indexOf(answer)];
-        if(tip)terms(add(box,'p'),tip);
+      if(item.format==='choice'){
+        choiceFeedback(box,item,answer,row.correct,row.hintUsed,run,i,row.id,row.index,true);
+      }else{
+        add(box,'strong','',row.correct?(row.hintUsed?'Correct with a hint':'Correct'):'Incorrect');
+        const key=add(box,'p','daily-key fb-answer',(row.correct&&answer!==undefined?'Your answer: ':'Correct answer: ')+
+          coach.display(item,row.correct&&answer!==undefined?answer:item.answer));
+        window.ExamLayout.answer(key,item);
+        terms(add(box,'p','fb-why'),item.explanation);
+        if(answer!==undefined&&!row.correct)add(box,'p','fb-picked','Your answer: '+coach.display(item,answer));
       }
       const nav=add(review,'div','daily-nav');
       if(entry(i-1))button(nav,'exit','Previous',()=>view(i-1));
@@ -2652,7 +2696,7 @@
       question.querySelector('.we-card')?.remove();
       question.querySelector('.review-context')?.remove();
       const right=results[pos],block=add(question,'div','feedback '+(right?'yes':'no'));
-      if(choice)networks.explain(block,item,answer,right,session.hintUsed,{add,button,terms});
+      if(choice)choiceFeedback(block,item,answer,right,session.hintUsed,session,pos,id,index);
       else if(right||follow||!coach.feedback(block,{id,index,item,answer,code},{add,button,terms})){
         coach.solution(block,item,{right,answer,used:session.hintUsed},{add,terms});
       }
@@ -2697,9 +2741,8 @@
       coach.focusFeedback(block);
     }
     if(results.length>pos){
-      // Only an exact, in-memory attempt can supply the student's response.
-      // After reload, the saved repair may guide the explanation but cannot
-      // tell us what the student typed.
+      // Only a matching checked choice can be recovered on reload. Never
+      // try to reconstruct a typed response from the repair category.
       const attempt=slot==='daily'?dailyAnswers.get(session)?.[pos]:null;
       const response=attempt&&attempt.id===id&&attempt.index===index&&attempt.correct===results[pos]
         ?attempt.answer:undefined;
@@ -2802,6 +2845,8 @@
           if(correct)state.passed[id]=true;
         }
       }
+      if(choice&&!correct&&Number.isInteger(id))
+        window.PromptDraft?.recordChoice?.(choiceRef(session,pos,id,index,item),answer,correct);
       clearDraft?.();
       if(scheduled){
         session.reviewed=true;
