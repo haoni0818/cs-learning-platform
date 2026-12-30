@@ -1072,6 +1072,64 @@ test('the bundled G12 rehearsal opens the queue bug, keeps drafts private and sw
   assert.equal(dom.nodes('textarea')[0].value,'');
 });
 
+test('teacher sees Paper 4 continuity only for the exact practice tasks',async()=>{
+  const t=await ui(fixture(),3);
+  await t.click('G12');await t.click('Python tasks');
+  const linked=new Set(t.window.OOPTasks.map(task=>task.id));
+  for(const item of t.window.WeeklyCodeBank.list('g12')){
+    t.change('select',0,item.key);
+    assert.equal(t.contains('Matches Paper 4 practice'),linked.has(item.task.id),item.key);
+  }
+  t.change('select',0,'py-constructor');
+  await t.click('Start assignment');
+  const prompt=t.nodes('textarea')[0].value;
+  assert.ok(t.contains('Students can resume their draft. Submission required.'));
+  t.change('textarea',0,prompt+' Return an extra value.');
+  assert.ok(t.contains('Custom Python'));
+  assert.ok(!t.contains('Students can resume'));
+  t.change('textarea',0,'  '+prompt+'\n');
+  assert.ok(t.contains('Students can resume'));
+  const alternate=t.window.WeeklyCodeBank.get('g12','py-bookmark').prompt;
+  t.change('textarea',0,alternate);
+  assert.ok(t.contains('local checks')&&!t.contains('Students can resume'));
+  const other=await ui(fixture(),3);
+  await other.click('New assignment');
+  other.change('textarea',0,prompt);other.change('textarea',2,prompt);
+  assert.ok(!other.contains('Students can resume')&&!other.contains('Repeated Python tasks'));
+});
+
+test('pasting the same task warns once in the existing publish confirmation without rewriting the sheet',async()=>{
+  const db=fixture(),t=await ui(db,3),messages=[];
+  await t.click('G12');await t.click('Python tasks');t.change('select',0,'py-setter');
+  await t.click('Start assignment');
+  const prompt=t.nodes('textarea')[0].value;
+  assert.ok(t.nodes('option').find(o=>o.value==='py-setter').disabled);
+  await t.click('Add question');
+  t.window.confirm=message=>{messages.push(message);return false;};
+  t.change('textarea',2,' '+prompt+' ');
+  const repeated='Repeated Python tasks (Q1 + Q2)';
+  assert.ok(t.contains(repeated));
+  assert.equal(messages.length,0);
+  await t.click('Publish to G12');
+  assert.equal(messages.length,1);
+  assert.ok(messages[0].includes(repeated)&&messages[0].includes('Publish '));
+  assert.ok(!db.log.some(x=>x.startsWith('WRITE')));
+  t.change('textarea',2,prompt+' Extra requirement.');
+  assert.ok(!t.contains(repeated));
+  await t.click('Publish to G12');
+  assert.equal(messages.length,2);
+  assert.ok(!messages[1].includes('Repeated Python tasks'));
+  // The final confirmation also checks a value set without an input event.
+  t.nodes('textarea')[2].value=prompt;
+  t.window.confirm=message=>{messages.push(message);return true;};
+  await t.click('Publish to G12');
+  assert.equal(messages.length,3);
+  assert.ok(messages[2].includes(repeated));
+  const [s]=await t.cloud.weekly('g12').sheets();
+  assert.deepEqual(copy(s.questions),[prompt,prompt]);
+  assert.deepEqual(copy(s.maxima),[5,2]);
+});
+
 async function programmingSheet(key='py-queue',edit){
   const db=fixture(),t=await ui(db,3);
   await t.click('G12');await t.click('Python tasks');

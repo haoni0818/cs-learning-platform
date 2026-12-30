@@ -122,6 +122,34 @@ test('only matching private draft receipts clear pending for the correct key, te
   assert.deepEqual(events.at(-1),['confirm','print(2)',key]);
 });
 
+test('weekly retains clears and starter resets until the learner chooses to recover the practice copy',()=>{
+  const task=fixture('setter').task;
+  for(const saved of ['',task.starter]){
+    const state={source:'print(1)',mode:'conflict'};
+    const f=fixture('setter',state,saved,false,{pristine:false,firstDraft:!!saved});
+    assert.equal(f.input.value,saved);
+    assert.deepEqual(f.events,[]);
+    f.find('Keep homework').onclick();
+    assert.equal(f.input.value,saved);
+    f.find('Use practice draft').onclick();
+    assert.equal(f.input.value,state.source);
+    f.find('Undo replacement').onclick();
+    assert.equal(f.input.value,saved);
+    assert.equal(f.events.filter(e=>e[0]==='edit').length,1);
+  }
+});
+
+test('editing weekly homework cannot overwrite independent notes in a practice starter',()=>{
+  const starter=fixture('setter').task.starter;
+  const source='# Plan the boundary test first\n'+starter;
+  for(const answer of ['',starter,'print(2)']){
+    const f=fixture('setter',{source,mode:answer?'conflict':'resume'},answer);
+    assert.equal(f.input.value,answer);
+    f.input.value='print(3)';f.input.oninput();
+    assert.equal(f.events.some(e=>e[0]==='edit'||e[0]==='observe'),false);
+  }
+});
+
 test('only exact Paper 4 tasks get a link and only valid, non-starter code can be inserted',()=>{
   const entry={source:'print(1)',attempted:true,mode:'resume'};
   assert.equal(fixture('setter',entry,'',true).input.value,'');
@@ -130,7 +158,8 @@ test('only exact Paper 4 tasks get a link and only valid, non-starter code can b
   const original=fixture('setter').task;
   for(const source of ['','# comment',original.starter,'a'.repeat(4001),'a\0b']){
     const {find,input}=fixture('setter',{...entry,source});
-    const prefix=source.length>4000?'Your Paper 4 draft exceeds the 4000 character limit. It stays in practice. ':'';
+    const prefix=source.length>4000?'Your Paper 4 draft exceeds the 4000 character limit. It stays in practice. ':
+      source?'Your unfinished Paper 4 draft stays separate. ':'';
     assert.ok(find(prefix+'Paper 4 practice · Attempted'));
     assert.equal(input.value,'');
   }

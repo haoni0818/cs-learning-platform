@@ -162,8 +162,11 @@ window.OOPPractice=(()=>{
         if(changed(t,answer))observe(t,answer,{key:sheet});
         return {mode:'same',source,cursor};
       }
-      const linked=x.anchor?.key===sheet&&x.anchor.source===answer;
       if(!changed(t,source))return {mode:'none'};
+      // Once this question has shared a draft, a blank field or starter
+      // can be a deliberate reset on either device. Keep both copies.
+      if(x.anchor?.key===sheet&&!changed(t,answer))return {mode:'conflict',source,cursor,linked:false};
+      const linked=x.anchor?.key===sheet&&x.anchor.source===answer;
       const untouched=pristine&&(!answer.trim()||answer===t.starter);
       return {mode:!x.anchor?.pending&&(linked||untouched)?'resume':'conflict',source,cursor,linked};
     }
