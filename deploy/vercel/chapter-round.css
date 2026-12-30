@@ -1,6 +1,16 @@
 .mm-thumb .mm-row-label,.mastery-map button.mm-row-label{
   white-space:normal;overflow-wrap:anywhere;line-height:1.35;text-wrap:balance
 }
+.mastery-map .mm-topic{min-height:48px;line-height:1.35}
+.mastery-map .mm-topic-name{overflow-wrap:anywhere}
+.mastery-map .mm-skill-count{
+  display:block;color:#526961;font-size:14px;font-weight:400;margin-top:3px
+}
+.mastery-map .mm-topic-go{font-size:22px;line-height:1}
+@media(max-width:420px){
+  .mastery-map .mm-topic{padding:10px 2px;gap:8px}
+  .mastery-map .mm-topics{padding-left:4px}
+}
 .cc-next-up{
   margin:12px 0;border:1px solid var(--border,#d8e2dc);border-radius:14px;background:#fff
 }

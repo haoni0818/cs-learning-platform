@@ -11,17 +11,93 @@ const [first,advanced]=JSON.parse(execFileSync(process.env.PYTHON||
 ],{cwd:root,encoding:'utf8',maxBuffer:8*1024*1024}));
 const window={};
 for(const name of ['as-hardware-bank','as-processor-bank','g11-theory','g11-algorithms','g11-extension',
-  'exam-points','networks','recall','paper-focus','chapter-bank','chapter-round','week-one','clean-profile']){
+  'exam-points','networks','recall','paper-focus','chapter-bank','chapter-round','chapter-review',
+  'topic-plan','study-resume','week-one','clean-profile']){
   const source=read('deploy/vercel/'+name+'.js')
     .replace('/*NETWORK_TOPICS*/[]',()=>JSON.stringify(advanced))
     .replace('/*EXAM_BANK*/null',()=>read('bank_data/exam_points_v1.json'));
   vm.runInNewContext(source,{window},{filename:name+'.js'});
 }
 vm.runInNewContext(read('web/school-ui/chapter-check.js'),{window});
+vm.runInNewContext(read('web/school-ui/mastery-map.js'),{window});
 const {GuestNetworks:net,GuestRecall:recall,ChapterBank:{build},ChapterCheck:{plan}}=window;
 const topics=first.concat(net.topics),day=21000;
 const item=(id,i)=>topics[Math.floor(id/4)].skills[id%4].items[i];
 const plain=value=>JSON.parse(JSON.stringify(value));
+
+// The five distinct Ch 2 topics in the mobile regression. Only the
+// prefix with a recorded response is evidence that a skill was tried.
+function checked(results){
+  const items=[56,52,44,26,32].map(skill=>({skill,variant:0}));
+  const state={chapter:2,days:[],cards:{},sessions:{},tries:{},recent:{},passed:{},
+    chapterChecks:{2:{seq:1,day,first:{items,results}}}};
+  results.forEach((right,i)=>window.ChapterRound.record(state,items[i],right,undefined,day));
+  return window.CleanProfile.copy(state);
+}
+function mapSummary(state,chapter){
+  const map=window.MasteryMap;
+  const model=map.buildGuest(state,topics,i=>net.notesChapter(null,i),recall);
+  return map.chapterSummary(model.chapters.find(c=>c.chapter===chapter));
+}
+
+test('a cleaned check shows attempted topics as Learning without awarding mastery or a Daily',()=>{
+  for(const results of [[],[true,false],[true,true,true,true,true],[true,false,true,false,true]]){
+    const state=checked(results),save=plain(state),c=state.chapterChecks[2];
+    const attempted=c.first.items.slice(0,results.length).map(q=>q.skill);
+    assert.deepEqual(plain(c.tried||[]),plain(attempted));
+    const summary=mapSummary(state,2);
+    assert.deepEqual(plain(summary.display),{learning:results.length,unseen:10-results.length,mastered:0});
+    assert.equal(summary.proven,0);
+    assert.equal(mapSummary(state,1).display.learning,0);
+    assert.deepEqual(plain(state.days),[]);
+    assert.deepEqual(plain(state.passed),{});
+    assert.equal(Object.keys(state.skillWins||{}).length,0);
+    assert.equal(recall.queue(state,day).length,0);
+    assert.deepEqual(plain(state),save);
+  }
+});
+
+test('coverage survives a new check, but reserved slots, wrong chapters and invalid variants do not count',()=>{
+  const state=checked([true]);
+  const check=state.chapterChecks[2];
+  check.tried.push(56,27,0,'26',{skill:26});
+  check.seq++;
+  check.first={items:[{skill:26,variant:net.variantCount(26)},{skill:32,variant:0}],results:[true]};
+  const clean=window.CleanProfile.copy(state);
+  assert.deepEqual(plain(clean.chapterChecks[2].tried),[56]);
+  assert.equal(mapSummary(clean,2).display.learning,1);
+});
+
+test('one practice answer starts a topic, while only an unaided success contributes a win',()=>{
+  for(const assisted of [true,false]){
+    const state={days:[],passed:{0:true},tries:{0:1},sessions:{},cards:{}};
+    recall.assess(state,0,0,true,assisted);
+    const stored=window.CleanProfile.copy(state);
+    assert.deepEqual(plain(mapSummary(stored,1).display),{learning:1,unseen:5,mastered:0});
+    assert.equal(recall.wins(stored,0).length,assisted?0:1);
+  }
+});
+
+test('manual practice pins a fresh missed skill across reload without early delayed credit',()=>{
+  const state=checked([true,false,true,false,true]),topic=6,id=26;
+  const review=window.ChapterReview,miss=state.skillMisses[id][0];
+  const prior=plain(state),next=review.practice(state,topic,topics,day);
+  assert.equal(next.id,id);
+  assert.notEqual(item(id,next.index).prompt,item(id,miss.index).prompt);
+  assert.equal(review.pick(state,id,day,topics),null);
+  assert.equal(review.confirm(state,id,next.index,day,true,false,topics),false);
+  assert.deepEqual(plain(state),prior);
+  state.sessions['skills-6']={day,ids:[id,24,25],pos:0,results:[],variants:{[id]:next.index}};
+  const stored=window.CleanProfile.copy(state);
+  assert.equal(window.StudyResume.find(stored,topics,day).key,'skills-6');
+  assert.equal(stored.sessions['skills-6'].variants[id],next.index);
+  assert.equal(review.practice(stored,topic,topics,day),undefined);
+  assert.deepEqual(plain(stored.skillMisses[id][0]),plain(miss));
+  assert.deepEqual(plain(stored.days),[]);
+  assert.equal(stored.sessions.daily,undefined);
+  stored.skillMisses[id][0].quickPassed=day;
+  assert.equal(window.CleanProfile.copy(stored).skillMisses[id][0].quickPassed,undefined);
+});
 
 test('a quick check feeds Mistakes across courses, only an exact retry repairs the original',()=>{
   for(const chapter of [1,2,19]){
