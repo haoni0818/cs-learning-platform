@@ -226,6 +226,8 @@ window.SchoolNavigation = (() => {
       .replace(/第\s*(\d+)\s*章/g,(_,n)=>'chapter'+Number(n))
       .replace(/paper\s*([1-4])\b/g,'paper$1').split(/\s+/);
     const exact = /^9618_[msw]\d{2}_\d{2}_q\d+$/.test(term);
+    // "9618_s22_13_q01" must find q1, like the words path below does.
+    const exactId = term.replace(/_q0+(\d+)$/, '_q$1');
     function matches(q,word) {
       if (/^chapter\d+$/.test(word)) return String(q.chapter)===word.slice(7);
       if (/^q\d+$/.test(word)) return q.id.toLowerCase().endsWith('_q'+Number(word.slice(1)));
@@ -234,7 +236,7 @@ window.SchoolNavigation = (() => {
     }
     const source=onlyFlags?[...flags].map(id=>index.get(id)).filter(Boolean):bank;
     visible = source.filter(q=>(!paper || String(q.paper)===paper) && (!year || q.year===year) &&
-      (!chapter || q.chapter===chapter) && (exact ? q.id.toLowerCase()===term :
+      (!chapter || q.chapter===chapter) && (exact ? q.id.toLowerCase()===exactId :
         words.every(word=>matches(q,word))));
     positions.clear();
     visible.forEach((q,i)=>positions.set(q.id,i));
