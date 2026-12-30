@@ -1,4 +1,5 @@
 """Teacher Daily three review, synthetic receipts in an isolated local schema."""
+from collections import defaultdict
 from datetime import date, timedelta
 import unittest
 from unittest.mock import AsyncMock, Mock, patch
@@ -19,6 +20,32 @@ PATH = "/v1/teacher/daily-review"
 TODAY = date(2027,1,3)
 TOPIC = daily_items.TOPICS[0]
 THIRD, IDLE, HIDDEN = "private-third", "private-idle", "private-hidden"
+
+
+class DailyProjection(unittest.TestCase):
+    def test_passing_a_different_stack_prompt_preserves_the_first_miss(self):
+        # A capacity calculation can be followed by a push/pop trace. Both
+        # use skill 4, so the variant's first attempt is the decisive signal.
+        tenant, learner, day = "synthetic", "sim2", date(2026, 12, 30)
+        start = daily_quick.BASE
+        original = daily_path.item_for(tenant, learner, day, "Stack", start)
+        second, item = daily_path._current(tenant, learner, day, "Stack",
+            dict(attempt=2, variant=start, correct=False), quick=True)
+        self.assertNotEqual(original.prompt, item.prompt)
+        progress, latest = defaultdict(int), defaultdict(dict)
+        def row(variant, first_attempt, passed, on=day):
+            return dict(learner_id=learner, day=on, topic="Stack", step_index=0, variant=variant,
+                        first_attempt=first_attempt, first_try=False, passed=passed, initial_guide=None)
+        # Query batches can split one step. An older correction cannot
+        # replace today's outcome, and one passed step is not a full set.
+        teacher_daily._collect(tenant, [row(start, 1, False)], progress, latest)
+        teacher_daily._collect(tenant, [row(second, 3, True), row(start, 1, True, day-timedelta(days=1))],
+                               progress, latest)
+        skill, = teacher_daily._project({learner: {"view": "slot"}}, latest, None)
+        self.assertEqual((skill["first"], skill["corrected"], skill["replacement"], skill["unresolved"]),
+                         (0, 0, 1, 0))
+        self.assertEqual(skill["rows"], [dict(day=day, view="slot", state="replacement")])
+        self.assertEqual(progress[learner, day], 1)
 
 
 class TeacherDaily(unittest.IsolatedAsyncioTestCase):
@@ -134,7 +161,8 @@ class TeacherDaily(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(first["lesson"],{"title":"Prefixes"})
         self.assertEqual(set(first["example"]),{"count","title","prompt","why"})
         self.assertEqual(first["example"]["count"],2)
-        self.assertEqual(skills[1]["corrected"],1)
+        self.assertEqual((skills[1]["corrected"], skills[1]["replacement"]), (0, 1))
+        self.assertEqual(skills[1]["rows"][0]["state"], "replacement")
         self.assertTrue(all("lesson" not in s and "example" not in s for s in skills[1:]))
         self.assertEqual(report,await self.read())
         outside = await self.read(OTHER)
@@ -149,5 +177,5 @@ class TeacherDaily(unittest.IsolatedAsyncioTestCase):
         report = await self.read()
         self.assertEqual(len(report["skills"]),1)
         skill = report["skills"][0]
-        self.assertEqual((skill["first"],skill["corrected"],skill["unresolved"]),(0,1,3))
+        self.assertEqual((skill["first"],skill["corrected"],skill["replacement"],skill["unresolved"]),(0,0,1,3))
         self.assertNotIn("example",skill)

@@ -18,7 +18,7 @@ import recall
 # No digests, request IDs, submitted text or prompts enter this projection.
 _RESULTS = """
     SELECT v.learner_id, v.day, v.step_index, v.variant,
-           v.first_try, v.passed, v.initial_guide, p.topics[v.step_index+1] AS topic
+           v.first_attempt, v.first_try, v.passed, v.initial_guide, p.topics[v.step_index+1] AS topic
       FROM (
           SELECT tenant_id, learner_id, day, step_index, variant,
                  min(attempt) AS first_attempt,
@@ -33,7 +33,7 @@ _RESULTS = """
 """
 
 _TOPIC_ORDER = {topic: i for i, topic in enumerate(daily_items.SUPPORTED_TOPICS)}
-_STATES = ("unresolved", "corrected", "first")
+_STATES = ("unresolved", "replacement", "corrected", "first")
 
 
 def _collect(tenant, batch, progress, latest):
@@ -47,20 +47,26 @@ def _collect(tenant, batch, progress, latest):
         seed = daily_path.item_seed(tenant, learner, day, topic, row["variant"])
         skill = daily_items.skill_for(topic, seed)
         group = latest[topic, skill]
-        # Newest day first, then ascending attempt within the day. An eventual
-        # pass only clears a miss on the same skill. Retain its earliest guide.
+        # Newest day first, then ascending attempt within the day. Preserve
+        # the earliest guide, including when batches split a step.
         if learner not in group:
             group[learner] = dict(day=day, state="unresolved", guide=row["initial_guide"])
         record = group[learner]
         if day == record["day"] and row["passed"]:
-            record["state"] = "first" if row["first_try"] else "corrected"
+            # A replacement can have the same broad skill label while
+            # testing a different operation. Use the first attempt on this
+            # variant, not its number (a preset may start above zero).
+            if row["first_attempt"] > 1:
+                record["state"] = "replacement"
+            else:
+                record["state"] = "first" if row["first_try"] else "corrected"
 
 
 def _project(roster, latest, lesson):
     skills = []
     for (topic, skill), group in latest.items():
         item = dict(topic=topic, skill=skill, label=recall._label(topic,skill),
-                    first=0, corrected=0, unresolved=0, rows=[])
+                    first=0, corrected=0, replacement=0, unresolved=0, rows=[])
         patterns = Counter()
         for learner, evidence in group.items():
             state = evidence["state"]
@@ -82,7 +88,7 @@ def _project(roster, latest, lesson):
             if teaching is not None:
                 item["lesson"] = teaching
         skills.append(item)
-    skills.sort(key=lambda s: (-s["unresolved"], -s["corrected"], -len(s["rows"]),
+    skills.sort(key=lambda s: (-s["unresolved"], -s["replacement"], -s["corrected"], -len(s["rows"]),
                                _TOPIC_ORDER[s["topic"]], s["skill"]))
     return skills
 
