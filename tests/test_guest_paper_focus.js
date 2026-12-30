@@ -48,6 +48,21 @@ test('the exact printed question and missed part select the most costly directly
     assert.equal(plan.recommend('9618_'+id,mark,max,note),expected,id);
 });
 
+test('validated feedback preserves printed order, free text and stable part keys for revision',()=>{
+  const id='9618_w23_12_q3';
+  const comment='(a) 1/1\r\nCheck the working.\nQ3 (B) (II) 0 / 1: Review.\n(c) 1/2';
+  const result=plan.feedback(id,4,6,comment);
+  assert.deepEqual(Array.from(result.lines,row=>row.key),['a',undefined,'bii','c']);
+  assert.equal(result.lines[1].text,'Check the working.');
+  assert.equal(result.lines.find(row=>row.score<row.max).key,'bii');
+  assert.equal(result.bcd,true);
+  assert.equal(result.skill,3);
+  assert.equal(plan.feedback(id,5,6,comment),undefined);
+  assert.equal(plan.feedback(id,5,6,'Q3(c) 2/2').bcd,false);
+  assert.equal(plan.feedback(id,5,6,'Review the BCD display.').bcd,false);
+  assert.equal(plan.feedback(id,5,6,'Q3(c) 1/2').skill,undefined);
+});
+
 test('no guesses from an ambiguous total, unrelated task, stale submark or wrong question',()=>{
   for(const [id,mark,max,text] of [
     ['s24_13_q1',8,9,'Review binary.'],['s24_13_q1',9,9,'Q1(a) 3/4'],

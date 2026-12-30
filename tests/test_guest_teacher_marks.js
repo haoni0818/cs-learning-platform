@@ -4,7 +4,7 @@
 // same private, inline scripts as the teacher build.
 const test=require('node:test'),assert=require('node:assert/strict');
 const vm=require('node:vm'),{readFileSync}=require('node:fs'),path=require('node:path');
-const source=['paper-focus','teacher-insights','teacher-marking','teacher-group','teacher-papers'].map(name=>
+const source=['paper-focus','paper-scheme','teacher-insights','teacher-marking','teacher-group','teacher-papers'].map(name=>
   readFileSync(path.join(__dirname,'../deploy/vercel',name+'.js'),'utf8'));
 const tick=()=>new Promise(r=>setImmediate(r));
 const roster=['CS-AAAAAAAA','CS-BBBBBBBB'];
@@ -127,9 +127,31 @@ test('question view masks account references on screen and keeps returned papers
   click('by-question');await tick();
   assert.equal(window.group.entries.length,1);
   assert.equal(window.group.entries[0].answer,answer);
-  const displayed=get('paper-group-list').firstChild.children.find(n=>n.className==='pg-answer');
+  const displayed=get('paper-group-list').children.flatMap(row=>row.children).find(n=>n.className==='pg-answer');
   assert.equal(displayed.textContent,'3 KiB · [code hidden] · [email hidden]');
   assert.equal(get('paper-group-save').hidden,true);
+});
+
+test('the marking form warns about contradictory parts without blocking edits or altering the mark',async()=>{
+  const {get,change,calls}=await mount();
+  const all=node=>[node,...node.children.flatMap(all)];
+  const find=cls=>all(get('paper-marking')).find(row=>row.className?.split(' ').includes(cls));
+  change('comment','Q1(c) 0/1 — Explain overflow.');
+  assert.ok(find('ps-preview'));
+  change('mark','9');
+  assert.match(find('ps-warning').textContent,/Q1 \(9\/9\)/);
+  assert.equal(get('paper-save-marks').disabled,false);
+  assert.equal(get('paper-mark').value,'9');
+  change('mark','8');
+  assert.ok(find('ps-preview'));
+  assert.equal(find('ps-warning'),undefined);
+  change('comment','Q2(c) 0/1 — Explain overflow.');
+  assert.match(find('ps-warning').textContent,/part labels.*Q1/);
+  assert.equal(find('ps-preview'),undefined);
+  change('comment','Q1(c) 0/1 — Explain overflow.');
+  assert.ok(find('ps-preview'));
+  assert.equal(get('paper-mark').value,'8');
+  assert.equal(calls.length,0);
 });
 
 test('drafts stay separate across questions, versions and accounts, including preview and refresh',async()=>{

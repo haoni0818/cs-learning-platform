@@ -385,7 +385,7 @@ function createPaperMarking({cloud,add,load,expired,changed,committed,versionsFo
       const row=s.items[id];
       select.value=String(row.mark ?? '');
       if(note.value!==row.comment)note.value=row.comment;
-      try{scheme?.update(row.comment);}catch{scheme=null;reference.replaceChildren();}
+      try{scheme?.update(row.comment,row.mark);}catch{scheme=null;reference.replaceChildren();}
       progress.textContent=count+' of 8 marked';
       score.textContent=points+' / 52';
       checklist.hidden=count!==8;

@@ -99,6 +99,13 @@
 .pp-feedback button{display:block}
 .pp-feedback .primary{width:100%;margin:18px 0 6px}
 .pp-feedback .pp-link{width:100%}
+.pp-bcd{margin-block:12px;padding-inline:12px;background:var(--pale);border-radius:12px;line-height:1.45}
+.pp-bcd summary{cursor:pointer;color:var(--leaf);font-weight:650;padding-block:11px;min-height:44px}
+.pp-bcd p{margin:0;padding-bottom:10px}
+.pp-bcd-choice{width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-radius:9px;
+  margin-bottom:7px;padding:9px 12px;min-height:44px;font:inherit;color:var(--ink)}
+.pp-bcd-choice:hover{border-color:var(--leaf)}
+.pp-bcd :is(summary,button):focus-visible{outline:3px solid #2580b1;outline-offset:2px}
 .pp-next-review{border-top:1px solid var(--line);margin-top:6px}
 .pp-fix-summary{font-size:15px;line-height:1.5}
 .pp-fix-track{display:flex;gap:5px;max-width:20rem;margin-top:10px}
