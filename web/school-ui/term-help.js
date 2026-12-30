@@ -89,6 +89,7 @@
       b.textContent=raw;
       b.title='Explain '+raw;
       b.setAttribute('aria-expanded','false');
+      b.setAttribute('aria-controls',panel.id);
       function close(){
         current.setAttribute('aria-expanded','false');
         current.removeAttribute('aria-describedby');

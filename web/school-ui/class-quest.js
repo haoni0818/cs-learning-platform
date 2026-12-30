@@ -77,6 +77,10 @@ window.ClassQuest=(()=>{
       if(view!==current||!view.host.isConnected||view.host.closest('[hidden]'))return;
       const signature=JSON.stringify(data);
       if(signature===view.last)return;
+      // A malformed tally is a failed refresh, not an empty quest: keep
+      // the lamps already shown instead of blanking the strip.
+      if(view.last!=null&&(!data||typeof data!=='object'||
+         !Number.isInteger(data.target)||data.target<1||!Number.isFinite(data.progress)))return;
       render(view.host,data);
       view.last=signature;
     }catch{

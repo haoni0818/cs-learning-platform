@@ -168,7 +168,11 @@ def validate_payload(payload):
         payload = {**payload, "reasoning": {"effort": "low"}}
     if has_images:
         _check_grading_images(payload,messages[0]["content"])
-    if len(json.dumps(payload, ensure_ascii=False, allow_nan=False).encode("utf8")) > (12582912 if has_images else REQUEST_BYTES):
+    try:
+        size = len(json.dumps(payload, ensure_ascii=False, allow_nan=False).encode("utf8"))
+    except (ValueError, TypeError, UnicodeError, RecursionError):
+        raise ProviderError("invalid_request") from None
+    if size > (12582912 if has_images else REQUEST_BYTES):
         raise ProviderError("invalid_request")
     return payload
 
@@ -231,7 +235,7 @@ async def post_response(client, payload, *, key=None):
 
 
 def response_text(result, *, max_chars=8000):
-    if result.get("status") != "completed":
+    if not isinstance(result, dict) or result.get("status") != "completed":
         raise ProviderError("invalid_response")
     parts = []
     output = result.get("output")

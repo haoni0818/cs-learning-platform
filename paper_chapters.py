@@ -27,9 +27,11 @@ _reviews.cache_clear = _clear_cache
 def _load():
     source = Path(__file__).parent / "bank_data" / "paper_chapters_v1.json"
     try:
-        if source.stat().st_size > 1024 * 1024:
+        with source.open("rb") as handle:
+            raw = handle.read(1024 * 1024 + 1)
+        if len(raw) > 1024 * 1024:
             return None
-        edits = json.loads(source.read_text(encoding="utf-8"))
+        edits = json.loads(raw.decode("utf-8"))
     except (OSError, ValueError, RecursionError):
         return None
     if not isinstance(edits, dict):

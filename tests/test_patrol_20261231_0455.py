@@ -105,8 +105,11 @@ class SourceGuards(unittest.TestCase):
 
     def test_bounded_guide_and_missing_supplement(self):
         self.assertIn("raw = handle.read(1_000_001)", source("class_assist.py"))
-        self.assertIn("if not path.is_file():\n            return original",
-                      source("question_bank.py"))
+        # 05:25 regression fix: missing supplement fails closed again
+        # (04:55 degrade-to-original conflicted with the established
+        # fail-closed tests); the degrade branch must stay gone.
+        self.assertNotIn("if not path.is_file():\n            return original",
+                         source("question_bank.py"))
 
     def test_deep_nested_supplements_degrade(self):
         for name in ("reading_layout.py", "scan_cache.py"):

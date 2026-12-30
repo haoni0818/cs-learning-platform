@@ -38,7 +38,9 @@ test('parts "more" button counts what is actually left', () => {
 
 test('a successful paper image retry shows the image with a Hide label', () => {
   const filter = school('paper-filter.js');
-  assert.match(filter, /qimg\.src = URL\.createObjectURL\(blob\);/);
+  // 05:25 patrol: blob type + decode verified before showing.
+  assert.match(filter, /const url = URL\.createObjectURL\(blob\);/);
+  assert.match(filter, /await qimg\.decode\(\);/);
   assert.match(filter, /viewBtn\.firstChild\.textContent = 'Hide question';/);
 });
 

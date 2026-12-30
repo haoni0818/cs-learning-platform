@@ -260,7 +260,7 @@ test('catalogue failure keeps the page and restores controls (source)', () => {
   const src = web('school-catalog.js');
   // Previous page is only cleared after a successful fetch.
   const list = src.slice(src.indexOf('async function list(at'));
-  assert.ok(list.indexOf('await api(') < list.indexOf("el('bank-rows').replaceChildren(...shown"),
+  assert.ok(list.indexOf('await api(') < list.indexOf("el('bank-rows').replaceChildren(...rowNodes"),
     'rows render after fetch');
   assert.match(src, /bank-choice'\)\.disabled = !el\('bank-choice'\)\.children\.length/);
   assert.match(src, /bank-next'\)\.disabled = !hasNext/);

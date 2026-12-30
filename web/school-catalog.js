@@ -195,16 +195,22 @@ window.SchoolCatalog = {
         const rows = await api(base + '?' + query);
         if (version !== listVersion) return;
         if (!Array.isArray(rows)) throw Error('Catalogue response was not a list');
+        const shown = rows.slice(0,pageSize);
+        // Build the new page fully before mutating paging state: a
+        // malformed row must leave the old page and its offset intact.
+        if (!shown.every(q => q && typeof q === 'object' && q.id != null))
+          throw Error('Catalogue response had a malformed row');
+        const rowNodes = shown.map(displayRow);
+        const options = shown.map(q => new Option(label(q)+' · '+topic(q)+' · '+q.max_marks+' marks',q.id));
         questions.clear(); scans.clear(); topics.clear();
         // A question found by ID while this page was loading must not be
         // silently cleared by the arriving list.
         if (autoSelectVersion === detailVersion) clearDetail();
-        const shown = rows.slice(0,pageSize);
         offset = at;
         hasNext = rows.length > pageSize;
-        el('bank-rows').replaceChildren(...shown.map(displayRow));
+        el('bank-rows').replaceChildren(...rowNodes);
         el('bank-rows').scrollTop = 0;
-        el('bank-choice').replaceChildren(...shown.map(q => new Option(label(q)+' · '+topic(q)+' · '+q.max_marks+' marks',q.id)));
+        el('bank-choice').replaceChildren(...options);
         el('bank-choice').disabled = !shown.length;
         el('bank-next').disabled = !hasNext;
         el('bank-back').disabled = offset === 0;

@@ -19,8 +19,9 @@ const web = name => fs.readFileSync(path.join(__dirname, '../web/', name), 'utf8
 test('knowledge stale panel stays read-only after switching type', () => {
   const src = web('knowledge.js');
   const draw = src.slice(src.indexOf('function draw()'));
-  assert.equal((draw.match(/if\(stale\)body\.querySelectorAll\('button'\)/g) || []).length, 2,
-    'both draw exits disable fresh write buttons when stale');
+  // 05:25 patrol widened stale read-only to all controls + keepDisabled.
+  assert.equal((draw.match(/if\(stale\)body\.querySelectorAll\('button,select,input,textarea'\)/g) || []).length, 2,
+    'both draw exits disable fresh controls when stale');
 });
 
 test('chapter-class poll failure keeps the loaded roster', () => {
@@ -63,7 +64,8 @@ test('chapter-run tab-return refresh is silent and keeps the map on failure', ()
   const src = ui('chapter-run.js');
   assert.match(src, /load\(null,'map',false,true\)/);
   assert.match(src, /if\(!silent\)root\.querySelectorAll\('button'\)\.forEach\(b=>b\.disabled=true\);/);
-  assert.match(src, /if\(silent&&root\.querySelector\('\.cr-world'\)\)/);
+  // 05:25 patrol widened this from map-only to any rendered screen.
+  assert.match(src, /if\(silent&&root\.children\.length&&!root\.querySelector\('\.cr-wait'\)\)/);
 });
 
 test('catalogue detail opened during paging survives the arriving list', () => {

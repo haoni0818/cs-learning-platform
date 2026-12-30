@@ -102,9 +102,11 @@ class CleanupAndBoundsSource(unittest.TestCase):
         self.assertIn("await asyncio.to_thread(public, data)", src)
 
     def test_bank_data_reads_size_capped(self):
-        self.assertIn("source.stat().st_size > 1024 * 1024",
+        # 05:25 patrol: bounded read(limit+1) instead of stat-then-read
+        # (stat size can be bypassed by a growing file/FIFO).
+        self.assertIn("raw = handle.read(1024 * 1024 + 1)",
                       source("paper_chapters.py"))
-        self.assertIn("path.stat().st_size > 1024 * 1024",
+        self.assertIn("raw = handle.read(1024 * 1024 + 1)",
                       source("production_bank.py"))
 
     def test_semaphore_slots_held_until_thread_ends(self):

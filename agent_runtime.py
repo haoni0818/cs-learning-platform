@@ -30,7 +30,12 @@ class Lane:
 DEFAULT_LANES={'text':Lane(3,6,20,80,160_000,640_000), 'live':Lane(1,2,3,12,60_000,240_000)}
 
 def bytesize(value):
-    return len(json.dumps(value,ensure_ascii=False,separators=(',',':'),allow_nan=False).encode('utf-8'))
+    # Deep/circular/NaN payloads are over budget, not a crash: callers
+    # compare against a limit and reject cleanly.
+    try:
+        return len(json.dumps(value,ensure_ascii=False,separators=(',',':'),allow_nan=False).encode('utf-8'))
+    except (ValueError,TypeError,RecursionError):
+        return 1<<62
 
 def payload_units(payload,kind):
     # Exclude transport SDP; it is not model input. Output allowance counted as a
@@ -43,6 +48,8 @@ def bounded_payload(context, history, memory, build, kind, *, budget=18000):
     Add optional material in priority order; retain only whole history exchanges.
     The supplied builder is pure; its fixed policy and message count in the budget.
     """
+    if not isinstance(context,dict) or not isinstance(history,list):
+        raise GatewayError('Malformed tutor context')
     core={k:context.get(k) for k in ('question_id','prompt','max_marks')}
     mem=memory if isinstance(memory,dict) else {}
     selected={'source':mem.get('source','No reviewed evidence supplied'),

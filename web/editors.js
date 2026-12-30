@@ -12,7 +12,16 @@ function diagramPreview(payload,directed=false){
 }
 function answerEditor(q){
  const cfg=q.answer_format;
- if(!cfg){const [l,a]=field('Your answer','textarea','');a.maxLength=12000;return {node:l,draft:a,payload:()=>null,clear:()=>a.value='',valid:()=>!!a.value.trim(),restore:d=>{a.value=typeof d.answer==='string'?d.answer:'';}};}
+ // A malformed stored format (huge inputs, non-array columns/node_types)
+ // must degrade to a plain textarea, not hang or crash the question.
+ const validCfg=cfg&&typeof cfg==='object'&&(
+  cfg.kind==='working'||
+  (cfg.kind==='truth_table'&&Array.isArray(cfg.columns)&&cfg.columns.length<=8&&
+   cfg.columns.every(c=>typeof c==='string')&&Number.isInteger(cfg.inputs)&&
+   cfg.inputs>=1&&cfg.inputs<=4&&cfg.inputs<cfg.columns.length)||
+  (cfg.kind==='diagram'&&Array.isArray(cfg.node_types)&&cfg.node_types.length>=1&&
+   cfg.node_types.length<=20&&cfg.node_types.every(t=>typeof t==='string')));
+ if(!validCfg){const [l,a]=field('Your answer','textarea','');a.maxLength=12000;return {node:l,draft:a,payload:()=>null,clear:()=>a.value='',valid:()=>!!a.value.trim(),restore:d=>{a.value=typeof d.answer==='string'?d.answer:'';}};}
  const node=el('section',undefined,'answer-editor');node.tabIndex=0;node.setAttribute('role','group');node.setAttribute('aria-label','Answer editor');let payload,clear,valid,draftText,restore;
  if(cfg.kind==='working'){
   const [wl,w]=field('Show your working','textarea',''),[rl,r]=field('Final answer','input','');w.maxLength=9000;r.maxLength=1000;w.dataset.tutorField='working';r.dataset.tutorField='result';add(node,wl,rl);payload=()=>({kind:'working',working:w.value,result:r.value});clear=()=>{w.value=r.value='';};restore=d=>{w.value=typeof d.structured?.working==='string'?d.structured.working:'';r.value=typeof d.structured?.result==='string'?d.structured.result:'';};valid=()=>!!r.value.trim();draftText=()=>`Working: ${w.value}\nFinal answer: ${r.value}`;

@@ -124,6 +124,14 @@ window.Insights=(()=>{
       if(run!==sequence||leaving||page.hidden||dialog.open)return;
       const sign=JSON.stringify([d,f,s]);
       if(soft&&sign===previous){body.querySelector('.ix-stale')?.remove();return;}
+      // Validate before committing globals: a malformed soft poll must
+      // keep the last good report, not poison it for the next tab switch.
+      if(!d||typeof d!=='object'||!Array.isArray(d.members)||
+         !d.members.every(m=>m&&typeof m==='object')||
+         !Array.isArray(d.questions)||!Array.isArray(d.tracking)||
+         !f||typeof f!=='object'||!Array.isArray(f.items)||
+         !s||typeof s!=='object')
+        throw Error('Malformed insights report');
       const first=!report;
       const scroll=page.scrollTop;
       report=d;assignments=f.items;impact=s;
@@ -246,6 +254,11 @@ window.Insights=(()=>{
     try{
       const next=await api(transferURL);
       if(!current()||JSON.stringify(next)===JSON.stringify(transferData))return;
+      // Malformed payload: keep the last good view / error state instead
+      // of storing junk that crashes every redraw.
+      if(!next||typeof next!=='object'||!Array.isArray(next.topics)||
+         !next.topics.every(t=>t&&typeof t==='object'&&Array.isArray(t.rows)))
+        throw Error('Malformed transfer report');
       transferData=next;transferError=false;
     }catch{
       if(!current()||transferError)return;
@@ -263,6 +276,8 @@ window.Insights=(()=>{
     try{
       const next=await api(queueURL);
       if(!current()||JSON.stringify(next)===JSON.stringify(queueData))return;
+      if(!next||typeof next!=='object'||!Array.isArray(next.rows))
+        throw Error('Malformed verification queue');
       queueData=next;queueError=false;
     }catch{
       if(!current()||queueError)return;

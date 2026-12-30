@@ -70,13 +70,15 @@ window.ExamBadges=(()=>{
     try{
       const report=await api('/v1/exam-badges');
       if(visibleChip()!==chip)return;
-      const item=(Array.isArray(report?.topics)?report.topics:[]).find(t=>t?.topic===chip.dataset.topic);
+      // A malformed report is a failed refresh: keep the earned chip.
+      // Only a well-formed report without this topic removes it.
+      if(!Array.isArray(report?.topics))return;
+      const item=report.topics.find(t=>t?.topic===chip.dataset.topic);
       if(item)showLive(chip,item);
       else chip.remove();
     }catch{
-      if(visibleChip()===chip){
-        chip.dataset.level=0;chip.dataset.stage='offline';chip.textContent='Badges awaiting update';
-      }
+      // A transient sync failure must not erase a badge already shown;
+      // the next visibility return retries.
     }finally{
       chip.busy=false;
       if(chip.repeat&&visibleChip()===chip){chip.repeat=false;sync();}

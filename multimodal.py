@@ -80,12 +80,14 @@ def snapshot(c, question_id, prompt, structured):
 
 def public_observations(context):
     snap=context.get('structured_context')
-    return snap['observations'] if snap else []
+    return snap['observations'] if isinstance(snap,dict) and 'observations' in snap else []
 
 
 def worked_example(context):
     # An alternate example, never the current question's final answer.
-    if context.get('prompt')!='Convert the binary number 110101 to denary. Show your working.' or context.get('structured_context',{}).get('format',{}).get('kind')!='working':return None
+    snap=context.get('structured_context')
+    fmt=snap.get('format') if isinstance(snap,dict) else None
+    if context.get('prompt')!='Convert the binary number 110101 to denary. Show your working.' or not isinstance(fmt,dict) or fmt.get('kind')!='working':return None
     bits='10110';values=[2**i for i in range(len(bits)-1,-1,-1)]
     return {'title':'Worked example: convert 10110 to denary','bits':list(bits),'place_values':values,
             'contributions':[int(b)*v for b,v in zip(bits,values)],

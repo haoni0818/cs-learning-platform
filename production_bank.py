@@ -104,9 +104,11 @@ screenshot_reviews.cache_clear = _clear_screenshot_cache
 def _load_screenshot_reviews():
     path = Path(__file__).parent / "bank_data" / "practice_screenshots_v1.json"
     try:
-        if path.stat().st_size > 1024 * 1024:
+        with path.open("rb") as handle:
+            raw = handle.read(1024 * 1024 + 1)
+        if len(raw) > 1024 * 1024:
             return None
-        data = json.loads(path.read_text(encoding="utf8"))
+        data = json.loads(raw.decode("utf8"))
     except (OSError, ValueError, RecursionError):
         data = None
     if not isinstance(data, dict):

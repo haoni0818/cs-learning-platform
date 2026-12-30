@@ -126,7 +126,7 @@ def validate_event(event, *, default_day=None, today=None):
     allowed = set(EVENT_FIELDS[kind]) | {"type", "day"}
     extra = set(event) - allowed
     if extra:
-        raise ValueError(f"fields not allowed for {kind}: {sorted(extra)}")
+        raise ValueError(f"fields not allowed for {kind}: {sorted(extra, key=repr)}")
     required = set(EVENT_FIELDS[kind]) - OPTIONAL_FIELDS.get(kind, set())
     missing = required - set(event)
     if missing:
@@ -340,9 +340,13 @@ class FileStore:
 
     def _read(self):
         try:
-            if self.path.stat().st_size > 4 * 1024 * 1024:
+            # Bounded read: stat-then-read can be bypassed by a growing
+            # file or a FIFO whose st_size is 0.
+            with self.path.open("rb") as handle:
+                raw = handle.read(4 * 1024 * 1024 + 1)
+            if len(raw) > 4 * 1024 * 1024:
                 raise ValueError("Metrics counters file too large")
-            return Counters.from_json(self.path.read_text(encoding="utf-8"))
+            return Counters.from_json(raw.decode("utf-8"))
         except FileNotFoundError:
             # Deleting the file resets the weekly totals, even for old handles.
             return Counters()

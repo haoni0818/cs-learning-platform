@@ -105,7 +105,7 @@ window.Revision=(()=>{
       all[Math.min(all.length-1,Math.max(0,at+(ev.key==='ArrowDown'?1:-1)))]?.focus();
     };
     document.addEventListener('keydown',ev=>{
-      if((ev.metaKey||ev.ctrlKey)&&ev.key.toLowerCase()==='k' && !dialog.open && !el('revision').hidden){
+      if((ev.metaKey||ev.ctrlKey)&&ev.key.toLowerCase()==='k' && !dialog.open && !document.querySelector('dialog[open]') && !el('revision').hidden){
         ev.preventDefault();open.click();
       }
     });
@@ -455,8 +455,14 @@ window.Revision=(()=>{
     window.StudyPlan.mount(head,false);
   }
   function student(info){
+    // A malformed home payload must degrade to empty sections instead of
+    // crashing the whole Today render on records/topics/exercises.
+    const list=v=>Array.isArray(v)?v.filter(x=>x&&typeof x==='object'):[];
+    info={...info,records:list(info.records).map(r=>({...r,items:list(r.items)})),
+      topics:list(info.topics),exercises:list(info.exercises),
+      materials:Number.isFinite(info.materials)&&info.materials>0?Math.trunc(info.materials):0};
     data=info;
-    revisited=new Set(info.revisited);
+    revisited=new Set(Array.isArray(info.revisited)?info.revisited:[]);
     el('role-name').textContent=displayName(info.name);
     el('home-link').hidden=false;
     el('home-link').onclick=()=>{display('home-link');refresh();window.StudyPlan.activate();window.Insights?.refresh();};
