@@ -5,7 +5,7 @@ Human review packets contain synthetic prompts/replies and must be kept separate
 from __future__ import annotations
 import argparse, hashlib, json, math, random, statistics, tempfile, time
 from pathlib import Path
-from agent_runtime import token_cost as token_cost
+import agent_runtime
 from assessment_eval import load_cases, evaluate
 from platform_core import BaselineAssessor, init, submit, review, db
 from tutor import ScriptedTutor, question_ask
@@ -84,6 +84,10 @@ def memory_checks(snapshot=learner_snapshot,planner=plan):
         checks['plan_assisted_not_independent']=s['independent_variants']==1 and s['state']!='independent_target_met'
         p=planner(path,'eval-a');checks['plan_unassisted_followup']=p['next']['question_id']=='fresh-c'
         return checks
+
+# Keep the existing public evaluator entry point on the same pricing rules.
+token_cost = agent_runtime.token_cost
+
 
 def percentile(values,p):
     return sorted(values)[max(0,math.ceil(p*len(values))-1)] if values else None
