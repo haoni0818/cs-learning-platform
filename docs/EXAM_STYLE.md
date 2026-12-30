@@ -22,6 +22,9 @@ The examples below describe particular pages. Two variants in the same sitting c
 | Bitmap size | 9618/13/M/J/24 Q2(a), p. 3 | Give the dimensions and depth, then ask for a calculation with a specified unit. |
 | Tick boxes | 9618/12/M/J/26 Q1(a), p. 2 and 9618/13/M/J/26 Q6(d), p. 12 | Align the options with their tick boxes. State how many to select. Keep keyboard support and the single-choice constraint where applicable. |
 | Reverse Polish notation | 9618/32/M/J/24 Q5(b), p. 6 | Place a stack column below each token. Fill from the bottom up and keep future steps empty. On narrow screens continue with the next token on a new row. |
+| Python constructor and getter checks | 9618/42/M/J/25 Q3(a)(i), p. 9 and 9618/41/O/N/24 Q2(a)(i–ii), p. 6 | State the attribute, parameter order and expected result. Keep indentation in the listing. A choice checks one step. Full implementation belongs in the code editor. |
+| Facts, rules and goals | 9618/31/M/J/24 Q8(a–c), pp. 8–9 | Keep argument order and case. Distinguish a fact from a rule and a goal. Line wrapping must leave the clause terminator visible. |
+| Assembly instructions | 9618/11/O/N/23 Q8(b), p. 13, 9618/12/O/N/24 Q8(a), pp. 12–13 and 9618/12/M/J/25 Q7(a), pp. 14–15 | Supply the instruction meanings and initial state needed for the step. Separate addresses from contents. Ask for a named register, memory location or control-flow decision. |
 | Karnaugh map | 9618/32/M/J/24 Q6(c)(i), p. 8 | Show the Boolean expression, axis names and Gray code headings. Use the variable order of the problem. Keep the solution separate. |
 
 Seven-bit ASCII in an authored question stays seven bits wide. Do not add a bit to make two equal groups. Use proportional spacing for prose and tabular numerals with extra tracking for dense bit strings. Keep each operand on one line where it fits. A display gap must have no effect on marking or pasted leading zeros.

@@ -47,6 +47,10 @@
   const skill = id => natural(id) && (id<24 || networks()?.skills.includes(id));
   const size = id => id>=24 ? (root.GuestNetworks?.variantCount?.(id)??4) : id===0 || id===16 ? 9 : 16;
   const variant = (id,index) => natural(index) && index<size(id);
+  function sameOperation(id,source,index){
+    const operation=root.GuestNetworks?.programmingOperation?.(id,source);
+    return operation===undefined||operation===root.GuestNetworks.programmingOperation(id,index);
+  }
   const map = value => value !== null && typeof value === 'object' && !Array.isArray(value);
   const verified = row => natural(row?.independent) && row.independent <= row.stage ? row.independent : undefined;
 
@@ -66,8 +70,9 @@
   function rotation(id, row) {
     if (!skill(id) || !map(row) || !variant(id,row.lastItem) || !variant(id,row.sourceItem)) return [];
     const list = Array.isArray(row.used) && row.used.length < size(id) ? row.used : [];
-    const used = new Set(list.filter(i=>variant(id,i) && i!==row.sourceItem && i!==row.lastItem));
-    if (row.lastItem!==row.sourceItem) used.add(row.lastItem);
+    const used = new Set(list.filter(i=>variant(id,i) && sameOperation(id,row.sourceItem,i) &&
+      i!==row.sourceItem && i!==row.lastItem));
+    if (row.lastItem!==row.sourceItem&&sameOperation(id,row.sourceItem,row.lastItem)) used.add(row.lastItem);
     return [...used];
   }
 
@@ -81,7 +86,8 @@
     if (prior && prior.day > day) return false;
     if (scheduled) {
       // Includes duplicate submissions and a paused review superseded by a new miss.
-      if (!prior || prior.due === null || prior.due > day || inHoliday(day)) return false;
+      if (!prior || prior.due === null || prior.due > day || inHoliday(day) ||
+          !sameOperation(id,prior.sourceItem,itemIndex)) return false;
     } else if (correct) {
       return false;
     }
@@ -176,6 +182,9 @@
     const row = entry(state, id);
     const tries = state?.tries?.[id];
     let choices = Array.from({length:count},(_,i)=>i);
+    // A trace of two independent objects cannot verify an aliasing mistake.
+    if(row&&row.due!==null&&count===size(id))
+      choices=choices.filter(i=>sameOperation(id,row.sourceItem,i));
     // A three-item skill needs the original miss for the last independent
     // pass. Only revisit it once both alternative applications have passed.
     if(row&&count===3&&size(id)===count&&row.sourceItem!==row.lastItem){
@@ -233,7 +242,7 @@
     return rows;
   }
 
-  root.GuestRecall = Object.freeze({record, queue, pick, remember, book, rotation,
+  root.GuestRecall = Object.freeze({record, queue, pick, remember, book, rotation, sameOperation,
     dueFor:(day,stage,assisted)=>stage>=intervals.length?null:assisted===true?deferHoliday(day+1):nextWeekDue(day),
     legacyDueFor:(day,stage,assisted)=>stage>=intervals.length?null:day+(assisted===true?1:intervals[stage]),
     assess, wins, mastered, mix, target, get networks(){return networks();}});

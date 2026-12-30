@@ -102,16 +102,17 @@ test('all G12 choices share both hint styles with no sender fields and retain va
     for(let j=0;j<4;j++){
       assert.ok(StudyMarks.toggle(state,{kind:'card',id:10*i+j}));
       const skill=4*i+j;
-      const ref={kind:'practice',id:skill,index:3};
+      const ref={kind:'practice',id:skill,index:skill<84?3:15};
       if(j===3){
         assert.equal(StudyMarks.toggle(state,ref),false);
         assert.equal(PeerQuestion.url({skill,index:0,style:0}),null);
         continue;
       }
       assert.ok(StudyMarks.toggle(state,ref));
-      for(let index=0;index<4;index++){
+      for(let index=0;index<(skill<84?4:16);index++){
         const item=topics[i].skills[j].items[index];
-        assert.deepEqual([...PeerQuestion.options(topics,skill,index)],[0,1,2,3].filter(n=>n!==index));
+        const related=skill<84?[0,1,2,3]:[0,4,8,12].map(n=>n+index%4);
+        assert.deepEqual([...PeerQuestion.options(topics,skill,index)],related.filter(n=>n!==index));
         for(const style of [0,1]){
           const hash='#challenge/2/'+skill+'/'+index+'/'+style;
           const q=PeerQuestion.parse(topics,hash);
@@ -127,7 +128,7 @@ test('all G12 choices share both hint styles with no sender fields and retain va
       }
     }
   }
-  assert.equal(hints.size,108);
+  assert.equal(hints.size,216);
   assert.equal(StudyMarks.list(state).length,63);
   for(const suffix of ['1/60/0/0','3/60/0/0','2/96/0/0','2/82/4/1','2/82/0/2']){
     assert.equal(PeerQuestion.parse(topics,'#challenge/'+suffix),null);
