@@ -17,8 +17,8 @@ for(const file of ['week-one','transfer','recall','paper-focus','challenge','cle
   vm.runInNewContext(source(file),{window});
 const {GuestNetworks:net,GuestRecall:recall,PeerQuestion:peer,PaperFocus:focus,CleanProfile:profile}=window;
 const topics=Array(6).concat(net.topics);
-const networkIds=[32,33,34,36,37,38,40,41,42,44,45,46,48,49,50,56,57,58];
-const ids=[...networkIds,60,61,62,64,65,66,68,69,70,72,73,74,76,77,78,80,81,82,84,85,86,88,89,90,92,93,94];
+const ids=Array.from({length:18},(_,i)=>[24+4*i,25+4*i,26+4*i]).flat();
+const networkIds=ids.filter(id=>id<60);
 
 test('the published and parallel prompts keep distinct links with two usable hints',()=>{
   for(const id of ids){
@@ -45,7 +45,7 @@ test('the published and parallel prompts keep distinct links with two usable hin
     }
     assert.equal(peer.parse(topics,'#challenge/2/'+id+'/20/1'),null);
   }
-  for(const [id,index] of [[54,0],[63,0],[69,-1],[82,20],[90,'3'],[96,0]]){
+  for(const [id,index] of [[55,0],[63,0],[69,-1],[82,20],[90,'3'],[96,0]]){
     assert.equal(net.choiceOperation(id,index),undefined);
     assert.equal(net.choiceLabel(id,index),undefined);
   }
