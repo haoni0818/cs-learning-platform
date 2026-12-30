@@ -9,7 +9,7 @@ const local='class Book:\n    title = "Practice"';
 const answer='class Book:\n    title = "Homework"';
 const checks=n=>({rows:Array.from({length:5},(_,i)=>({ok:i<n}))});
 
-async function page({existing,practice={},setter={},check=()=>checks(5),submitted=false,pending=null,beforeSave}={}){
+async function page({existing,practice={},setter={},check=()=>checks(5),submitted=false,pending=null,beforeSave,workspace}={}){
   const events={addEventListener(){},removeEventListener(){}};
   const app={children:[]},attempts=[],records=[],writes=[],edits=[],observed=[],confirmed=[];
   const add=(parent,tag,cls='',textContent='')=>{
@@ -41,7 +41,7 @@ async function page({existing,practice={},setter={},check=()=>checks(5),submitte
   const context=vm.createContext({window,document:events,Event,AbortController,
     setTimeout:fn=>{autosave=fn;return 1;},clearTimeout(){}});
   files.forEach(source=>vm.runInContext(source,context));
-  const pythonProgress={
+  const pythonProgress=workspace?.(window,api,writes)||{
     read:t=>t.id==='constructor'?practice:setter,
     attempt:t=>attempts.push(t.id),
     observe(t,text,{key}){observed.push([t.id,key,text]);},
@@ -116,6 +116,73 @@ test('Two different copies stay separate unless the student compares, confirms a
   f.get('Undo replacement').onclick();
   assert.equal(input.value,answer+'!');assert.equal(f.edits.length,1);
   await f.save();assert.equal(f.writes[0].book,answer+'!');
+});
+
+test('Undo keeps independent practice code when reopened before, during or after the replacement save',async()=>{
+  for(const timing of ['before','during','after']){
+    let progress,task,release;
+    const f=await page({existing:answer,practice:{confirm:true},
+      beforeSave:n=>timing==='during'&&n===1?new Promise(done=>release=done):undefined,
+      workspace(window,api,writes){
+        const cache=new Map(),localStorage={getItem:k=>cache.get(k),setItem:(k,v)=>cache.set(k,v)};
+        vm.runInNewContext(readFileSync(__dirname+'/../deploy/vercel/oop.js','utf8'),{window,localStorage});
+        api.pythonDrafts=async()=>({book:writes.at(-1)?.book||answer});
+        task=window.OOPTasks[0];
+        progress=window.OOPPractice.library('fixture');
+        progress.edit(task,local,{cursor:3});progress.record(task,2,local);
+        return progress;
+      }});
+    f.open();f.compare().open=true;
+    f.get('Use practice draft').onclick();
+    const saving=timing==='before'?null:f.save();
+    if(timing==='after')await saving;
+    assert.equal(progress.read(task).anchor.pending,timing!=='after');
+    f.get('Undo replacement').onclick();
+    if(release){release();await saving;}else await f.save();
+    assert.equal(f.writes.at(-1).book,answer);
+    await progress.restore(task);
+    const row=progress.read(task);
+    assert.equal(row.source,local);assert.equal(row.anchor,undefined);
+    assert.equal(row.checked,2);assert.equal(row.cursor,3);
+  }
+});
+
+test('Undo survives another tab reading the copied text and a later return to an untouched-looking answer',async()=>{
+  const bank={window:{}};
+  vm.runInNewContext(files[0],bank);
+  for(const original of [answer,bank.window.OOPTasks[0].starter,'']){
+    const cache=new Map(),localStorage={getItem:k=>cache.get(k),setItem:(k,v)=>cache.set(k,v)};
+    let account=original,progress,task;
+    const open=()=>page({existing:account,practice:{confirm:true},workspace(window,api){
+      vm.runInNewContext(readFileSync(__dirname+'/../deploy/vercel/oop.js','utf8'),{window,localStorage});
+      api.pythonDrafts=async()=>({book:account});
+      const p=window.OOPPractice.library('fixture');
+      if(!progress){
+        progress=p;task=window.OOPTasks[0];
+        if(original!==answer)p.edit(task,original,{key:window.G12Week.id});
+        p.edit(task,local);p.record(task,2,local);
+      }
+      return p;
+    }});
+    const a=await open();a.open();a.compare().open=true;
+    a.get('Use practice draft').onclick();await a.save();
+    account=a.writes.at(-1).book;assert.equal(account,local);
+    a.get('Undo replacement').onclick();
+    const b=await open();b.open(); // The Undo save timer in A has not fired.
+    assert.equal(b.input().value,local);
+    await a.save();account=a.writes.at(-1).book;
+    assert.equal(account,original);
+    await progress.restore(task);
+    assert.equal(progress.read(task).source,local);
+    assert.equal(progress.read(task).checked,2);
+    b.input().value='print(99)';b.input().oninput();
+    assert.equal(progress.read(task).source,local);
+    const c=await open();await c.save();
+    assert.equal(c.writes.length,0);
+    c.open();assert.equal(c.input().value,original);
+    c.compare().open=true;c.get('Use practice draft').onclick();await c.save();
+    assert.equal(progress.read(task).anchor.pending,false);
+  }
 });
 
 test('Only an exact linked version can resume over a saved answer. Oversized code is not truncated',async()=>{

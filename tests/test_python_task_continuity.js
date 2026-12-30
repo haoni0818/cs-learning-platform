@@ -134,6 +134,27 @@ test('another tab cannot advance an unconfirmed answer with an earlier account c
   assert.equal(practice.read(book).source,'newer');
 });
 
+test('a late Week 1 response cannot relink an undone copy or displace another sheet',async()=>{
+  const {store,window,book}=setup(),a=store('learner'),b=store('learner');
+  let resolve;
+  window.ClassCloud={g12:true,g12Work:()=>({pythonDrafts:()=>new Promise(done=>resolve=done)})};
+  a.edit(book,'copy',{key:sheet});
+  const pending=b.restore(book);
+  assert.ok(a.detach(book,'copy',{key:sheet}));
+  resolve({book:'copy'});await pending;
+  assert.equal(a.read(book).anchor,undefined);
+  const other='weekly-2026-w3-1';
+  b.edit(book,'new',{key:other});
+  assert.equal(a.detach(book,'copy',{key:sheet}),false);
+  assert.equal(a.detach(book,'new',{key:sheet}),false);
+  const previous=b.read(book).anchor;
+  assert.equal(previous.key,other);
+  assert.equal(a.edit(book,'new',{key:sheet,pending:true}),false);
+  assert.ok(a.edit(book,'new',{key:sheet,pending:true,relink:true}));
+  assert.ok(a.detach(book,'new',{key:sheet,previous}));
+  assert.equal(b.read(book).anchor.key,other);
+});
+
 test('an old homework read is retried once if the same task changed in a different tab',async()=>{
   const {store,book,log}=setup(),a=store('one'),b=store('one');
   let calls=0;
