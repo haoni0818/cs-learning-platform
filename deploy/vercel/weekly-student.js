@@ -33,13 +33,16 @@ window.WeeklyStudent=(()=>{
     if(version)return received+(feedback?' · Feedback ready':' · Awaiting feedback');
     return 'Not submitted';
   }
-  function pick(sheets,today){
+  function ordered(sheets,today){
     // Unfinished work first. Among similarly urgent weeks, prioritise a
     // current deadline over older assignments still accepting late work.
     const priority=s=>unfinished(s)?0:!s.status?1:s.status.feedback?2:3;
-    return [...sheets].sort((a,b)=>priority(a)-priority(b)||
-      (unfinished(a)?W.byDeadline(a,b,today):W.byWeek(a,b)))[0];
+    return sheets.filter(Boolean).sort((a,b)=>priority(a)-priority(b)||
+      (unfinished(a)?W.byDeadline(a,b,today):W.byWeek(a,b)));
   }
+  const deadline=(s,date)=>s.due?' · '+(s.due<date?'Past due ':'Due ')+
+    dueDate.format(new Date(s.due+'T00:00:00+08:00'))+
+    (s.due.slice(0,4)===date.slice(0,4)?'':' '+s.due.slice(0,4)):'';
   // This footer belongs to the homework card, not the daily goal count.
   function today(host,open,onCandidate){
     if(!cloud?.weekly)return;
@@ -47,62 +50,72 @@ window.WeeklyStudent=(()=>{
     if(!api.agenda)return;
     const row=add(host,'div','wk-next');
     row.hidden=true;
-    let request=0,visible=null;
+    let request=0;
+    const visible=new Set();
     const active=()=>row.isConnected&&cloud.code===owner&&course()===grade;
     const allWeeks=()=>{if(active())open();};
+    // Keep unchanged buttons live across refreshes, but never open a
+    // different version, replaced check or previous account's work.
+    function launch(key,...args){
+      visible.add(key);
+      return ()=>{if(active()&&visible.has(key))return open(...args);};
+    }
     async function update(fresh=false){
       const token=++request;
       let data;
       try{data=await api.agenda(fresh);}
       catch{/* The Week 1 controls remain usable during a connection issue. */}
       if(!active()||token!==request)return;
-      visible=null;
+      visible.clear();
       row.replaceChildren();row.hidden=data?.count===0;
       if(row.hidden){onCandidate?.(null);return;}
       const date=W.day(new Date().toISOString());
-      const s=pick(data?.sheets||[],date);
-      const homework=unfinished(s);
-      const check=!homework&&data?.pending?.find(t=>!t.state||t.state==='sent');
+      const sheets=ordered(data?.sheets||[],date),s=sheets[0];
+      const pending=(data?.pending||[]).filter(t=>t&&(!t.state||t.state==='sent'));
+      const check=pending[0];
       if(!s&&!check){
         onCandidate?.(null);
         action(row,'Check weekly assignments →',allWeeks);
         return;
       }
-      // Same week, different check. An old Today button must not reopen a
-      // previous version after the student finishes it on another device.
-      const task=check?
-        {kind:'followup',id:'weekly-check-'+check.sheet+'-v'+check.version+'-'+check.stage+'-q'+(check.question+1)}:
-        {kind:'homework',id:'weekly-'+W.key(s)};
-      visible=task.id;
-      const launch=()=>{
-        if(active()&&visible===task.id)return check?open(null,check):open(W.key(s));
-      };
-      const lead=action(row,'',launch);
-      lead.className='wk-next-lead';
-      const body=add(lead,'span','wk-next-copy');
-      const name=check?check.title:W.titleOf(s);
-      add(body,'strong','',name);
-      let label,candidate=null;
-      if(check){
-        label='Open check · '+W.taskTitle(check)+(data.pending.length>1?' · '+(data.pending.length-1)+' more':'');
-        candidate={...task,title:'Independent check · '+name,cta:'Open check',
-          reason:W.taskTitle(check)+' · Work without notes or AI.',
-          verify:'This check does not change your homework mark.',open:launch};
-      }else{
-        const {status}=s;
-        const deadline=(homework||!status)&&s.due?' · '+(s.due<date?'Past due ':'Due ')+
-          dueDate.format(new Date(s.due+'T00:00:00+08:00'))+
-          (s.due.slice(0,4)===date.slice(0,4)?'':' '+s.due.slice(0,4)):'';
-        label=(homework?(status.draft?'Continue V'+status.draft+' draft · Not submitted':'Start assignment'):
-          detail(s,status))+deadline;
-        if(homework)candidate={...task,title:name,
-          cta:status.draft?'Continue homework':'Start homework',reason:detail(s,status)+deadline,open:launch};
+      // One lead assignment, one distinct next assignment and the oldest
+      // waiting check. The shared planner orders these behind Daily.
+      const tasks=[];
+      for(const sheet of sheets){
+        if(!unfinished(sheet)||tasks.length===2)break;
+        const key=W.key(sheet),status=sheet.status;
+        if(tasks.some(task=>task.id==='weekly-'+key))continue;
+        tasks.push({kind:'homework',id:'weekly-'+key,title:W.titleOf(sheet),
+          cta:status.draft?'Continue homework':'Start homework',reason:detail(sheet,status)+deadline(sheet,date),
+          open:launch(key+'-v'+status.version+'-draft'+(status.draft||0),key)});
       }
-      add(body,'span','',label);
-      add(lead,'span','wk-next-arrow','›').setAttribute('aria-hidden','true');
+      if(check){
+        const id='weekly-check-'+check.sheet+'-v'+check.version+'-'+check.stage+'-q'+(check.question+1);
+        tasks.push({kind:'followup',id,title:'Independent check · '+check.title,cta:'Open check',
+          reason:W.taskTitle(check)+' · Work without notes or AI.',
+          verify:'This check does not change your homework mark.',open:launch(id,null,check)});
+      }
+      const candidate=tasks[0]||null;
+      if(tasks.length>1)candidate.upNext=tasks.slice(1);
+      const inPlanner=onCandidate?.(candidate)===true;
+      if(candidate&&inPlanner){
+        add(row,'strong','wk-next-copy','Weekly assignments and checks');
+      }else{
+        // Without the planner retain the direct shortcut. A read-only
+        // receipt or an unknown status also keeps its link here.
+        const lead=action(row,'',candidate?.open||launch('receipt-'+W.key(s),W.key(s)));
+        lead.className='wk-next-lead';
+        const body=add(lead,'span','wk-next-copy');
+        const checking=candidate?.kind==='followup';
+        add(body,'strong','',checking?check.title:W.titleOf(s));
+        const label=checking?'Open check · '+W.taskTitle(check)+(pending.length>1?' · '+(pending.length-1)+' more':''):
+          unfinished(s)?(s.status.draft?'Continue V'+s.status.draft+' draft · Not submitted':'Start assignment')+deadline(s,date):
+            detail(s,s.status)+(s.status?'':deadline(s,date));
+        add(body,'span','',label);
+        add(lead,'span','wk-next-arrow','›').setAttribute('aria-hidden','true');
+      }
       action(row,'All weeks',allWeeks).className='wk-next-all';
-      onCandidate?.(candidate);
-      const missing=candidate&&data.sheets?.some(sheet=>!sheet.status);
+      const missing=candidate&&sheets.some(sheet=>!sheet.status);
       if(missing||data.pending===null)add(row,'span','wk-next-warn',missing?
         (data.pending===null?'Some receipts and checks unavailable.':'Some receipts unavailable.')+' Open All weeks to check.':
         'Checks unavailable. Open All weeks to retry.');

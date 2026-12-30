@@ -7,7 +7,7 @@ const check=(stage='day2',question=0,version=1)=>({sheet:'2026-w3',stage,version
 const agenda=(sheets,pending=[])=>({sheets,count:sheets.length,pending});
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
 
-async function screen(data){
+async function screen(data,report){
   const calls=[],reports=[];
   const node=tag=>({tag,children:[],textContent:'',isConnected:true,append(n){this.children.push(n);},
     replaceChildren(){this.children=[];},setAttribute(){},scrollIntoView(){}});
@@ -21,7 +21,9 @@ async function screen(data){
   for(const file of ['deploy/vercel/weekly','deploy/vercel/weekly-student','web/school-ui/today-task']){
     vm.runInContext(fs.readFileSync(path.join(__dirname,'..',file+'.js'),'utf8'),ctx);
   }
-  const refresh=window.WeeklyStudent.today(root,(...args)=>calls.push(args),item=>reports.push(item));
+  const refresh=window.WeeklyStudent.today(root,(...args)=>calls.push(args),item=>{
+    reports.push(item);return report?.(item);
+  });
   await settle();
   return {api,cloud,window,root,calls,refresh,update(next){data=next;return refresh(true);},
     get candidate(){return reports.at(-1);},text:()=>nodes(root).map(n=>n.textContent).join(' '),
@@ -45,6 +47,34 @@ test('nearest outstanding assignment wins across years, ahead of checks, late or
   assert.equal(view.candidate.id,'weekly-2026-w9');
   await view.update(agenda([late]));
   assert.match(view.candidate.reason,/Past due 30 Dec/);
+});
+
+test('Today offers two distinct assignments and one waiting check without repeating the footer shortcut',async()=>{
+  const submitted=sheet(4,'2026-12-29',{version:1,draft:0});
+  const closed={...sheet(5,'2026-12-31'),open:false};
+  const edit=sheet(6,'2026-12-31',{version:1,draft:2});
+  const next=sheet(7,'2027-01-01'),later=sheet(8,''),waiting=check('day2',1,2);
+  const view=await screen(agenda([null,submitted,closed,next,edit,later,edit],
+    [null,{...check(),state:'answered'},waiting,check('day7')]),()=>true);
+  const tasks=[view.candidate,...view.candidate.upNext];
+  assert.deepEqual(tasks.map(t=>t.id),['weekly-2026-w6','weekly-2026-w7','weekly-check-2026-w3-v2-day2-q2']);
+  assert.match(tasks[0].reason,/V1 received.*V2 draft.*Not submitted.*Due 31 Dec/);
+  assert.match(tasks[1].title,/Week 7.*Algorithms/);
+  assert.match(tasks[1].reason,/Due 1 Jan 2027/);
+  assert.match(tasks[2].title,/Independent check.*Week 3/);
+  const buttons=view.root.children[0].children.filter(n=>n.tag==='button');
+  assert.deepEqual(buttons.map(n=>n.className),['wk-next-all']);
+  tasks.forEach(t=>t.open());view.click('wk-next-all');
+  assert.deepEqual(view.calls,[['2026-w6'],['2026-w7'],[null,waiting],[]]);
+
+  await view.update(agenda([{...edit,status:{version:2,draft:3}},submitted],null));
+  tasks.forEach(t=>t.open());
+  assert.equal(view.calls.length,4,'a changed version and removed tasks cannot be reopened');
+  assert.equal(view.candidate.upNext,undefined);
+  await view.update(agenda([edit,next],[waiting]));
+  view.cloud.g12=false;
+  view.candidate.upNext.forEach(t=>t.open());
+  assert.equal(view.calls.length,4,'queued buttons belong to the original grade');
 });
 
 test('checks have a distinct identity, stale buttons cannot reopen them and homework outranks them',async()=>{

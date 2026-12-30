@@ -103,8 +103,17 @@ test('Today gives current weekly work priority in both response orders and keeps
     assert.equal(planner.plan().primary.id,'weekly');
     planner.plan().secondary[0].open();
     assert.deepEqual(opened,['week1']);
+    const next={kind:'homework',id:'another',title:'another'};
+    const check={kind:'followup',id:'weekly-check',title:'Check'};
+    const lead={kind:'homework',id:'weekly',title:'weekly'};
+    assert.equal(planner.refreshPlan('weekly',{...lead,upNext:[next,check]}),true);
+    assert.equal(planner.plan().primary.id,'weekly');
+    assert.deepEqual(Array.from(planner.plan().secondary,c=>c.id),['another','week1','weekly-check']);
+    planner.refreshPlan('weekly',{...lead,upNext:[check]});
+    assert.deepEqual(Array.from(planner.plan().secondary,c=>c.id),['week1','weekly-check']);
     planner.refreshPlan('weekly',null);
     assert.equal(planner.plan().primary.id,'week1');
+    assert.equal(planner.plan().secondary.length,0);
     planner.refreshPlan('week1',null);
     assert.equal(planner.plan().state,'done');
   }
