@@ -195,6 +195,9 @@ window.G12Homework=(()=>{
     // These are task-level practice signals, separate from this homework's
     // current checks, answers, receipts and teacher marks.
     const attempted=new Set(),touched=new Set();
+    // Two tabs can have identical Python text awaiting different receipts.
+    // Keep the owner on the local link and the tab backup only.
+    const writer=pythonProgress?'w'+Math.random().toString(36).slice(2):undefined;
     const pythonTask=q=>q.task&&window.OOPTasks.find(t=>t.id===q.task);
     function noteAttempt(q,text){
       if(!pythonProgress||!q.task||attempted.has(q.id)||week.validate(q.id,text)||!live())return;
@@ -240,13 +243,13 @@ window.G12Homework=(()=>{
       for(const {q,task,draft} of copies){
         answers[q.id]=edits[q.id]=draft.source;
         touched.add(q.id);lastEdit=q.id;
-        pythonProgress.edit?.(task,draft.source,{key:week.id,cursor:draft.cursor,pending:true});
+        pythonProgress.edit?.(task,draft.source,{key:week.id,cursor:draft.cursor,pending:true,writer});
         noteAttempt(q,draft.source);
       }
       dirty=true;queueSave();
       return copies.map(({q})=>questionNumber(q)).join(' and ');
     }
-    function observeAnswers(restoring){
+    function observeAnswers(restoring,previousWriter){
       if(!pythonProgress||!live())return;
       for(const q of items)if(q.task){
         const text=answers[q.id];
@@ -257,21 +260,23 @@ window.G12Homework=(()=>{
         if(restoring?.has(q)){
           // Restoring this tab's homework does not replace independent practice.
           const local=pythonProgress.read?.(task);
+          if(local?.anchor?.pending&&(local.anchor.key!==week.id||local.anchor.writer!==previousWriter))continue;
           if(local?.hasSource===false||typeof local?.source!=='string'||local.source===text){
-            pythonProgress.edit?.(task,text,{key:week.id,cursor:local?.cursor,pending:true});
+            pythonProgress.edit?.(task,text,{key:week.id,cursor:local?.cursor,pending:true,writer});
           }
         }else if(text.trim()&&text!==q.starter)pythonProgress.observe?.(task,text,{key:week.id});
       }
     }
-    function confirmPractice(saved,changed){
+    function confirmPractice(saved,changed,owner){
       if(!pythonProgress?.confirm||!live())return;
       for(const q of items)if(q.task&&Object.hasOwn(changed,q.id)&&
           saved[q.id]===changed[q.id]&&saved[q.id]===answers[q.id]){
-        pythonProgress.confirm(pythonTask(q),saved[q.id],{key:week.id});
+        pythonProgress.confirm(pythonTask(q),saved[q.id],{key:week.id,writer:owner});
       }
     }
     const backup=()=>{
       const data={version:versions.length+1,stamp,edits,last:lastEdit};
+      if(writer&&items.some(q=>q.task&&Object.hasOwn(edits,q.id)))data.writer=writer;
       backupOK=pending.save(code,data);
       return data;
     };
@@ -381,7 +386,7 @@ window.G12Homework=(()=>{
             stamp=await api.save(versions.length+1,copy,stamp);
             if(!live())return false;
             // A second keystroke may have arrived while this save was in flight.
-            confirmPractice(copy,edits);
+            confirmPractice(copy,edits,writer);
             for(const {id} of items)if(copy[id]===answers[id])delete edits[id];
             dirty=Object.keys(edits).length>0;
             if(dirty){
@@ -648,7 +653,7 @@ window.G12Homework=(()=>{
             touched.add(q.id);
             if(previewHomework)previewHomework.textContent=input.value||'(Empty answer)';
             if(!separate&&!recovering&&!conflict&&week.safeDraft(q.id,input.value)){
-              if(pythonProgress.edit?.(task,input.value,{key:week.id,cursor:input.selectionStart,pending:true,expected,relink})===false){
+              if(pythonProgress.edit?.(task,input.value,{key:week.id,cursor:input.selectionStart,pending:true,expected,relink,writer})===false){
                 separate=true;
                 add(right,'p','library-note','Editing homework only. Reopen this question to check your Paper 4 draft.').setAttribute('role','status');
               }else expected=input.value;
@@ -857,7 +862,7 @@ window.G12Homework=(()=>{
           for(const {id} of selected)answers[id]=edits[id]=copy.edits[id];
           for(const q of selected){touched.add(q.id);noteAttempt(q,answers[q.id]);}
           lastEdit=Object.hasOwn(edits,copy.last)?copy.last:[...selected][0].id;
-          dirty=true;recovering=conflict=false;backup();observeAnswers(selected);
+          dirty=true;recovering=conflict=false;backup();observeAnswers(selected,copy.writer);
           question(items.findIndex(q=>q.id===lastEdit));
           flush();
         });
@@ -887,7 +892,7 @@ window.G12Homework=(()=>{
         if(!live())return;
         if(copy){
           const changes=pending.compare(copy,versions,stamp,answers);
-          if(stamp||latest())confirmPractice(answers,copy.edits);
+          if(stamp||latest())confirmPractice(answers,copy.edits,copy.writer);
           if(changes.changed.length)return review(copy,changes);
           synced();recovering=conflict=false;
         }

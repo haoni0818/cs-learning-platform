@@ -21,7 +21,10 @@ window.G12Pending=(()=>{
       edits[q.id]=data.edits[q.id];
     }
     if(!Object.hasOwn(edits,data.last)||typeof data.last!=='string')return null;
-    return {version:data.version,stamp:data.stamp,edits,last:data.last};
+    const copy={version:data.version,stamp:data.stamp,edits,last:data.last};
+    if(typeof data.writer==='string'&&/^[a-z0-9]{1,32}$/.test(data.writer)&&
+        week.items.some(q=>q.task&&Object.hasOwn(edits,q.id)))copy.writer=data.writer;
+    return copy;
   }
   function read(code){
     if(!owner(code))return null;
