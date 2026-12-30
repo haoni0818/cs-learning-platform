@@ -213,6 +213,7 @@
     if (!map(state.skillMisses)) state.skillMisses = {};
     const via = (before?.via || 0) | (correct ? 0 : origin);
     const row = {index, via, corrected: correct};
+    if (before?.quickCheck === true) row.quickCheck = true;
     // Keep only a closed coaching code for the latest actual miss. An
     // unrecognised new miss clears the previous advice for this variant.
     const code = correct ? before?.repair : repair;

@@ -1586,7 +1586,7 @@
     reset.hidden=!!step||!!profiles.cloud||!state.days.length&&!Object.keys(state.tries).length&&!Object.keys(state.sessions).length&&
       !Object.keys(state.cards).length&&!rows.length&&!state.followUps&&!state.hwRetry&&!state.warmupMisses&&
       !state.reasoning&&!state.reasoningPending&&!state.labs&&!state.g12Recall&&!state.networkChecks&&!state.studio?.plays?.length&&!state.topicRounds&&
-      !Object.keys(state.pythonProgress||{}).length;
+      !state.chapterChecks&&!Object.keys(state.pythonProgress||{}).length;
     const heading=add(app,'div','intro'+(step?' first-intro':''));
     networks.heading(heading,state,{add,button,count,choose:chooseChapter,lineIcon});
     window.StudyReminders?.mount(heading,{profile:profileKey,day,complete:()=>{
@@ -2104,7 +2104,9 @@
         const copy=add(line,'div');
         add(copy,'strong','',skill.name);
         const origin=misses.reduce((bits,m)=>bits|m.via,0);
-        const labels=['Daily three','Practice','Extra practice','Friend challenge'].filter((_,i)=>origin&(1<<i));
+        const labels=['Daily three','Practice','Extra practice','Friend challenge'].filter((_,i)=>
+          i===2?misses.some(m=>(m.via&4)&&!m.quickCheck):origin&(1<<i));
+        if(misses.some(m=>m.quickCheck))labels.push('Quick check');
         if(labels.length)add(copy,'span','book-origin',labels.join(' · '));
         if(status==='extra'&&r.stage!==3)add(copy,'span','book-date',r.corrected?'Corrected':r.retry!==undefined?'Try this one again':'Not scheduled');
         else window.ReviewProgress.steps(copy,r,when);
@@ -2125,6 +2127,7 @@
     add(reveal,'summary','',label||(count===1?'Missed question':count+' missed questions'));
     for(const m of misses){
       const old=skillFor(id).items[m.index],example=add(reveal,'section','original-miss');
+      example.dataset.variant=m.index;
       terms(add(example,'p'),old.prompt);
       const actions=add(example,'div','book-line');
       button(actions,'small-btn',m.corrected?'Retry · Corrected':'Retry this question',()=>{
@@ -2142,12 +2145,15 @@
     if(check)coach.step(host,check,{add,button,terms});
     else if(Number.isInteger(id))coach.revisit(host,id,index,repair,{add,button});
   }
-  function returnToBook(id){
+  function returnToBook(id,variant){
     openTab('mistakes');home();
-    const b=app.querySelector('.mistake[data-skill="'+id+'"] button');
+    const article=app.querySelector('.mistake[data-skill="'+id+'"]');
+    const example=Number.isInteger(variant)&&article?.querySelector('.original-miss[data-variant="'+variant+'"]');
+    if(example)example.closest('details').open=true;
+    const b=(example||article)?.querySelector('.book-line button');
     const group=b?.closest('.book-group');
     if(group)group.open=true;
-    if(b){b.focus({preventScroll:true});b.closest('article').scrollIntoView({block:'center'});}
+    if(b){b.focus({preventScroll:true});(example||article).scrollIntoView({block:'center'});}
   }
   function prepareToday(today,done){
     const s=state.sessions;
@@ -2700,6 +2706,11 @@
   }
   const inActivity=()=>!!(session||homeworkOpen||app.querySelector('.lesson,.first-answer,.oop-space'));
   function openMap(){
+    // clear() releases the home view, including its teacher focus. Reserve
+    // the same Daily questions before leaving that view.
+    const opened=day();
+    const reserved=state.sessions.daily?.day===opened?state.sessions.daily:
+      state.days.includes(opened)?null:skillPlan(opened,false);
     clear();session=null;reset.hidden=true;homeworkOpen=false;renderedDay=day();
     document.title='Mastery map · CS Learning';
     const bar=add(app,'div','head');
@@ -2707,6 +2718,11 @@
     if(window.EvidenceSignal)window.EvidenceSignal.legend(app);
     window.MasteryMap.render(app,window.MasteryMap.buildGuest(state,topics,i=>networks.notesChapter(null,i),recall),{
       add,button,
+      onChapterCheck:(host,chapter)=>window.ChapterRound?.mount(host,{
+        chapter,topics,state,add,button,save,day,terms,networks,coach,check:matches,review:returnToBook,
+        daily:today=>today===opened?reserved:state.sessions.daily?.day===today?state.sessions.daily:
+          state.days.includes(today)?null:skillPlan(today,false)
+      }),
       // Chapter headings are in-map anchors; picking one returns to the
       // existing chapter practice view (old #chapter-N/#g12 links and
       // the heading dialog keep working during the migration).

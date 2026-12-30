@@ -237,7 +237,7 @@ window.MasteryMap=(()=>{
     }
     return list;
   }
-  function render(host,model,{add,button,onPickChapter,onPickTopic,openChapter}={}){
+  function render(host,model,{add,button,onPickChapter,onPickTopic,onChapterCheck,openChapter}={}){
     const wrap=add(host,'div','mastery-map');
     const head=add(wrap,'div','mm-head');
     add(head,'h2','','Mastery map');
@@ -251,6 +251,7 @@ window.MasteryMap=(()=>{
       const toggle=()=>{
         if(topics){topics.remove();topics=null;return;}
         topics=topicList(block,entry,{add,button,onPickTopic});
+        if(entry.nodes.length)onChapterCheck?.(topics,entry.chapter);
       };
       chapterBar(block,entry,{add,button,
         onPickChapter:onPickTopic?(chapter,probe)=>probe?true:toggle():onPickChapter,

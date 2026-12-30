@@ -74,6 +74,7 @@ window.CleanProfile = (() => {
       if (practice && (!int(m.via,16) || !m.via)) continue;
       const row = {index:m.index,corrected:m.corrected};
       if (practice) row.via = m.via;
+      if (practice && (m.via & 4) && own(m,'quickCheck')===true) row.quickCheck=true;
       if (practice && id<24 && window.RepairCoach?.valid(id,m.index,own(m,'repair'))) row.repair=m.repair;
       result.push(row);
     }
@@ -192,6 +193,7 @@ window.CleanProfile = (() => {
     const rounds=window.ReviewSets?.clean(state);
     if(rounds&&Object.keys(rounds).length)clean.topicRounds=rounds;
     set(clean,'pythonProgress',pythonProgress(own(state,'pythonProgress')));
+    set(clean,'chapterChecks',window.ChapterRound?.clean?.(own(state,'chapterChecks')));
     // A confirmed first choice stays locked while the follow-up is open.
     // Accept only the two canonical case prefixes and a bounded option.
     const pending = own(state,'reasoningPending');
