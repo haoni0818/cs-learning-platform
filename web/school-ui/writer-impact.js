@@ -19,6 +19,7 @@ window.WriterImpact=(()=>{
     icon(b,'chevron-right');
   }
   function before(parent){
+    if(!parent)return {panel:null,open:false,focus:''};
     const panel=parent.querySelector('.im-panel');
     return {panel,open:!!panel?.querySelector('.im-rules')?.open,
       focus:panel?.contains(document.activeElement)?document.activeElement.className:''};
@@ -98,6 +99,7 @@ window.WriterImpact=(()=>{
     active=null;
   }
   function mount(parent,keep,actions){
+    if(!parent){stop();return;}
     // A refresh of the post list must not briefly collapse an expanded
     // panel and force the browser to clamp the surrounding scroll area.
     if(keep?.panel&&active?.host===keep.panel){
@@ -133,9 +135,9 @@ window.WriterImpact=(()=>{
       const state=before(parent);
       if(state.open||state.focus)keep=state;
       if(!state.focus&&document.activeElement!==document.body)keep.focus='';
-      const root=host.closest('#community'),scroll=root.scrollTop;
+      const root=host.closest('#community'),scroll=root?.scrollTop;
       draw(host,data,actions,keep);
-      root.scrollTop=scroll;
+      if(root)root.scrollTop=scroll;
       if(data)keep={};
       last=signature;
     }

@@ -246,7 +246,9 @@ window.Reviews = (() => {
     const release = attachPaper(answer,row);
     const rubric = fold(answer,'Mark scheme',true);
     // The PDF extractor puts some bullet markers on a line of their own.
-    text(rubric,'pre',row.rubric.replace(/^([ \t]*[•●])[ \t]*\r?\n[ \t]*/gm,'$1 '));
+    text(rubric,'pre',typeof row.rubric==='string'&&row.rubric
+      ?row.rubric.replace(/^([ \t]*[•●])[ \t]*\r?\n[ \t]*/gm,'$1 ')
+      :'Mark scheme unavailable');
 
     const editor = text(card,'section','');
     editor.className = 'card review-editor';

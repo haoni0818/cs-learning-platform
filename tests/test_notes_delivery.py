@@ -1,6 +1,8 @@
 """Synthetic chapter delivery through the authenticated notes routes."""
 import json
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 try:
@@ -38,9 +40,10 @@ class NotesDelivery(unittest.IsolatedAsyncioTestCase):
         async def principal():
             return {'role': 'student'}
 
-        directory = self.enterContext(patch.object(notes, 'data_dir')).return_value
-        self.read = (directory / 'chapter15.json').read_text
-        self.read.return_value = json.dumps(chapter())
+        directory = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(patch.object(notes, 'data_dir', return_value=directory))
+        self.path = directory / 'chapter15.json'
+        self.path.write_text(json.dumps(chapter()), encoding='utf-8')
         app = FastAPI()
         app.include_router(notes.routes(principal, budget))
         self.client = await self.enterAsyncContext(httpx.AsyncClient(
@@ -71,14 +74,24 @@ class NotesDelivery(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(response.json(), {'detail': 'Notes temporarily unavailable'})
 
     async def test_missing_chapter_is_distinct_from_failed_read_or_parse(self):
-        self.read.side_effect = FileNotFoundError()
+        with patch.object(Path, 'open', side_effect=PermissionError()):
+            await self.assert_unavailable()
+        self.path.write_text('{broken', encoding='utf-8')
+        await self.assert_unavailable()
+        self.path.unlink()
         self.assertEqual((await self.client.get('/v1/notes/15')).status_code, 404)
         self.assertEqual((await self.reveal()).status_code, 404)
-        self.read.side_effect = PermissionError()
-        await self.assert_unavailable()
-        self.read.side_effect = None
-        self.read.return_value = '{broken'
-        await self.assert_unavailable()
+
+    async def test_valid_chapter_at_and_over_size_limit(self):
+        import notes
+
+        with patch.object(notes, 'MAX_BYTES', self.path.stat().st_size):
+            self.assertEqual((await self.client.get('/v1/notes/15')).status_code, 200)
+            self.assertEqual((await self.reveal()).status_code, 200)
+            # Trailing whitespace keeps the JSON valid and exceeds the cap by one byte.
+            with self.path.open('ab') as handle:
+                handle.write(b' ')
+            await self.assert_unavailable()
 
     async def test_invalid_sections_and_ambiguous_reveal_ids_fail_closed(self):
         for path, value in [
@@ -99,5 +112,5 @@ class NotesDelivery(unittest.IsolatedAsyncioTestCase):
                 for key in path[:-1]:
                     dest = dest[key]
                 dest[path[-1]] = value
-                self.read.return_value = json.dumps(data)
+                self.path.write_text(json.dumps(data), encoding='utf-8')
                 await self.assert_unavailable()

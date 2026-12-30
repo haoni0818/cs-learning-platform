@@ -10,7 +10,7 @@ window.Daily=(()=>{
     return glyphs[topics.indexOf(topic)]||({Arrays:'table',Records:'books',Files:'book-2',
       Stack:'stack-2','Linked list':'link','Circular queue':'refresh','跟踪表':'table','模块结构图':'sitemap'})[topic]||'bulb';
   }
-  let home,modal,content,path,busy=false,cursor=0,loadId=0,dayTimer,shortcutRow;
+  let home,modal,content,path,busy=false,cursor=0,loadId=0,dayTimer,shortcutRow,refreshSig='';
   function node(p,tag,cls='',str){
     const n=document.createElement(tag);
     if(cls)n.className=cls;
@@ -50,9 +50,18 @@ window.Daily=(()=>{
     try{
       const updated=await api(dailyUrl);
       if(id!==loadId||leaving)return;
-      path=updated;paint();nextRoll();
+      if(!updated||typeof updated!=='object'||!Array.isArray(updated.steps))throw Error('Daily unavailable');
+      // Unchanged background refreshes must not rebuild the home card
+      // (or the shortcut) and drop keyboard focus.
+      const sig=JSON.stringify(updated);
+      path=updated;
+      if(sig!==refreshSig||!home?.children.length){refreshSig=sig;paint();}
+      nextRoll();
     }catch(e){
-      if(id===loadId&&!leaving)window.StudyPlan?.daily(null);
+      if(id!==loadId||leaving)return;
+      // The retry button replaces the card. Even an identical response must restore both views.
+      refreshSig='';
+      window.StudyPlan?.daily(null);
       if(home&&id===loadId&&!leaving){
         home.hidden=false;home.replaceChildren();
         btn(home,'Reload challenge',refresh,'dy-ghost','refresh');
@@ -83,13 +92,14 @@ window.Daily=(()=>{
     progress.prepend(icon(progress,'bolt'));
     const grid=div(home,'dy-walk');
     const msg=div(grid,'dy-intro');
-    node(msg,'h2','',path.finished||!path.steps[path.completed]?'All three complete!':'Daily three');
-    const now=path.steps[path.completed];
+    const steps=Array.isArray(path.steps)?path.steps:[];
+    node(msg,'h2','',path.finished||!steps[path.completed]?'All three complete!':'Daily three');
+    const now=steps[path.completed];
     const done=path.finished||!now;
     node(msg,'p','',done?'See your solutions and upcoming reviews.':'Start with '+title(now.topic)+' · '+display(now.reason));
     btn(msg,done?'See results':path.completed||now.tries?'Resume':'Start challenge',open,'dy-go','arrow-right');
     const trail=div(grid,'dy-trail');
-    for(const [i,s] of path.steps.entries()){
+    for(const [i,s] of steps.entries()){
       const c=div(trail,'dy-point '+s.status);
       const circle=div(c,'dy-orb');
       icon(circle,s.status==='passed'?'check':s.status==='locked'?'lock':glyph(s.topic));

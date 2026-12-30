@@ -18,7 +18,8 @@ const school = name => source('../web/school-ui/' + name);
 
 test('render survives a draft conflict instead of blocking refresh', () => {
   const app = web('app.js');
-  assert.match(app, /try\{await flushDrafts\(\);\}catch\(e\)\{if\(!\/changed in another tab\/\.test\(e\.message\)\)throw e;/);
+  assert.match(app, /try\{await flushDrafts\(\);\}catch\(e\)\{\s*if\(gen!==renderGen\)return;\s*if\(!draftConflict\(e\)\)throw e;/);
+  assert.match(app, /if\(conflict\)\{\s*if\(!window\.confirm/);
   assert.match(app, /latest saved version is shown/);
 });
 

@@ -214,7 +214,7 @@ window.SchoolCatalog = {
     el('bank-choice').addEventListener('change',() => detail(el('bank-choice').value));
     el('bank-find').addEventListener('submit',event => {
       event.preventDefault();
-      const id = el('bank-id').value.trim().toLowerCase();
+      const id = el('bank-id').value.normalize('NFKC').trim().toLowerCase().replace(/_q0+(\d+)$/, '_q$1');
       if (!/^9618_[sw][0-9]{2}_[1-4][1-3]_q[1-9][0-9]?$/.test(id)) {
         message('Enter a full 9618 question ID, e.g. 9618_s22_13_q1.');
         return;
@@ -266,7 +266,7 @@ window.SchoolCatalog = {
       event.preventDefault();
       if (!selected || revision === null || el('bank-publish').disabled) return;
       const version = detailVersion, expected = revision, id = selected;
-      const refs = el('bank-topics').value.trim().split(/[，,\s]+/).filter(Boolean);
+      const refs = el('bank-topics').value.normalize('NFKC').trim().split(/[，,\s]+/).filter(Boolean);
       if (refs.length > 12 || new Set(refs).size !== refs.length ||
           refs.some(code => !/^9618\/(?:[1-9]|1[0-9]|20)(?:\.[1-9][0-9]?){0,2}$/.test(code))) {
         message('Use up to 12 distinct codes, e.g. 9618/1.2.');
