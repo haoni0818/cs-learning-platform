@@ -103,6 +103,14 @@ window.GoalRecap = (() => {
     const prompt=add(detail,'div','recap-question');
     terms(add(prompt,'p','recap-prompt'),item.prompt);
     options.marks?.mount(prompt,{kind:skill.number?'follow':'practice',id:row.id,index:row.index},{compact:true,label:skill.name});
+    const pending=options.pending?.(row);
+    if(pending){
+      add(detail,'p','recap-note',pending.note+' Check your answer there to see the solution.');
+      const go=add(detail,'button','small-btn',pending.label);
+      go.type='button';
+      go.onclick=()=>options.resume(pending);
+      return prompt.querySelector('.recap-prompt');
+    }
     if (!correct && !fixed) retry(detail,row,status,options,onFixed);
     const solution = add(detail,'details','recap-solution');
     add(solution,'summary','','Solution');
@@ -206,11 +214,17 @@ window.GoalRecap = (() => {
     done.onclick = () => dlg.close();
     const body = add(dlg,'div','recap-body');
     if (card && focus==='card') flashcard(body,options);
-    const initial=daily?questions(body,options,done.onclick):null;
+    let resume;
+    const initial=daily?questions(body,{...options,resume:pending=>{
+      if(!dlg.open)return;
+      resume=pending;
+      dlg.close();
+    }},done.onclick):null;
     if (card && focus!=='card' && !fixing) flashcard(body,options);
     if (!daily && !card) add(body,'p','recap-note','No details were saved for this day.');
     dlg.onclose = () => {
       dlg.remove();
+      if(resume)return resume.go();
       options.closed?.();
       if (from?.isConnected) from.focus({preventScroll:true});
     };
