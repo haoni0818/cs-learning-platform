@@ -356,6 +356,77 @@ test('G12 preserves a Paper 3 example and avoids reusing a paused Python concept
   assert.equal(choose(x),null);
 });
 
+function setterReview(key,expanded=true){
+  // Deliberately reorder the parallel prompts. The bank, not the item
+  // number, identifies which examples cover the same operation.
+  const ops=expanded?[0,1,2,3,3,2,1,0,1,3,2,0,3,2,1,0]:[0,1,2,3];
+  const client={GuestNetworks:{...window.GuestNetworks,topics:Array(18),
+    variantCount:id=>id===86?ops.length:4,
+    programmingOperation:expanded?((id,i)=>id===86?ops[i]:undefined):undefined}};
+  for(const f of ['recall','paper-focus','weekly-targets','weekly-daily'])vm.runInNewContext(src(f),{window:client});
+  const {complete}=client.PaperFocus;
+  // The older validator only knows the four original item positions.
+  if(expanded&&!complete([{id:86,index:4,total:1,correct:true}])){
+    client.PaperFocus={...client.PaperFocus,complete:rows=>complete(rows?.map(r=>({...r,index:ops[r.index]})))};
+  }
+  const x=example();
+  x.course='g12';x.state.chapter=3;x.rows[0]={week:4,number:1,key,returnedDay:today-7};
+  x.plan.ids=[60,92,337];x.topics=topics.slice();
+  x.topics[21]={skills:[{},{},{items:ops.map(()=>({prompt:'Setter'}))}]};
+  return {x,next:()=>client.WeeklyDaily.choose(x),
+    report:()=>client.WeeklyDaily.evidence('g12',key,x.state,today-7,today)};
+}
+test('a missed or assisted setter boundary check requires fresh independent boundary checks',()=>{
+  for(const key of ['py-setter','keep1','py-bookmark']){
+    for(const helped of [false,true]){
+      const {x,next,report}=setterReview(key);
+      record(x,6,86,3,helped,helped);
+      record(x,5,86,0);
+      record(x,4,86,1);
+      const before=JSON.stringify(x);
+      assert.equal(report().status,helped?'helped':'miss');
+      assert.equal(report().day,today-6);
+      const first=next();
+      assert.equal(first.slot,1);
+      assert.ok([4,9,12].includes(first.index));
+      assert.equal(JSON.stringify(x),before);
+      record(x,3,86,first.index);
+      record(x,2,86,2);
+      assert.equal(report().status,'independent');
+      const second=next();
+      assert.ok([4,9,12].includes(second.index));
+      assert.notEqual(second.index,first.index);
+      x.plan.due=[92];assert.equal(next(),null);x.plan.due=[];
+      record(x,1,86,second.index);
+      assert.equal(report().status,'retained');
+      assert.equal(next(),null);
+    }
+  }
+});
+test('a second setter gap cannot mask an unresolved one or borrow its passes',()=>{
+  const {x,next,report}=setterReview('py-setter');
+  record(x,6,86,3,false);
+  record(x,5,86,0,false);
+  record(x,4,86,7);
+  record(x,3,86,11);
+  assert.equal(report().status,'miss');
+  assert.equal(report().day,today-6);
+  assert.ok([4,9,12].includes(next().index));
+  x.state.checkSeen={86:[4,9,12]};
+  assert.equal(next(),null);
+  delete x.state.logs[today-4];
+  assert.equal(report(),null);
+});
+test('unaltered setter passes and a four-item bank keep existing homework evidence',()=>{
+  for(const expanded of [true,false]){
+    const {x,next,report}=setterReview('py-setter',expanded);
+    if(!expanded)record(x,6,86,3,false);
+    record(x,5,86,0);record(x,3,86,1);
+    assert.equal(report().status,'retained');
+    assert.equal(next(),null);
+  }
+});
+
 test('the installed G12 traces replace one programming slot and retain the two later successes',()=>{
   const w={};
   const early=JSON.stringify(Array.from({length:18},()=>({
