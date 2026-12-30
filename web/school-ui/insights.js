@@ -583,7 +583,7 @@ window.Insights=(()=>{
     const scroller=box(panel,'ix-scroll');
     const table=node(scroller,'table','ix-table');table.setAttribute('aria-label','Results by student');
     const tr=node(node(table,'thead'),'tr');
-    node(tr,'th','',itemLabel);
+    node(tr,'th','',itemLabel).scope='col';
     for(const m of members){
       const th=node(tr,'th','',m.name);th.title=m.name;th.scope='col';
     }
@@ -614,7 +614,7 @@ window.Insights=(()=>{
   function detail(g,right,focus=null){
     right.replaceChildren();
     const src=g.raw;
-    node(right,'span','ix-kicker',src.question_id?'PAPER '+src.question_id.split('_')[2][0]+'  /  '+src.max_marks+' marks':'Student details');
+    node(right,'span','ix-kicker',src.question_id?'PAPER '+(src.question_id.split('_')[2]?.[0]||'?')+'  /  '+src.max_marks+' marks':'Student details');
     node(right,'h3','',g.title);
     if(src.question_id){
       node(right,'p','ix-sub',en(src.topic));
@@ -703,11 +703,11 @@ window.Insights=(()=>{
       const scroller=box(nodeBox,'ix-scroll');
       const table=node(scroller,'table','ix-table ix-review');
       const header=node(node(table,'thead'),'tr');
-      for(const title of ['Student','Before','First','Latest','Change','Progress'])node(header,'th','',title);
+      for(const title of ['Student','Before','First','Latest','Change','Progress'])node(header,'th','',title).scope='col';
       const rows=node(table,'tbody');
       for(const r of group.rows){
         const tr=node(rows,'tr');
-        node(tr,'th','',name(r.view));
+        node(tr,'th','',name(r.view)).scope='row';
         for(const num of [r.previous,r.score,r.latest])node(tr,'td','',describe(num,r.max_marks));
         const delta=r.previous!=null&&r.score!=null?r.score-r.previous:null;
         node(tr,'td',delta>0?'ix-up':delta<0?'ix-down':'',delta==null?'—':(delta>0?'+':'')+delta+(Math.abs(delta)===1?' mark':' marks'));
@@ -800,8 +800,9 @@ window.Insights=(()=>{
       if(named&&primary!==Number(named[1]))return false;
       if(topic&&!refs.some(r=>r.key===topic))return false;
       if(!topic&&chapter&&primary!==chapter)return false;
-      return terms.every(term=>/^(?:(?:9618_)?[sw]\d\d_\d\d_)?q\d+$/.test(term)?
-        q.id===term||q.id.endsWith('_'+term):words.includes(term));
+      return terms.every(raw=>{const term=raw.replace(/^((?:(?:9618_)?[sw]\d\d_\d\d_)?q)0+(\d+)$/,'$1$2');
+        return /^(?:(?:9618_)?[sw]\d\d_\d\d_)?q\d+$/.test(term)?
+        q.id===term||q.id.endsWith('_'+term):words.includes(term);});
     });
   }
   async function compose(options){
@@ -859,7 +860,7 @@ window.Insights=(()=>{
     const focusFilter=dropdown('ix-focus-filter','Revision topic');
     const series=dropdown('ix-series','Select paper');
     for(let i=0;i<=4;i++)series.add(new Option(i?'Paper '+i:'All papers',String(i)));
-    const search=node(filters,'input','ix-select');search.type='search';
+    const search=node(filters,'input','ix-select');search.type='search';search.autocomplete='off';search.spellcheck=false;search.autocapitalize='none';search.enterKeyHint='search';
     search.placeholder='Year, topic or ID';search.setAttribute('aria-label','Filter questions');
     function availableTopics(){
       focusFilter.replaceChildren(new Option('All topics',''));

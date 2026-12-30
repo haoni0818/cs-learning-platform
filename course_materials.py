@@ -249,6 +249,8 @@ def make_materials_router(student, teacher, budget):
                 "Content-Disposition": f'attachment; filename="paper1-ch{row["chapter"]}-{material_id}.pdf"',
                 "Content-Security-Policy": "sandbox; default-src 'none'",
                 "Cross-Origin-Resource-Policy": "same-origin",
+                "X-Content-Type-Options": "nosniff",
+                "Referrer-Policy": "no-referrer",
             })
 
     views("/v1/materials", student, False)

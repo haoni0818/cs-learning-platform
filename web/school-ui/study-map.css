@@ -1,5 +1,4 @@
 /* A route through the AS topics, with evidence beside the current stop. */
-.sp-tab:has(.sm-full){gap:0}
 #sm-context:not([hidden]){flex:none;display:flex;margin:0 0 11px;align-items:center;gap:12px;border-radius:13px;background:#e5f4ec;padding:7px 12px;font-size:13px;line-height:1.55;color:#205746;overflow-wrap:anywhere}
 #sm-context .sm-back{display:inline-flex;flex:0 0 auto;align-items:center;gap:5px;background:white;min-height:34px;border:1px solid #c1dfd1;color:#09674b;cursor:pointer;border-radius:9px;padding:4px 10px;font-weight:600;white-space:nowrap}
 #sm-context>span{min-width:0}
@@ -41,7 +40,7 @@
 .sm-trail{padding:20px 14px;background:#f5f9f4}
 .sm-trackhead,.sm-subhead,.sm-head,.sm-caption{justify-content:space-between}
 .sm-trackhead{margin:0 10px 12px;font-size:14px}
-.sm-trackhead span,.sm-subhead span,.sm-english{font-size:13px;color:var(--sm-muted)}
+.sm-trackhead span,.sm-subhead span{font-size:13px;color:var(--sm-muted)}
 .sm-rail{position:relative;max-height:615px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#c3dbce transparent;padding:4px}
 .sm button.sm-stop{position:relative;display:flex;width:100%;align-items:center;text-align:left;gap:15px;border:1px solid transparent;min-height:85px;padding:12px 11px;border-radius:19px}
 .sm button.sm-stop:hover{background:#ecf6ee}
@@ -68,7 +67,6 @@
 .sm-stop>.ti{color:var(--sm-green)}
 .sm-detail{padding:24px 26px}
 .sm-head h3{margin:0;line-height:1.4;font-size:23px;font-weight:700}
-.sm-english{margin-top:1px}
 .sm-state,.sm-tag{border-radius:10px;font-size:12px;padding:4px 9px;white-space:nowrap;font-weight:600}
 .sm-state{background:var(--sm-bg);color:var(--sm-color)}
 .sm-tag{background:#eef5f2;color:#315f53}
@@ -139,7 +137,6 @@
  .sp-tabs{gap:9px;justify-content:flex-start;flex-wrap:wrap}
  .sp-tab{margin-right:auto}
  .sp-tab:last-child{margin-right:0}
- .sm-full{display:none}
  .sm-banner{padding:17px 15px;border-radius:17px;min-height:157px}
  .sm-beacon{width:67%;right:-13%;max-height:85%}
  .sm-intro h2{font-size:23px}
@@ -171,3 +168,5 @@
  .sm-mode button{font-size:12px;padding:6px 8px}
  .sm-date small,.sm-date span{font-size:11px}
 }
+/* iOS zooms the page when a focused field is under 16px. */
+@media(pointer:coarse){.sm .sm-search input{font-size:16px}}

@@ -284,27 +284,45 @@ window.CloudProgress=(()=>{
         }catch(e){
           if(api.code)await api.logout();
           if(e.message==='Cancelled')throw Error('Sign-in cancelled. No local progress was copied.');
-          throw Error(e.message.startsWith('Check your code')?e.message:'Unable to open your account. Check your connection and try again.');
+          throw Error(e.message.startsWith('Check your code')||e.message.startsWith('Browser storage')?e.message:'Unable to open your account. Check your connection and try again.');
         }
       });
       return local;
     }
-    const copy=JSON.parse(sessionStorage.getItem(pendingKey()));
+    // Every snapshot written by pending() has a days array, even before
+    // the first check-in. An unrelated JSON object would otherwise clean
+    // to an empty profile and could replace real progress.
+    function pendingProfile(raw){
+      if(typeof raw!=='string')return null;
+      try{
+        const value=JSON.parse(raw);
+        return Array.isArray(value?.days)?encode(value):null;
+      }catch{return null;}
+    }
+    let copy=null,profile=null;
+    try{
+      copy=JSON.parse(sessionStorage.getItem(pendingKey()));
+      if(Number.isSafeInteger(copy?.revision)&&copy.revision>=0)profile=pendingProfile(copy.payload);
+    }catch{}
+    // sent is optional evidence of an earlier write, never the latest draft.
+    // Without a valid exact match we cannot acknowledge a changed revision.
+    const replay=profile?pendingProfile(copy.sent):null;
     const same=copy?.revision===(head?.revision||0);
-    if(copy?.payload!==undefined&&(copy.payload!==head?.payload||(same&&copy.sent!==undefined))){
+    let acknowledged=false;
+    if(profile&&(copy.payload!==head?.payload||(same&&replay!==null))){
       current=copy.payload;
-      const acknowledged=head&&copy.revision+1===head.revision&&copy.sent===head.payload;
+      acknowledged=head&&replay!==null&&copy.revision+1===head.revision&&copy.sent===head.payload;
       blocked=!same&&!acknowledged;
-      if(same&&copy.sent!==undefined)sending=encode(JSON.parse(copy.sent));
-      if(acknowledged)pending(current);
+      if(same)sending=replay;
     }else{
-      sessionStorage.removeItem(pendingKey());
+      try{sessionStorage.removeItem(pendingKey());}catch{}
       current=head?.payload??null;
     }
     if(current!==null){
-      const safe=encode(JSON.parse(current));
+      const safe=profile??encode(JSON.parse(current));
       if(head?.payload===current)head.payload=safe;
       current=safe;
+      if(acknowledged)pending(current);
     }
     mount(code);
     goals=window.GoalSync?.start(api,pendingKey()+':goals',()=>head?JSON.parse(head.payload):null,progressStatus);

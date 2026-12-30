@@ -36,7 +36,7 @@
 .pf-field label{display:block;font-size:12px;font-weight:700;color:var(--pf-muted);margin-bottom:5px}
 .pf-field select,.pf-field input{width:100%;height:38px;border:1px solid var(--pf-line);border-radius:10px;
   background:#fff;color:var(--pf-ink);padding:0 11px;font:14px var(--tblr-font-sans-serif)}
-.pf-field input::placeholder{color:#9db0aa}
+.pf-field input::placeholder{color:#647a72}
 .pf-actions{display:flex;align-items:center;justify-content:space-between;margin-top:13px;gap:12px}
 .pf-count{font-size:13px;color:var(--pf-muted)}
 .pf-reset{height:36px;padding:0 15px;border-radius:11px;border:1px solid var(--pf-line);
@@ -64,9 +64,6 @@
   box-shadow:0 3px 0 var(--pf-deep);cursor:pointer;transition:transform .1s,box-shadow .1s}
 .pf-answer-btn:hover{transform:translateY(-1px)}
 .pf-answer-btn:active{transform:translateY(1px);box-shadow:0 1px 0 var(--pf-deep)}
-.pf-answer-box{display:none;margin-top:14px}
-.pf-answer-box.open{display:block}
-.pf-ans-label{font-size:12px;font-weight:700;color:var(--pf-muted);display:block;margin-bottom:6px}
 
 .pf-empty{padding:36px 20px;text-align:center;color:var(--pf-muted);background:var(--pf-soft);
   border:1px dashed var(--pf-line);border-radius:16px}
@@ -77,3 +74,5 @@
   .pf-freq-grid{grid-template-columns:1fr 1fr}
 }
 @media print{#paper-filter-page{display:none!important}}
+@media(prefers-reduced-motion:reduce){.pf-freq-item,.pf-answer-btn{transition:none}.pf-answer-btn:hover,.pf-answer-btn:active{transform:none}}
+@media(pointer:coarse){.pf-field select,.pf-field input{font-size:16px}}

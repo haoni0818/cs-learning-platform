@@ -37,7 +37,7 @@ function render(root,data,scope,{qname,title,launch,topic,choose}){
   header.append(tabs,el('span','pm-hint','Revisit parts below 80%. Submit the full question.'));
   root.append(header);
   const items=filters.find(f=>f[0]===scope)[2].slice();
-  if(scope==='weak')items.sort((a,b)=>a.score/a.max_marks-b.score/b.max_marks);
+  if(scope==='weak')items.sort((a,b)=>a.score/Math.max(1,a.max_marks)-b.score/Math.max(1,b.max_marks));
   if(scope==='improved')items.sort((a,b)=>b.score-b.previous-(a.score-a.previous));
   if(scope==='improved'){
     const pick=items.find(p=>!p.pending_id&&!p.weak&&p.attempt_id);
@@ -73,11 +73,11 @@ function render(root,data,scope,{qname,title,launch,topic,choose}){
     const score=el('div','pm-score');
     score.append(el('strong','',p.score),el('span','',' / '+p.max_marks));
     main.append(score);a.append(main);
-    const clue=p.focus.split(' · ').slice(1).join(' · ');
+    const clue=(p.focus||'').split(' · ').slice(1).join(' · ');
     if(clue)a.append(el('p','pm-clue',clue));
     const meter=el('div','pm-meter');
-    const n=Math.min(p.max_marks,16);
-    for(let j=0;j<n;j++)meter.append(el('span',j<Math.round(n*p.score/p.max_marks)?'pm-filled':''));
+    const n=Math.min(Math.max(0,p.max_marks||0),16);
+    for(let j=0;j<n;j++)meter.append(el('span',j<Math.round(n*p.score/Math.max(1,p.max_marks))?'pm-filled':''));
     meter.setAttribute('aria-hidden','true');a.append(meter);
     const msg=el('div','pm-insight');
     if(p.pending_id)msg.textContent='Latest answer pending. Showing the previous mark.';
@@ -107,7 +107,10 @@ function render(root,data,scope,{qname,title,launch,topic,choose}){
   function draw(focus){
     const start=cursor;
     for(const p of items.slice(cursor,cursor+12)){grid.append(card(p));cursor++;}
-    if(cursor<items.length)root.append(more);else more.remove();
+    if(cursor<items.length){
+      more.firstChild.textContent=Math.min(12,items.length-cursor)+' more';
+      root.append(more);
+    }else more.remove();
     if(focus)grid.children[start].querySelector('button').focus();
   }
   draw(false);

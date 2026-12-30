@@ -115,7 +115,6 @@
 }
 @media(max-width:650px){
  .co-tabs{gap:8px}
- .co .co-tab[data-view=relay] .cs-wide{display:none}
 }
 @media(max-width:360px){
  .co .co-tab{font-size:12px}

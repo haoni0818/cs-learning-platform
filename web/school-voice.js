@@ -25,7 +25,7 @@ window.addEventListener('message', event => {
     question.readOnly = true;
     question.value = message.question;
     state.textContent = 'Ready. Start a call to enable the microphone.';
-  } else if (message?.type === 'school.voice.ticket' && awaitingTicket?.id === message.requestId) {
+  } else if (message?.type === 'school.voice.ticket' && awaitingTicket && awaitingTicket.id === message.requestId) {
     if (message.value?.protocol === 'cs.voice.v2' && typeof message.value.ticket === 'string') {
       awaitingTicket.resolve(message.value);
     } else {
@@ -75,6 +75,7 @@ function finish(call, message) {
   call.context.close().catch(() => {});
   start.disabled = false;
   stop.disabled = true;
+  if (document.activeElement === stop || document.activeElement === document.body) start.focus();
   question.disabled = false;
   token.disabled = false;
   consent.checked = consent.disabled = false;
@@ -121,10 +122,12 @@ form.addEventListener('submit', async event => {
   active = call;
   start.disabled = token.disabled = question.disabled = consent.disabled = true;
   stop.disabled = false;
+  stop.focus();
   state.textContent = 'Connecting to OpenAI Realtime…';
   call.timer = setTimeout(() => finish(call, 'Connection timed out.'), 20000);
   try {
     await context.resume();
+    if (active !== call) return;
     if (context.sampleRate !== 24000) throw Error('24 kHz sampling is unavailable.');
     const ticket = await getTicket(call);
     if (active !== call) return;
@@ -138,6 +141,7 @@ form.addEventListener('submit', async event => {
       try {
         if (typeof data === 'string') {
           const control = JSON.parse(data);
+          if (!control || typeof control !== 'object' || Array.isArray(control)) return;
           if (control.type === 'audio_start') {
             call.turn = control.turn;
             call.timeline = [];
@@ -162,7 +166,8 @@ form.addEventListener('submit', async event => {
           return;
         }
         if (call.stopping) return;
-        const pcm = new Int16Array(data);
+        if (!(data instanceof ArrayBuffer)) return;
+        const pcm = new Int16Array(data.byteLength % 2 ? data.slice(0, data.byteLength - 1) : data);
         const buffer = context.createBuffer(1, pcm.length, 24000);
         const output = buffer.getChannelData(0);
         for (let i = 0; i < pcm.length; i++) output[i] = pcm[i] / 32768;

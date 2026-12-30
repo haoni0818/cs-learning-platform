@@ -207,7 +207,7 @@ window.DailyHistory=(()=>{
       dayStrip(data);
       body.replaceChildren();
       const day=data.days.find(d=>d.day===data.selected);
-      if(!day||!data.items.length){
+      if(!day||day.attempted===0){
         add(body,'p','dh-empty',data.days.length?'No answers on this date. Choose a practice day above.':
           'Your daily questions will appear here after your first answer.');
         if(!data.days.length)button(foot,'dh-main','Start daily three',continueDaily);
@@ -217,11 +217,17 @@ window.DailyHistory=(()=>{
       bar.setAttribute('role','status');
       add(bar,'strong','',date(day.day,{weekday:'short',day:'numeric',month:'long'}));
       add(bar,'span','',day.completed+' of 3 passed');
+      if(!data.items.length){
+        add(body,'p','dh-empty','The questions from this day are no longer available. Your progress is saved.');
+        return;
+      }
       const groups=new Map();
       for(const item of data.items){
         if(!groups.has(item.step_index))groups.set(item.step_index,[]);
         groups.get(item.step_index).push(item);
       }
+      if(groups.size<day.attempted)
+        add(body,'p','dh-locked','Some questions from this day are no longer available. Your progress is saved.');
       const panels=[];
       for(const [step,items] of groups)panels.push(group(data,step,items,id));
       const focus=panels.find(p=>p.querySelector('.dh-pending'))||

@@ -133,3 +133,41 @@ test('school A2 sections light from attempts overview, capped at completed',()=>
   // Without the overview the sections stay unseen (fetch failure path).
   assert.equal(map.buildSchool({topics:[]},filter).nodes[0].state,'unseen');
 });
+
+test('Paper 3 distinguishes unavailable history from a successful empty overview',()=>{
+  const map=load();
+  const filter={chapters:{13:{sections:[{code:'13.1',name:'Data types'}]}}};
+  const model=attempts=>map.buildSchool({topics:[]},filter,null,attempts);
+  const empty=model({questions:[],total:0}).nodes[0];
+  assert.match(empty.note,/no attempts yet/);
+  assert.equal(empty.historyUnavailable,undefined);
+  for(const attempts of [undefined,null,{},{questions:{}},{questions:[null]},{questions:[],total:1},
+    {questions:[{question_id:'q',count:'1'}]}]){
+    const node=model(attempts).nodes[0];
+    assert.equal(node.state,'unseen');
+    assert.match(node.note,/history unavailable/);
+    assert.equal(node.historyUnavailable,true);
+  }
+  const elements=[];
+  const add=(_,tag,cls,text)=>{
+    const el={cls,text,style:{},setAttribute(key,value){this[key]=value;}};
+    elements.push(el);
+    return el;
+  };
+  map.render({},model(null),{add,openChapter:13});
+  assert.equal(elements.find(e=>e.cls==='mm-topic-state').text,'Unavailable');
+  assert.match(elements.find(e=>e.cls==='mm-topic')['aria-label'],/history unavailable/);
+  assert.match(elements.find(e=>e.cls==='mm-track'&&e['aria-label'].startsWith('Ch 13 '))['aria-label'],
+    /history unavailable/);
+});
+
+test('school Today thumbnail keeps its card against the button reset',()=>{
+  // .sp-today button (0-1-1) strips border/background/padding; the
+  // thumbnail rule must match that specificity and load after it, or
+  // the school Today card renders as bare clipped text (guest is fine).
+  const css=fs.readFileSync('web/school-ui/mastery-map.css','utf8');
+  assert.match(css,/button\.mm-thumb\{[^}]*border:1px solid/);
+  const html=fs.readFileSync('web/school.html','utf8');
+  assert.ok(html.includes('study-plan.css')&&html.includes('mastery-map.css'));
+  assert.ok(html.indexOf('study-plan.css')<html.indexOf('mastery-map.css'));
+});

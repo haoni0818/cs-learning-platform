@@ -1,0 +1,110 @@
+'use strict';
+
+// Patrol 2026-12-30 20:25 regressions (JS): full-width teacher search,
+// missed-answer rewrite guard, invalid-date guards, empty/malformed
+// relay/parts/daily/card-trail data, paper-filter fallback, mastery-map
+// aria-expanded, invite close focus restore, quick-search focus ring,
+// dead CSS removal.
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const {readFileSync} = require('node:fs');
+const path = require('node:path');
+
+const school = name => readFileSync(path.join(__dirname, '../web/school-ui/' + name), 'utf8');
+const extract = (src, start, end) => {
+  const i = src.indexOf(start); assert.ok(i >= 0, start);
+  const j = src.indexOf(end, i); assert.ok(j > i, end);
+  return src.slice(i, j + end.length);
+};
+
+test('teacher skill search folds full-width queries instead of matching everything', () => {
+  const src = school('daily-brief.js');
+  const words = eval(extract(src, 'function words(value){', '\n  }') + ';words');
+  assert.deepEqual(words('ＦＩＦＯ'), ['fifo']);
+  assert.deepEqual(words('ｃｈａｐｔｅｒ １'), ['chapter1']);
+  assert.deepEqual(words('FIFO'), ['fifo']);
+});
+
+test('missed-answer guard folds rewrites the server would judge identically', () => {
+  const src = school('chapter-run.js');
+  const fold = eval(extract(src, 'const fold=v=>{', 'return s;};') + ';fold');
+  for (const [a, b] of [['FF', 'ff'], ['FF', 'ＦＦ'], ['0xFF', 'ff'], ['1010', '0b10 10'],
+                        ['42', '+042'], ['42', '42.0'], ['-7', '−07'], ['0', '-0'], ['1,000', '1000']])
+    assert.equal(fold(a), fold(b), a + ' vs ' + b);
+  assert.notEqual(fold('FF'), fold('FE'));
+  assert.match(src, /fold\(answer\.value\)===missed/);
+  assert.match(src, /missed=fold\(value\)/);
+});
+
+test('progress date label survives missing or malformed next_on', () => {
+  const src = school('progress.js');
+  const calendar = new Intl.DateTimeFormat('en-GB', {day: 'numeric', month: 'short', timeZone: 'UTC'});
+  const date = eval(extract(src, 'const date=d=>{', "};") + ';date');
+  assert.equal(date(null), '—');
+  assert.equal(date('2026-13-40'), '—');
+  assert.equal(date('2026-12-30'), '30 Dec');
+});
+
+test('class relay guards empty topics, cardless lesson and unknown catalogue topic', () => {
+  const src = school('class-relay.js');
+  assert.match(src, /lesson\?\.cards\?\.some/);
+  assert.match(src, /topics\.length\?\['warm',topics\[pick%topics\.length\]\.topic\]:\['warm',null\]/);
+  assert.match(src, /if\(topic\) \{ const b=button/);
+  assert.match(src, /item\?\.label\|\|window\.CardStudio\.label\(x\.topic\)/);
+  assert.match(src, /if\(item\?\.prompt\)/);
+});
+
+test('parts cards survive missing focus and zero max_marks', () => {
+  const parts = school('parts.js');
+  assert.match(parts, /\(p\.focus\|\|''\)\.split/);
+  assert.match(parts, /Math\.max\(1,a\.max_marks\)/);
+  assert.match(parts, /Math\.min\(Math\.max\(0,p\.max_marks\|\|0\),16\)/);
+  assert.match(school('study-map.js'), /\(p\.focus\|\|''\)\.split/);
+});
+
+test('daily card survives completed past the last step and missing stem', () => {
+  const src = school('daily.js');
+  assert.match(src, /const done=path\.finished\|\|!now;/);
+  assert.match(src, /const stem=step\.stem\|\|step\.prompt\|\|'';/);
+});
+
+test('invite expiry and recall dates never print Invalid Date; close restores focus', () => {
+  const accounts = school('accounts.js');
+  assert.match(accounts, /Number\.isNaN\(expiry\.getTime\(\)\)\?'Expiry unavailable':/);
+  assert.match(accounts, /panel\.remove\(\);trigger\?\.focus\(\{preventScroll:true\}\)/);
+  assert.match(accounts, /invitation\(container,result,command\)/);
+  assert.match(school('recall.js'), /if\(Number\.isNaN\(diff\)\)return '—';/);
+});
+
+test('card trail hero survives missing next track and unknown kind', () => {
+  const src = school('card-trail.js');
+  assert.match(src, /\|\|\{kind:'done',count:0,reason:''\}/);
+  assert.match(src, /tags\[n\.kind\]\|\|'Next set'/);
+  assert.match(src, /verbs\[n\.kind\]\|\|'Start'/);
+  assert.match(src, /const next=!!preferred&&/);
+});
+
+test('paper filter section label fallback can actually trigger', () => {
+  assert.match(school('paper-filter.js'),
+    /label: s\.code \+ ' · ' \+ \(DATA\.section_names\[s\.code\] \|\| s\.name\)/);
+});
+
+test('mastery map chapter toggle exposes aria-expanded and aria-controls', () => {
+  const src = school('mastery-map.js');
+  assert.match(src, /label\?\.setAttribute\('aria-expanded','false'\)/);
+  assert.match(src, /topics\.id='mm-topics-'\+entry\.chapter;/);
+  assert.match(src, /label\?\.setAttribute\('aria-expanded','true'\);\n\s+label\?\.setAttribute\('aria-controls',topics\.id\);/);
+});
+
+test('quick search field shows a keyboard focus indicator', () => {
+  assert.match(school('studio.css'), /\.quick-field:focus-within\{box-shadow:inset 0 -2px #0b6e4f\}/);
+});
+
+test('dead CSS selectors stay removed', () => {
+  for (const [file, dead] of [['chapter-run.css', /\.cr-road\{/], ['community.css', /cs-wide/],
+      ['creator.css', /cs-wide/], ['class-relay.css', /cs-wide/], ['peer-checkpoint.css', /cs-wide/],
+      ['study-map.css', /sm-full|sm-english/], ['study-plan.css', /sp-passed/],
+      ['studio.css', /\.bank-row/]])
+    assert.doesNotMatch(school(file), dead, file);
+});

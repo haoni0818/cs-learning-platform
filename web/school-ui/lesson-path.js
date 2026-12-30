@@ -30,6 +30,7 @@ window.LessonPath=(()=>{
       const progress=add(text,'div','lp-short-count');
       progress.setAttribute('role','progressbar');
       progress.setAttribute('aria-label','Skills reviewed today');
+      progress.setAttribute('aria-valuemin','0');
       progress.setAttribute('aria-valuenow',String(round.done));
       progress.setAttribute('aria-valuemax',String(round.goal));
       for(let n=0;n<round.goal;n++){

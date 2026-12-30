@@ -83,3 +83,4 @@
  .ls-header{grid-template-columns:24px minmax(0,1fr)}
  .ls-header .ls-card{grid-column:2}
 }
+@media(pointer:coarse){.ls-header select,.ls-reflect select{font-size:16px}}

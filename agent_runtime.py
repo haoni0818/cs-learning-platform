@@ -2,7 +2,7 @@
 No live API is used by default. Byte budgets are not tokenizer or billing quotas.
 """
 from __future__ import annotations
-import json, math, time, threading
+import json, math, sys, time, threading
 from collections import Counter, deque
 from dataclasses import dataclass
 
@@ -125,24 +125,47 @@ def bounded_payload(context, history, memory, build, kind, *, budget=18000):
 def _usage(usage):
     if not isinstance(usage,dict):return None
     i,o=usage.get('input_tokens'),usage.get('output_tokens')
-    if any(type(v) is not int or v<0 for v in (i,o)):return None
+    # Retain only integers that clients can read exactly from a JSON trace.
+    if any(type(v) is not int or not 0<=v<2**53 for v in (i,o)):return None
     details=usage.get('input_tokens_details');cached=details.get('cached_tokens') if isinstance(details,dict) else None
     if type(cached) is not int or not 0<=cached<=i:cached=None
     return {'input_tokens':i,'output_tokens':o,'cached_input_tokens':cached}
 
-def _cost(usage,prices):
-    if not usage or usage['cached_input_tokens'] is None or not prices:return None
-    i,o,c=(usage[k] for k in ('input_tokens','output_tokens','cached_input_tokens'))
-    return ((i-c)*prices['input']+c*prices['cached_input']+o*prices['output'])/1e6
+def _valid_prices(prices):
+    # Comparing directly avoids converting an unbounded integer to a float.
+    return isinstance(prices,dict) and all(
+        type(prices.get(key)) in (int,float) and 0<=prices[key]<=sys.float_info.max
+        for key in ('input','cached_input','output'))
 
-def _percentile(xs,p):return sorted(xs)[max(0,math.ceil(len(xs)*p)-1)] if xs else None
+def _cost(usage,prices):
+    if not usage or usage['cached_input_tokens'] is None or not _valid_prices(prices):return None
+    i,o,c=(usage[k] for k in ('input_tokens','output_tokens','cached_input_tokens'))
+    try:
+        total=(i-c)*prices['input']+c*prices['cached_input']+o*prices['output']
+        if not 0<=total<=sys.float_info.max:return None
+        cost=total/1e6
+    except OverflowError:
+        # A mixed integer/float sum can overflow before the range check.
+        return None
+    return None if total and cost==0 else cost
+
+def token_cost(usage,prices):
+    """Estimate USD from Responses usage and per-million rates, or None if unknown."""
+    return _cost(_usage(usage),prices)
+
+def _percentile(xs,p):
+    if type(p) not in (int,float) or not math.isfinite(p):return None
+    try:rows=sorted(v for v in xs if type(v) in (int,float) and math.isfinite(v))
+    except TypeError:return None
+    if not rows:return None
+    return rows[max(0,math.ceil(len(rows)*min(1,max(0,p)))-1)]
 
 class AgentRuntime:
     def __init__(self, *, lanes=None, window=600, queue_timeout=3, trace_limit=512, prices=None, retry_text=False):
         self.lanes=dict(DEFAULT_LANES if lanes is None else lanes)
         if set(self.lanes)!= {'text','live'} or not all(isinstance(x,Lane) for x in self.lanes.values()):raise ValueError('Both lanes required')
         if not 0<window<=3600 or not 0<queue_timeout<=30 or type(trace_limit) is not int or not 1<=trace_limit<=10000:raise ValueError('Invalid runtime bounds')
-        if prices is not None and (not isinstance(prices,dict) or set(prices)!= {'input','cached_input','output'} or any(type(v) not in (int,float) or not math.isfinite(v) or v<0 for v in prices.values())):raise ValueError('Invalid explicit USD rates')
+        if prices is not None and (not _valid_prices(prices) or len(prices)!=3):raise ValueError('Invalid explicit USD rates')
         self.window=window;self.queue_timeout=queue_timeout;self.prices=dict(prices) if prices is not None else None;self.retry_text=retry_text
         self.cv=threading.Condition();self.waiting={k:deque() for k in self.lanes};self.active=Counter();self.active_scopes=set();self.peak=Counter()
         self.reservations={k:deque() for k in self.lanes};self.traces=deque(maxlen=trace_limit);self.rejections=Counter();self.total=Counter()
@@ -193,10 +216,20 @@ class AgentRuntime:
         except Exception:
             raise GatewayError('Model service unavailable; no successful call confirmed') from None
         finally:
-            row={'kind':kind,'outcome':outcome,'attempts':attempts,'queue_ms':round(wait,3),'service_ms':round((time.monotonic()-started)*1000,3),'reserved_context_units':units*attempts,'usage':usage,'estimated_cost_usd':_cost(usage,self.prices) if kind=='text' and attempts==1 else None}
-            # Neither scope nor content, API key, provider error body or SDP is retained in traces.
-            with self.cv:
-                self.traces.append(row);self.total[(kind,outcome)]+=1;self.active[kind]-=1;self.active_scopes.remove(scope);self.cv.notify_all()
+            cost=None
+            try:
+                if kind=='text' and attempts==1:cost=_cost(usage,self.prices)
+            except Exception:
+                # Optional telemetry must never replace the provider result or error.
+                pass
+            finally:
+                with self.cv:
+                    self.active[kind]-=1;self.active_scopes.remove(scope);self.cv.notify_all()
+                    self.total[(kind,outcome)]+=1
+                    # Never retain scopes, content, keys, provider errors or SDP.
+                    self.traces.append({'kind':kind,'outcome':outcome,'attempts':attempts,
+                        'queue_ms':round(wait,3),'service_ms':round((time.monotonic()-started)*1000,3),
+                        'reserved_context_units':units*attempts,'usage':usage,'estimated_cost_usd':cost})
     def report(self):
         with self.cv:
             rows=list(self.traces);out={}

@@ -409,7 +409,7 @@ window.Community=(()=>{
   }
   function meter(p,value,max){
     const m=node(p,'progress','co-meter');m.max=max||1;m.value=value;
-    m.setAttribute('aria-label',value+' / '+max);
+    m.setAttribute('aria-label','XP today · '+value+' / '+max);
   }
   function titleLine(p,label,sub){
     const line=box(p,'co-line');node(line,'h2','',label);
@@ -433,7 +433,7 @@ window.Community=(()=>{
     node(link,'strong','',d.reputation);node(link,'span','','Contribution points');icon(link,'chevron-right');
     link.setAttribute('aria-label','View my posts and contributions, '+d.reputation+' points');
   }
-  function reviewDate(iso){return new Date(iso.slice(0,10)+'T00:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'});}
+  function reviewDate(iso){if(typeof iso!=='string')return '—';const d=new Date(iso.slice(0,10)+'T00:00:00Z');return Number.isNaN(d.getTime())?'—':d.toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'});}
   function library(d,g){
     const lead=box(pane,'co-lead');
     window.CardTrail.hero(lead,g,openCards);
@@ -1300,7 +1300,9 @@ window.Community=(()=>{
     dialog.onkeydown=e=>{
       if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||!submit||e.target.closest('.co-example'))return;
       if(e.code==='Space'&&e.target.classList.contains('co-flip')){e.preventDefault();flip();}
-      if(!front&&['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();submit(e.key==='ArrowRight');}
+      // Arrow rating only from the card face or rating buttons: on
+      // Save/Helpful/Close an arrow key must not write a review.
+      if(!front&&['ArrowLeft','ArrowRight'].includes(e.key)&&e.target.closest('.co-flip,.co-again,.co-know')){e.preventDefault();submit(e.key==='ArrowRight');}
     };
     draw('');
   }

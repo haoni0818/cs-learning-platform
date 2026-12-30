@@ -13,6 +13,18 @@
 }
 #student-login .eyebrow { font-size: 11px; letter-spacing: .11em; font-weight: 650; }
 #login-title { margin: 5px 0 18px; font-size: 25px; }
+#workspace-retry {
+  margin: auto;
+  width: min(25rem, 92vw);
+  padding: 1.5rem;
+  border: 1px solid #dee7e0;
+  border-radius: 20px;
+  color: #183b36;
+}
+#workspace-retry::backdrop { background: rgb(17 40 37 / 50%); }
+#workspace-retry h2 { font-size: 1.2rem; margin: 0 0 .5rem; }
+#workspace-retry p { line-height: 1.5; margin: 0 0 1.25rem; }
+#workspace-retry button { min-height: 44px; margin-inline-end: .5rem; }
 .account-tabs {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -40,7 +52,7 @@
 .account-field label { font-size: 14px; font-weight: 550; }
 .account-field small { display: block; margin-top: 5px; color: #536761; font-size: 12.5px; }
 #student-login .form-control { padding-inline: 13px; font-size: 16px; }
-#student-login .form-control::placeholder { color: #788883; font-size: 14px; }
+#student-login .form-control::placeholder { color: #61746c; font-size: 14px; }
 #student-login .login-help { font-size: 13px; color: #566962; margin-top: 17px; }
 #account-submit { font-size: 15px; gap: 9px; }
 #legacy-access { border-top: 1px solid var(--line); margin-top: 20px; padding-top: 15px; }
