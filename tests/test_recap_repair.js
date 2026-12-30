@@ -172,6 +172,17 @@ test('mixed practice and optional review can fix an exact miss in place across b
   }
 });
 
+test('a practice correction cannot open a solution for a pending check',()=>{
+  const {get,all,profile,open,unchanged}=fixture('extra');
+  get('dialog').close();
+  profile.sessions['skills-4']={day:42,ids:[18],pos:0,item:12,results:[]};
+  open();
+  assert.equal(get('form'),undefined);
+  assert.equal(get('.recap-solution'),undefined);
+  assert.ok(all('button').some(b=>b.textContent==='Continue practice'));
+  unchanged();
+});
+
 test('foreign codes fall back safely and item-specific checks retain precedence',()=>{
   const fallback=fixture('daily','other');
   assert.equal(fallback.get('.repair-prompt').textContent,'General');

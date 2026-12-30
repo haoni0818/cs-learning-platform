@@ -108,9 +108,11 @@ test('a short correction round mixes recent exact misses across dates, without c
 test('a correction never offers a live question or a stale homework follow-up',()=>{
   const study=readFileSync(path.join(__dirname,'../deploy/vercel/study.js'),'utf8');
   const state={skillMisses:{1:[{index:0,via:1,corrected:false},{index:1,via:5,corrected:false}]},
-    sessions:{daily:{pos:0,ids:[0,1],item:0,results:[],variants:{1:1}}}};
-  const pending=vm.runInNewContext(study.slice(study.indexOf('  function pendingCorrection('),
-    study.indexOf('  function openWeek('))+'\npendingCorrection',{state,
+    sessions:{daily:{day:20,pos:0,ids:[0,1],item:0,results:[],variants:{1:1}}}};
+  const helper=study.slice(study.indexOf('  function heldPrompt('),study.indexOf('  function pendingPrompt('));
+  const pending=vm.runInNewContext(helper+study.slice(study.indexOf('  function pendingCorrection('),
+    study.indexOf('  function openWeek('))+'\npendingCorrection',{state,day:()=>20,
+    skillFor:id=>({items:[{prompt:'Q'+id},{prompt:'Another '+id},{prompt:'  Q'+id}]}),
     reviewFor:id=>id==='hw'?{misses:[{index:0,corrected:false}]}:undefined});
   assert.equal(pending(1,0),true);
   assert.equal(pending(1,1),false);
@@ -118,9 +120,16 @@ test('a correction never offers a live question or a stale homework follow-up',(
   assert.equal(pending(1,1),false);
   assert.equal(pending('old',0),false);
   assert.equal(pending('hw',0),true);
-  state.sessions.daily={pos:0,ids:[1],item:0,results:[]};
+  state.sessions.daily={day:20,pos:0,ids:[1],item:0,results:[]};
   assert.equal(pending(1,0),false);
   assert.equal(pending(1,1),true);
+  state.sessions.daily.item=2;
+  assert.equal(pending(1,0),false);
+  state.sessions={};
+  state.reviews={1:{due:19,paused:{day:20,index:2}}};
+  assert.equal(pending(1,0),false);
+  state.reviews[1].paused.day=19;
+  assert.equal(pending(1,0),true);
   state.skillMisses[1][1].corrected=true;
   assert.equal(pending(1,1),false);
 });

@@ -30,6 +30,23 @@ test('challenge and saved links protect the exact item, including an equivalent 
   assert.equal(find({cards:active({cards:true})}),undefined);
   assert.equal(find({'skills-1':active({day:day-1})}),'skills-1');
 });
+test('switching rows keeps an equivalent question with its paused review until checked or expired',()=>{
+  const pin={day,index:0},state={sessions:{single:active({ids:[3]})},reviews:{4:{due:day-1,paused:pin}}};
+  const calls=[];
+  const pending=vm.runInNewContext(block+'\npendingPrompt',{state,day:()=>day,skillFor:lookup,
+    location:{hash:'#saved'},document:{querySelector:()=>null},reviewFor:()=>({status:'due'}),
+    home:()=>false,rebuildSession:(...args)=>calls.push(JSON.stringify(args))});
+  const ref={id:4,index:1},link=pending(ref);
+  assert.equal(link.label,'Continue review');
+  assert.equal(pending({id:4,index:3}),undefined);
+  link.go();
+  assert.deepEqual(calls,[JSON.stringify(['single',[4],'Mistake review',[4]])]);
+  state.reviews[4].paused={...pin};
+  assert.equal(link.go(),false);
+  state.reviews[4].paused.day--;
+  assert.equal(pending(ref),undefined);
+  assert.equal(calls.length,1);
+});
 test('a pinned future question stays private before and after checking the previous answer',()=>{
   const daily=active({ids:[0,4,2],variants:{4:0}});
   assert.equal(find({daily}),'daily');

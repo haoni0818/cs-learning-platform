@@ -306,16 +306,7 @@
     const entries=Number.isInteger(id)?state.skillMisses?.[id]:reviewFor(id)?.misses;
     const miss=Array.isArray(entries)&&entries.find(m=>m?.index===index);
     if(!miss||miss.corrected!==false||Number.isInteger(id)&&!(miss.via&1))return false;
-    // Do not reveal a prompt currently being attempted in another lesson.
-    const pin=state.reviews?.[id]?.paused;
-    if(pin?.index===index&&pin.day===day())return false;
-    return !Object.values(state.sessions).some(run=>{
-      if(!run||run.cards||!Array.isArray(run.ids))return false;
-      const pos=run.ids.indexOf(id);
-      if(pos<0||pos<(run.results?.length??0))return false;
-      return pos===run.pos&&run.item===index||run.variants?.[id]===index||
-        run.quick?.id===id&&run.quick.index===index;
-    });
+    return !heldPrompt(state.sessions,{id,index},day(),skillFor,true,state.reviews);
   }
   function openWeek(){
     const today=day();
@@ -2248,7 +2239,7 @@
   }
   // Match only a concrete question. A skill can have many unrelated examples.
   // A later pinned item is protected even while the preceding feedback is open.
-  function heldPrompt(sessions,ref,today,lookup,includeOptional=false){
+  function heldPrompt(sessions,ref,today,lookup,includeOptional=false,reviews){
     const item=lookup(ref.id)?.items[ref.index];
     if(!item||!Number.isInteger(ref.index))return;
     const normal=text=>typeof text!=='string'?'':/[\r\n]/.test(text)?
@@ -2276,24 +2267,41 @@
         if(!best||rank<best.rank)best={key,pos,rank,run};
       }
     }
+    // A second Mistakes row reuses the single slot. The first unfinished
+    // check still owns its prompt and the draft in this tab.
+    if(reviews&&(!best||best.rank>=4)){
+      for(const [key,row] of Object.entries(reviews)){
+        const pin=row?.paused,id=Number(key);
+        if(pin?.day!==today||!Number.isInteger(id)||!Number.isInteger(row.due)||row.due>today)continue;
+        if(matches(id,pin.index))return {key:'paused',id,pos:0,run:pin};
+      }
+    }
     return best;
   }
   function pendingPrompt(ref,includeOptional=false){
     const owner=state,today=day();
-    const match=heldPrompt(state.sessions,ref,today,skillFor,includeOptional);
+    const find=()=>heldPrompt(state.sessions,ref,today,skillFor,includeOptional,state.reviews);
+    const match=find();
     if(!match)return;
-    const {key,pos,run}=match;
+    const {key,pos,run,id}=match;
     const name=key==='daily'?(run.ids.length===3?'Daily three':'Daily practice'):
-      key==='scheduled'||key==='single'?'review':'practice';
-    return {label:'Continue '+name,note:'Question '+(pos+1)+' of '+run.ids.length+' in your '+name+'.',
+      key==='scheduled'||key==='single'||key==='paused'?'review':'practice';
+    const note=key==='paused'?'You paused this question in Mistakes.':
+      'Question '+(pos+1)+' of '+run.ids.length+' in your '+name+'.';
+    return {label:'Continue '+name,note,
       go:()=>{
         document.querySelector('dialog.week-insight[open]')?.close();
         if(location.hash.startsWith('#challenge')){
           try{history.replaceState(history.state,'','#today');}catch{}
           mode='skills';
         }
-        if(state!==owner||today!==day()||state.sessions[key]!==run||
-            heldPrompt(state.sessions,ref,today,skillFor,includeOptional)?.key!==key)return home();
+        if(state!==owner||today!==day())return home();
+        const live=find();
+        if(live?.key!==key||live.run!==run||live.id!==id)return home();
+        if(key==='paused'){
+          if(reviewFor(id)?.status!=='due')return home();
+          return rebuildSession('single',[id],'Mistake review',[id]);
+        }
         return start(key);
       }};
   }
@@ -3506,6 +3514,7 @@
           if(!valid())return;
           window.GoalRecap.open({
             date:'Practice · Q'+row.number,practice:true,focus:'fix',rows:[row],
+            pending:r=>pendingPrompt(r),
             terms,check,corrected,marks:marks(),draft:retryDraft(round.day),
             backLabel:'Back to results',closed:refresh,quickCheck:recapCheck,
             record:(r,right,code)=>valid()&&saveCorrection(r,right,code,round.optional?4:2)
