@@ -49,9 +49,9 @@ window.ConceptBook=(()=>{
   function quotation(host,row){
     if(!row.quote)return;
     const excerpt=el(host,'span','cb-quote');
-    if(row.before)el(excerpt,'span','',row.before+' ');
+    if(row.before)el(excerpt,'span','',row.before+(/[(\[“‘]$/.test(row.before)?'':' '));
     el(excerpt,'mark','',row.quote);
-    if(row.after)el(excerpt,'span','',' '+row.after);
+    if(row.after)el(excerpt,'span','',(/^[,.;:!?)\]”’]/.test(row.after)?'':' ')+row.after);
   }
   // Render only the original image, never the student's annotations. A
   // previous region-only note is still recoverable from its old coordinates.
@@ -204,6 +204,27 @@ window.ConceptBook=(()=>{
     const root=target.closest(sources);
     if(root&&(app.contains(root)||root.closest('dialog[open].recall-panel,dialog[open].p3-round')))return root;
   }
+  // Keep a short question readable even if inline glossary buttons split
+  // its text. Never expand the range into controls, hidden text or answers.
+  function context(root,range){
+    let before=range.startContainer.nodeType===3?range.startContainer.data.slice(0,range.startOffset):'';
+    let after=range.endContainer.nodeType===3?range.endContainer.data.slice(range.endOffset):'';
+    if(root.matches('.cc-question,.question>h2,.original-miss>p,.network-tip')&&
+        !root.querySelector(block+',pre,code,br,.term-help-note')){
+      const side=range.cloneRange();
+      side.selectNodeContents(root);
+      side.setEnd(range.startContainer,range.startOffset);
+      before=side.toString();
+      side.selectNodeContents(root);
+      side.setStart(range.endContainer,range.endOffset);
+      after=side.toString();
+    }
+    if(sensitive(before+range.toString()+after))return {};
+    before=clean(before);after=clean(after);
+    if(before.length>160)before='… '+before.slice(-159).replace(/^\S*\s?/,'');
+    if(after.length>160)after=after.slice(0,159).replace(/\s?\S*$/,'')+' …';
+    return {before:before.trim(),after:after.trim()};
+  }
   function selection(){
     if(dialog)return;
     const s=getSelection();
@@ -222,12 +243,11 @@ window.ConceptBook=(()=>{
     hide();
     const old=rows.find(x=>!x.paper&&x.term.toLowerCase()===term.toLowerCase());
     const chip=action(root.closest('dialog[open]')||document.body,old?'Edit concept':'Save concept',()=>{
-      if(key()!==id||!root.isConnected)return hide();
+      if(key()!==id||!root.isConnected||approved(r.startContainer)!==root||
+          approved(r.endContainer)!==root||clean(r.toString())!==term)return hide();
+      const row=old||{term,quote:term,...context(root,r)};
       s.removeAllRanges();
-      const context=(node,start,end)=>node.nodeType===3?clean(node.data.slice(start,end)):'';
-      const before=context(r.startContainer,Math.max(0,r.startOffset-60),r.startOffset);
-      const after=context(r.endContainer,r.endOffset,r.endOffset+60);
-      edit(old||{term,quote:term,...(!sensitive(before+after)?{before,after}:{})});
+      edit(row);
     },'cb-ui cb-popup');
     popup=chip;
     chip.onpointerdown=e=>e.preventDefault();
