@@ -11,20 +11,12 @@ window.WeeklyDaily=(()=>{
     // AS Chapter 10 uses course key 11. Key 3 belongs to A Level.
     return planned?[1,10].includes(planned.chapter):[1,11].includes(state.chapter||1);
   }
-  // Only complete Daily first attempts on later Shanghai dates count.
   // A stack and a queue can share a skill number. Match the variant too.
   // Count at most one example per day and reset on a miss or assistance.
-  function evidence(course,key,state,after,today){
-    if(!Number.isSafeInteger(after)||after<0||!Number.isSafeInteger(today)||today<=after||
-        today-after>7||!Array.isArray(state?.days))return null;
-    const groups=bank.targets(course,key);
-    if(!groups.length)return null;
+  function summarise(rounds,groups){
     const independent=new Set();
     let report={status:'none',day:null};
-    for(let day=after+1;day<=today;day++){
-      if(!state.days.includes(day))continue;
-      const rows=state.logs?.[day];
-      if(!window.PaperFocus.complete(rows))return null;
+    for(const {day,rows} of rounds){
       const matches=rows.filter(r=>groups.some(g=>g.id===r.id&&g.indices.includes(r.index)));
       if(!matches.length)continue;
       const status=matches.some(r=>!r.correct)?'miss':
@@ -36,6 +28,44 @@ window.WeeklyDaily=(()=>{
       report={day,status:independent.size>=2?'retained':status};
     }
     return report;
+  }
+  // Only complete Daily first attempts on later Shanghai dates count.
+  function followUp(course,key,state,after,today){
+    if(!Number.isSafeInteger(after)||after<0||!Number.isSafeInteger(today)||today<=after||
+        today-after>7||!Array.isArray(state?.days))return null;
+    const groups=bank.targets(course,key);
+    if(!groups.length)return null;
+    const rounds=[],gaps=new Map();
+    const operation=course==='g12'&&window.GuestNetworks?.programmingOperation;
+    for(let day=after+1;day<=today;day++){
+      if(!state.days.includes(day))continue;
+      const rows=state.logs?.[day];
+      if(!window.PaperFocus.complete(rows))return null;
+      rounds.push({day,rows});
+      if(!operation)continue;
+      // A setter task covers several operations. Once a boundary check
+      // needs help, tracing a call cannot repair it. Only narrow a mixed
+      // target when the installed bank identifies parallel examples.
+      for(const {id,index,correct,hintUsed} of rows){
+        if(correct&&hintUsed!==true)continue;
+        const group=groups.find(g=>g.id===id&&g.indices.includes(index));
+        if(!group)continue;
+        const op=operation(id,index);
+        if(!Number.isInteger(op))continue;
+        const indices=group.indices.filter(i=>operation(id,i)===op);
+        if(indices.length>1&&indices.length<group.indices.length)gaps.set(id+'/'+op,[{id,indices}]);
+      }
+    }
+    // Keep separate misses open until each has two independent examples.
+    // A new gap takes priority over a delayed second check.
+    const open=Array.from(gaps.values(),subset=>({groups:subset,report:summarise(rounds,subset)}))
+      .filter(({report})=>report.status!=='retained');
+    open.sort((a,b)=>Number(a.report.status==='independent')-Number(b.report.status==='independent')||
+      b.report.day-a.report.day);
+    return open[0]??{groups,report:summarise(rounds,groups)};
+  }
+  function evidence(course,key,state,after,today){
+    return followUp(course,key,state,after,today)?.report??null;
   }
   // A teacher can return old work after the learner has already improved.
   // Require a newer submission and a dated, completed set of independent
@@ -111,15 +141,15 @@ window.WeeklyDaily=(()=>{
     // Week 1. Give an unchecked gap or a later miss the first available slot.
     const ready=[];
     for(const row of fresh){
-      const report=evidence(course,row.key,state,row.returnedDay,today);
+      const {report,groups}=followUp(course,row.key,state,row.returnedDay,today)??{};
       if(!report||report.status==='retained'||report.day===today-1||
           report.status==='independent'&&today-report.day<3)continue;
-      ready.push({row,recheck:report.status==='independent'});
+      ready.push({row,groups,recheck:report.status==='independent'});
     }
     ready.sort((a,b)=>Number(a.recheck)-Number(b.recheck));
     let confirmation=null;
-    for(const {row} of ready){
-      for(const {id,indices} of bank.targets(course,row.key)){
+    for(const {row,groups} of ready){
+      for(const {id,indices} of groups){
         const items=topics[topic(id)]?.skills[id%4]?.items;
         if(!items||!free(id)||!net.inChapter(scope,topic(id))||
             state.reviews?.[id]?.due!=null||
