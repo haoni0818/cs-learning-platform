@@ -2922,7 +2922,11 @@
     state=fresh();read();home();
   });
   document.addEventListener('visibilitychange',()=>{
-    if(topics&&!previewOnly&&!document.hidden&&!inActivity()&&!document.querySelector('dialog[open]')){
+    if(!topics||previewOnly||document.hidden)return;
+    // Results keep the lesson mounted. Retire yesterday's receipt in place
+    // without discarding a rating or comment after Shanghai midnight.
+    if(session&&session.day!==day()&&app.querySelector('.end .week-receipt'))return window.WeeklyGoal?.refresh();
+    if(!inActivity()&&!document.querySelector('dialog[open]')){
       if(renderedDay!==day())home();
       else{refreshPapers?.();refreshWeeks?.(true);window.WeeklyGoal?.refresh();}
     }
