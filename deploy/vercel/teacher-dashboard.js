@@ -551,15 +551,40 @@ window.TeacherDashboard=(()=>{
     }
     hint(card,'Reported today in Shanghai. Unsynced practice may be missing.');
   }
+  // TopicBoard accepts only a public catalogue ID. The aggregate and its
+  // denominators stay on the teacher page, even in the projection URL.
+  function sharedTopics(m){
+    if(person||m.today!==M.today()||!m.shared)return [];
+    const bank=window.TopicCatalog?.[course];
+    if(!Array.isArray(bank))return [];
+    return (m.topics||[]).filter(t=>t.course===course&&/^[a-z]+$/.test(t.id)&&
+      bank.some(b=>b.id===t.id&&b.name===t.name));
+  }
+  function projectTopic(host,t,label=t.name){
+    const link=add(host,'a','td-link',label+' ↗');
+    link.href='./?v=99#topic/'+t.id;
+    link.target='_blank';link.rel='noopener noreferrer';
+    link.setAttribute('aria-label','Project warm-up · '+t.name);
+  }
   function performance(host,m){
     if(!m.shared)return goals(host,m);
-    const card=section(host,'Topic performance','Topics',()=>go('topics'));
+    const card=section(host,'Topic performance',page==='topics'?null:'Topics',()=>go('topics'));
     const key=add(card,'div','td-legend');
     legend(key,'green','First try');legend(key,'violet','After correction');
     plot(card,m.trend.map(r=>({
       name:asDate(r.day),value:r.total?100*r.first/r.total:null,extra:r.total?100*r.corrected/r.total:null,
       note:r.total?r.first+' first try, '+r.corrected+' corrected, '+r.retry+' missed':'No reports'
     })),'topics');
+    const topics=sharedTopics(m);
+    const focus=topics.find(t=>t.retry>=2)||topics.find(t=>t.retry===0&&t.corrected>=2);
+    if(focus){
+      const row=add(card,'div','td-row td-measure td-warmup');
+      const detail=add(row,'div');
+      add(detail,'strong','',(focus.retry?'':'Recheck · ')+focus.name);
+      add(detail,'div','td-quiet',focus.retry?focus.retry+' of '+focus.total+' still missed':
+        focus.corrected+' of '+focus.total+' corrected');
+      projectTopic(row,focus,'Project warm-up');
+    }
     hint(card,'7 days · Latest voluntary result per student and topic. Missing days have no reports.');
   }
   function table(host,heads){
@@ -696,11 +721,13 @@ window.TeacherDashboard=(()=>{
   }
   function topicList(m){
     const card=section(reports,'Topics to revisit');
-    if(!m.topics?.length)return hint(card,m.topics?'No shared results in the last seven days.':'Topic reports unavailable.');
+    const topics=sharedTopics(m);
+    if(!topics.length)return hint(card,m.topics?.length===0?'No shared results in the last seven days.':'Topic reports unavailable.');
     const body=table(card,['Topic','First try','Corrected','Still missed','First-try rate']);
-    for(const t of m.topics){
+    for(const t of topics){
       const row=add(body,'tr');
-      add(row,'th','',t.name).scope='row';
+      const name=add(row,'th');name.scope='row';
+      projectTopic(name,t);
       for(const key of ['first','corrected','retry'])add(row,'td',key==='retry'&&t.retry?'td-pending':'',t[key]);
       add(row,'td','td-num',pct(100*t.first/t.total));
     }
