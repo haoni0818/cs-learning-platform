@@ -141,6 +141,15 @@ def build(out, config, *, school_marking=False, compact=False):
                                            'href="./#class-park"').encode())
     html = index.read_text('utf-8')
     client = (site / 'study.js').read_text('utf-8')
+    # Profile handlers register before the asynchronous bank arrives.
+    # Opening one early could read a directory without a valid namespace.
+    html = build_pages._replace(html, 'id="profile" aria-haspopup', 'id="profile" hidden disabled aria-haspopup')
+    html = build_pages._replace(html, 'id="storage">', 'id="storage" hidden>')
+    styles += '\n#profile[hidden],#storage[hidden]{display:none}\n'
+    client = build_pages._replace(client, 'persistent=local.open(key);', """
+        const profileButton=document.getElementById('profile');
+        profileButton.hidden=profileButton.disabled=storage.hidden=false;
+        persistent=local.open(key);""")
     original = re.search(r'recall\.js\?v=([a-f0-9]{12})', html)[1]
     html = build_pages._replace(html, "connect-src 'self'", "img-src 'self' data:; connect-src 'self' " + CONNECT)
     html = build_pages._replace(html, '<script src="./study.js',
