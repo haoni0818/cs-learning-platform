@@ -80,6 +80,104 @@ call site is added. The correction-funnel definitions above are an
 aggregate approximation (starts/opens per week, not per student) and
 should be confirmed in the privacy review before enabling.
 
+## Teacher time (marking-time metering, Phase 1)
+
+Purpose: answer "does this save teacher time?" with aggregate evidence,
+not impressions. **Collection is off by default** (same switches as
+above) and must stay off until Aaron and the teacher/school privacy
+review approve the definition below. Nothing measures or sends today:
+the event, aggregation and teacher-authenticated ingest exist, but
+`review.js` has no timing call site yet.
+
+### What is timed
+
+One event per published mark + feedback for one submission in the
+marking queue (`PUT /v1/teacher/reviews/{attempt_id}` succeeding):
+
+| Field | Values |
+|---|---|
+| `mode` | `ai_assisted` (an AI draft mark/feedback was shown for review) or `teacher_only` (marked from the mark scheme, incl. no-AI-consent submissions) |
+| `seconds` | active marking duration, stored only as a bucket: `0-30s`, `30-60s`, `1-2m`, `2-5m`, `5-10m`, `10-30m` |
+
+Proposed start/stop definition for the future `review.js` wiring
+(**待 Aaron 确认**): start when a submission is first opened in the
+queue; accumulate only while its card is the selected, visible one;
+stop on successful publish. Discard (send nothing) when the teacher
+abandons the submission, the answer changes under them (409), or
+accumulated time exceeds 30 minutes — that is an interruption, not
+marking. Idle handling (e.g. pausing after 2 minutes without input or
+focus) is part of the same decision; without it, durations overstate
+marking time and only week-to-week comparisons under the same
+definition are meaningful.
+
+Not timed: browsing the queue or verification list, lesson
+preparation, feedback-check follow-up, or any student-side activity.
+Those need their own definitions before anyone measures them.
+
+### Aggregation, suppression, no ranking
+
+- Events fold immediately into the same weekly counters as everything
+  else (`teacher_time:<mode>:<bucket>`); raw events and raw seconds are
+  never stored. `metrics.aggregate_teacher_time()` is the pure,
+  testable definition; the dashboard row carries it as `teacher_time`.
+- Per ISO week, overall and by `mode`: sample count, median duration
+  bucket, approximate minutes per submission and approximate total
+  minutes. Totals/means use bucket midpoints, so they are estimates —
+  quote them as "about X minutes per submission", never as exact.
+- **Small-sample suppression is stricter than the student metrics:**
+  below 10 submissions in a week (overall or per mode) every figure,
+  including the sample count, is suppressed. A small week can be one
+  teacher's work. If either mode has fewer than 10 samples, both mode
+  summaries stay hidden so the total cannot reveal the smaller group
+  by subtraction. The threshold is a proposal for the privacy review.
+- No teacher, student, class or question identifier is accepted (the
+  validator rejects them, like every other event), so **there is no
+  per-teacher figure and no ranking to produce**. There is also no
+  per-class split within a tenant. The authenticated tenant determines
+  which roster's counters a teacher can access. A client cannot choose
+  the roster. Keep collection off if one tenant spans classes with
+  separate access permissions.
+- Honest limit: in a one-teacher subject the weekly aggregate *is*
+  that teacher's marking time, however it is labelled. This data is
+  for judging whether the workflow saves time, agreed with the
+  teacher — never for appraisal or comparison between teachers.
+
+### Transport and retention
+
+- Teacher events use `POST /v1/teacher/metrics/teacher-time`
+  (teacher-authenticated, so students cannot spoof them; identity
+  authorises only and is never stored). They are deliberately **not**
+  in the student event allowlist. The client helper is
+  `CSMetrics.teacherReviewTime(mode, seconds)` in
+  `web/school-ui/metrics.js`, behind the same default-off
+  `window.CS_METRICS_ENABLED` switch.
+- Retention follows the counters rule below: at most 13 months, then
+  delete the counters file. Same audience: teachers via
+  `GET /v1/teacher/metrics`, plus whoever holds the counters file.
+
+### Reading the result honestly
+
+Compare like with like: minutes per submission by mode across weeks
+with a similar mix of question types and class sizes, ideally a
+baseline week before a workflow change and the same measure after.
+`ai_assisted` submissions may differ systematically from
+`teacher_only` ones (consent, difficulty), so a mode gap alone does
+not prove the AI draft caused the saving.
+
+### 待 Aaron / 隐私评审确认 (before any enabling)
+
+1. Start/stop/idle definition above, and whether timing starts on
+   opening a submission or on first edit.
+2. The 10-submission suppression threshold and who may see the weekly
+   aggregate in a one-teacher subject.
+3. Whether a per-class split is ever wanted, given the identification
+   risk, or weekly school-level only is the permanent grain.
+4. Baseline week for the before/after comparison, and which workflow
+   change the first comparison is about.
+5. Confirm server/proxy logs do not retain request bodies for
+   `/v1/teacher/metrics/teacher-time` (bodies carry no identity, but
+   keep the habit).
+
 ## How it is stored and shown
 
 - Events are folded immediately into **weekly aggregate counters**; raw
@@ -98,9 +196,14 @@ should be confirmed in the privacy review before enabling.
 
 ## Switches, retention, export, deletion
 
-- Server: `CS_METRICS_ENABLED=1` enables ingest; unset/`0` records nothing.
-  `CS_METRICS_STORE=/path/counters.json` persists counters (otherwise
-  in-memory only, lost on restart).
+- `CS_METRICS_ENABLED=1` enables recording and reports on the server.
+  When disabled the report returns no weeks and no events are recorded.
+  `CS_METRICS_STORE=/path/counters.json` places separate files under
+  `/path/counters.json.d/`. Each filename is a SHA-256 digest of the
+  authenticated tenant key. Limit access to that directory. Existing
+  unscoped files stay untouched and are never imported automatically.
+  Without a path, each tenant has in-memory counters until restart.
+  Both stores assume a single server process.
 - Client: `window.CS_METRICS_ENABLED === true` enables sending; default off
   on both the school and public surfaces.
 - Retention: keep weekly counters for at most 13 months (one school year
@@ -108,9 +211,9 @@ should be confirmed in the privacy review before enabling.
   but the limit keeps the purpose bounded.
 - Who can see it: teachers (dashboard endpoint) and whoever holds the
   counters file on the school server. Students never see class metrics.
-- Export: copy the counters JSON or use `--json`. Deletion: delete the
-  counters file and restart (or unset `CS_METRICS_ENABLED` to stop
-  collection immediately; the dashboard is read-only).
+- Export the selected tenant's counters file or use `--json`. To delete
+  its data, stop the process, remove that file and restart. Disabling
+  collection preserves existing files.
 
 ## Before enabling for real students
 

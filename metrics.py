@@ -12,6 +12,7 @@ Design rules (see docs/METRICS.md):
 - Dashboard ratios with a denominator below MIN_SAMPLE are suppressed
   (the existing small-sample rule: groups under 3 are not shown).
 """
+import hashlib
 import json
 import os
 import statistics
@@ -30,6 +31,28 @@ GAP_BUCKETS = ("3_6", "7_13", "14_plus")
 # (upper bound seconds, label, midpoint used for the median estimate)
 TTFA_BUCKETS = ((10, "0-10s", 5), (30, "10-30s", 20), (60, "30-60s", 45),
                 (180, "60-180s", 120), (3601, "180s+", 240))
+
+# Teacher marking-time metering (Phase 1, docs/METRICS.md "Teacher time").
+# Deliberately NOT part of EVENT_FIELDS: the student ingest endpoint must
+# never accept teacher-time events (a student could spoof them, and a
+# teacher cannot use that endpoint). Teacher events go through the
+# teacher-authenticated route only, and collection stays off by default.
+# One event = one published mark+feedback for one submission. Duration is
+# bucketed at validation, like first_action; raw seconds are never stored.
+# No teacher, student, class or question identifier is accepted, so there
+# is nothing to rank individuals by. The mode split is the comparison
+# that answers "does this save time": reviewing an AI draft vs marking
+# from the mark scheme alone.
+TEACHER_TIME_MODES = ("ai_assisted", "teacher_only")
+TEACHER_TIME_MAX_SECONDS = 1800  # longer = interrupted/idle, not marking
+# (upper bound seconds, label, midpoint used for totals/medians)
+TEACHER_TIME_BUCKETS = ((30, "0-30s", 15), (60, "30-60s", 45),
+                        (120, "1-2m", 90), (300, "2-5m", 210),
+                        (600, "5-10m", 450), (1801, "10-30m", 1200))
+# Stronger than MIN_SAMPLE: a week of marking can be one teacher's work,
+# so teacher-time figures stay suppressed below this many submissions.
+# Proposed value; confirm in the privacy review before enabling.
+MIN_TEACHER_TIME_SAMPLES = 10
 
 # Allowlisted fields per event. Values are validators returning the stored
 # dimension string/number, or raising ValueError.
@@ -50,6 +73,11 @@ def _int_between(low, high):
 def _ttfa_bucket(seconds):
     seconds = _int_between(0, 3600)(seconds)
     return next(label for bound, label, _ in TTFA_BUCKETS if seconds < bound)
+
+def _teacher_time_bucket(seconds):
+    seconds = _int_between(0, TEACHER_TIME_MAX_SECONDS)(seconds)
+    return next(label for bound, label, _ in TEACHER_TIME_BUCKETS
+                if seconds < bound)
 
 def _bool(value):
     if not isinstance(value, bool):
@@ -125,6 +153,34 @@ def validate_event(event, *, default_day=None):
 
 
 
+def validate_teacher_time_event(event, *, default_day=None):
+    """Return a sanitised teacher-time event or raise ValueError.
+
+    Same reject-don't-strip rule as validate_event. Only {type, day, mode,
+    seconds} are accepted; seconds is stored only as a bucket label.
+    """
+    if not isinstance(event, dict):
+        raise ValueError("event must be an object")
+    if event.get("type") != "teacher_review_time":
+        raise ValueError(f"unknown teacher-time event type {event.get('type')!r}")
+    extra = set(event) - {"type", "day", "mode", "seconds"}
+    if extra:
+        raise ValueError(f"fields not allowed for teacher_review_time: {sorted(extra)}")
+    missing = {"mode", "seconds"} - set(event)
+    if missing:
+        raise ValueError(f"missing fields for teacher_review_time: {sorted(missing)}")
+    raw_day = event.get("day")
+    if raw_day is None:
+        day = default_day or today_shanghai()
+    elif isinstance(raw_day, str):
+        day = date.fromisoformat(raw_day)
+    else:
+        raise ValueError("day must be an ISO date string")
+    return {"type": "teacher_review_time", "day": day,
+            "fields": {"mode": _enum(TEACHER_TIME_MODES)(event["mode"]),
+                       "seconds": _teacher_time_bucket(event["seconds"])}}
+
+
 class Counters:
     """Weekly aggregate counters; the only persisted metrics state."""
 
@@ -152,6 +208,8 @@ class Counters:
                 self._add(week, f"delayed:{fields['lag']}:{fields['outcome']}")
             elif kind == "return_after_gap":
                 self._add(week, f"gap:{fields['gap_bucket']}:{'returned' if fields['returned'] else 'absent'}")
+            elif kind == "teacher_review_time":
+                self._add(week, f"teacher_time:{fields['mode']}:{fields['seconds']}")
             elif kind == "due_backlog_snapshot":
                 self._add(week, "backlog_median_sum", fields["backlog_median"])
                 self._add(week, "backlog_snapshots")
@@ -196,11 +254,81 @@ def _ttfa_median(counters, week):
     return None
 
 
+def _hidden_time():
+    return {"suppressed": True, "samples": None,
+            "median_bucket": None, "approx_minutes_per_submission": None,
+            "approx_total_minutes": None}
+
+
+def _teacher_time_summary(counters, week, mode=None):
+    """Weekly marking-time aggregate for one mode (or all modes).
+
+    Totals/means use bucket midpoints, so they are approximations of
+    active marking time, labelled as such. Below
+    MIN_TEACHER_TIME_SAMPLES everything is suppressed, sample count
+    included: a small week can be a single teacher's work.
+    """
+    modes = (mode,) if mode else TEACHER_TIME_MODES
+    samples = sum(counters.get(week, f"teacher_time:{m}:{label}")
+                  for m in modes for _, label, _ in TEACHER_TIME_BUCKETS)
+    if samples < MIN_TEACHER_TIME_SAMPLES:
+        return _hidden_time()
+    seen = 0
+    median_bucket = None
+    approx_seconds = 0
+    for _, label, midpoint in TEACHER_TIME_BUCKETS:
+        count = sum(counters.get(week, f"teacher_time:{m}:{label}")
+                    for m in modes)
+        approx_seconds += count * midpoint
+        seen += count
+        if median_bucket is None and seen * 2 >= samples:
+            median_bucket = label
+    return {"suppressed": False, "samples": samples,
+            "median_bucket": median_bucket,
+            "approx_minutes_per_submission":
+                round(approx_seconds / samples / 60, 2),
+            "approx_total_minutes": round(approx_seconds / 60, 1)}
+
+
+def teacher_time_by_week(counters):
+    """{week: {overall, by_mode}} for weeks with any teacher-time data."""
+    out = {}
+    for week in counters.weeks():
+        if any(counters.get(week, f"teacher_time:{m}:{label}")
+               for m in TEACHER_TIME_MODES
+               for _, label, _ in TEACHER_TIME_BUCKETS):
+            modes = {m: _teacher_time_summary(counters, week, m)
+                     for m in TEACHER_TIME_MODES}
+            # Showing the total and one mode reveals the other by subtraction.
+            if any(row["suppressed"] for row in modes.values()):
+                modes = {m: _hidden_time() for m in TEACHER_TIME_MODES}
+            out[week] = {
+                "overall": _teacher_time_summary(counters, week),
+                "by_mode": modes,
+            }
+    return out
+
+
+def aggregate_teacher_time(events):
+    """Pure aggregation: raw teacher-time events -> weekly aggregates.
+
+    Validates every event (rejecting identifiers/content), folds them
+    into throwaway counters and returns teacher_time_by_week(). This is
+    the offline/testable form of the metering definition; the live path
+    folds into the same counters, so the two cannot drift.
+    """
+    counters = Counters()
+    for event in events:
+        counters.record(validate_teacher_time_event(event))
+    return teacher_time_by_week(counters)
+
+
 def dashboard(counters, redesign_week=None):
     """One row per ISO week. Ratios are aggregate funnel ratios: events are
     anonymous, so e.g. correction conversion is starts/opens for the week,
     not a per-student linkage. That is the privacy trade-off, by design."""
     rows = []
+    teacher_time = teacher_time_by_week(counters)
     for week in counters.weeks():
         get = lambda key: counters.get(week, key)  # noqa: E731
         delayed_success = sum(get(f"delayed:{lag}:success") for lag in LAGS + LEGACY_LAGS)
@@ -229,6 +357,7 @@ def dashboard(counters, redesign_week=None):
             "return_after_gap_rate": _ratio(gap_returned, gap_total),
             "backlog_median": (round(get("backlog_median_sum") / snapshots, 2)
                                if snapshots and active >= MIN_SAMPLE else None),
+            "teacher_time": teacher_time.get(week),
             "primary_task_mix": {task: get(f"task:{task}") for task in TASK_TYPES
                                  if get(f"task:{task}")},
             "counts": {kind: get(f"count:{kind}") for kind in EVENT_FIELDS},
@@ -239,11 +368,11 @@ def dashboard(counters, redesign_week=None):
 
 
 def enabled(env=None):
-    return (env or os.environ).get("CS_METRICS_ENABLED") == "1"
+    return (os.environ if env is None else env).get("CS_METRICS_ENABLED") == "1"
 
 
 def store_path(env=None):
-    return (env or os.environ).get("CS_METRICS_STORE") or None
+    return (os.environ if env is None else env).get("CS_METRICS_STORE") or None
 
 
 class FileStore:
@@ -272,13 +401,22 @@ def routes(student, teacher, budget):
     from fastapi import APIRouter, Depends, HTTPException, Request
 
     router = APIRouter()
-    state = {"store": None}
+    stores = {}
 
-    def store():
-        if state["store"] is None:
-            path = store_path()
-            state["store"] = FileStore(path) if path else _MemoryStore()
-        return state["store"]
+    def store(who):
+        # The school API authorises a roster by tenant. Never accept a
+        # partition from an event, URL, student code or other client input.
+        tenant = who.get("tenant_id")
+        if not isinstance(tenant, str) or not tenant.strip():
+            raise HTTPException(403, "Metrics scope required")
+        path = store_path()
+        scope = hashlib.sha256(tenant.encode("utf-8")).hexdigest()
+        key = (path, scope)
+        if key not in stores:
+            # A legacy single file may mix tenants. Leave it untouched.
+            stores[key] = (FileStore(Path(path + ".d") / (scope + ".json"))
+                           if path else _MemoryStore())
+        return stores[key]
 
     @router.post("/v1/metrics/events", status_code=202)
     async def ingest(request: Request, who=Depends(student)):
@@ -293,16 +431,37 @@ def routes(student, teacher, budget):
             events = [validate_event(item) for item in raw]
         except (ValueError, KeyError, TypeError):
             raise HTTPException(422, "Invalid metrics event fields")
-        store().record_many(events)
+        store(who).record_many(events)
+        return {"enabled": True, "recorded": len(events)}
+
+    @router.post("/v1/teacher/metrics/teacher-time", status_code=202)
+    async def ingest_teacher_time(request: Request, who=Depends(teacher)):
+        """Teacher marking-time events. Teacher-authenticated so students
+        cannot spoof them; the identity authorises only and is never
+        stored. Same default-off switch as all metrics."""
+        await budget(request, who, "metrics-teacher-time", 120)
+        if not enabled():
+            return {"enabled": False, "recorded": 0}
+        try:
+            payload = await request.json()
+            raw = payload["events"]
+            if not isinstance(raw, list) or not 1 <= len(raw) <= 20:
+                raise ValueError("events must be a list of 1..20")
+            events = [validate_teacher_time_event(item) for item in raw]
+        except (ValueError, KeyError, TypeError):
+            raise HTTPException(422, "Invalid teacher-time event fields")
+        store(who).record_many(events)
         return {"enabled": True, "recorded": len(events)}
 
     @router.get("/v1/teacher/metrics")
     async def report(request: Request, who=Depends(teacher)):
         await budget(request, who, "metrics-report", 60)
+        if not enabled():
+            return {"enabled": False, "weeks": []}
         redesign = request.query_params.get("redesign_week")
         if redesign and (len(redesign) != 8 or redesign[4:6] != "-W"):
             raise HTTPException(422, "redesign_week must look like 2027-W03")
-        return {"enabled": enabled(), **dashboard(store().counters, redesign)}
+        return {"enabled": True, **dashboard(store(who).counters, redesign)}
 
     return router
 
