@@ -45,8 +45,6 @@
 .sp-today button.tf-peers>.ti-chevron-right{color:#665699}
 .tf-peers:hover strong{text-decoration:underline;text-underline-offset:3px}
 .tf-panel[aria-busy=true] .tf-steps,.tf-panel[aria-busy=true] .tf-proof{opacity:.58}
-#sp-today .sp-hero{background:linear-gradient(115deg,#ddf6e9 20%,#e0f6ef 51%,#c5efef)}
-#sp-today .sp-hero.sp-guided{background:linear-gradient(115deg,#e0f7ec,#d1f2ed 65%,#bfebf5)}
 #sp-today .sp-line strong{font-variant-numeric:tabular-nums}
 @container topic (width >= 630px){
  .tf-steps{gap:13px}
