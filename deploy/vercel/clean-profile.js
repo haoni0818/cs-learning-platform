@@ -18,6 +18,25 @@ window.CleanProfile = (() => {
   const size = id => skill(id) ? (id>=24 ? (window.GuestNetworks?.variantCount?.(id)??4) : id === 0 || id === 16 ? 9 : 16) : window.GuestTransfer?.items[id]?.length;
   const set = (obj,key,value) => { if (value !== undefined) obj[key] = value; };
 
+  // A task may be named "constructor". Read only own data properties and
+  // derive the bounds from the same published tests that grade the task.
+  function pythonProgress(raw) {
+    const plain = value => {
+      if (!map(value)) return false;
+      const proto = Object.getPrototypeOf(value);
+      return proto === null || (Object.getPrototypeOf(proto) === null && Object.hasOwn(proto,'constructor'));
+    };
+    if (!plain(raw)) return;
+    const scores = {};
+    for (const {id,tests} of window.OOPTasks || []) {
+      const row = Object.getOwnPropertyDescriptor(raw,id)?.value;
+      if (!plain(row)) continue;
+      const best = Object.getOwnPropertyDescriptor(row,'best')?.value;
+      if (int(best,tests.length+1)) scores[id] = {best};
+    }
+    if (Object.keys(scores).length) return scores;
+  }
+
   function homework(source,week) {
     const fail = () => { throw new Error('Invalid homework history.'); };
     if (!map(source) || source.id !== week.id || !Array.isArray(source.versions) || source.versions.length > 100) fail();
@@ -172,6 +191,7 @@ window.CleanProfile = (() => {
     if (studio && (studio.mine.length || studio.plays.length)) clean.studio = studio;
     const rounds=window.ReviewSets?.clean(state);
     if(rounds&&Object.keys(rounds).length)clean.topicRounds=rounds;
+    set(clean,'pythonProgress',pythonProgress(own(state,'pythonProgress')));
     // A confirmed first choice stays locked while the follow-up is open.
     // Accept only the two canonical case prefixes and a bounded option.
     const pending = own(state,'reasoningPending');
@@ -312,5 +332,5 @@ window.CleanProfile = (() => {
     }
     return clean;
   }
-  return Object.freeze({copy});
+  return Object.freeze({copy,pythonProgress});
 })();

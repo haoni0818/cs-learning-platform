@@ -66,7 +66,17 @@ window.LocalProfiles=(()=>{
   function read(){
     if(!available)return null;
     expected=localStorage.getItem(storageKey());
+    // Class pages also have a local guest mode. Keep the unmodified bytes
+    // for the stale-tab check, but restore only recognised task scores.
+    if(expected && window.CleanProfile?.pythonProgress){
+      const state=JSON.parse(expected);
+      if(state?.pythonProgress!==undefined)return JSON.stringify(withScores(state));
+    }
     return expected;
+  }
+  function withScores(state){
+    if(state?.pythonProgress===undefined||!window.CleanProfile?.pythonProgress)return state;
+    return {...state,pythonProgress:window.CleanProfile.pythonProgress(state.pythonProgress)};
   }
   function conflict(){
     alert('This profile changed in another tab. Reload before editing to protect the latest work.',true);
@@ -77,7 +87,7 @@ window.LocalProfiles=(()=>{
       if(localStorage.getItem(storageKey())!==expected||!index()?.ids.includes(identity)){
         conflict();return false;
       }
-      const value=JSON.stringify(state);
+      const value=JSON.stringify(withScores(state));
       localStorage.setItem(storageKey(),value);expected=value;
       warning.hidden=true;return true;
     }catch{
@@ -131,7 +141,7 @@ window.LocalProfiles=(()=>{
         if(!raw)continue;
         try{
           const state=window.CleanProfile.copy(JSON.parse(raw));
-          if(!state.marks?.length&&!state.warmupMisses&&!state.reasoning&&!state.reasoningPending&&!state.labs&&!state.studio&&!state.g12Recall&&!state.networkChecks&&!state.topicRounds&&!state.days.length&&
+          if(!state.pythonProgress&&!state.marks?.length&&!state.warmupMisses&&!state.reasoning&&!state.reasoningPending&&!state.labs&&!state.studio&&!state.g12Recall&&!state.networkChecks&&!state.topicRounds&&!state.days.length&&
              !Object.keys(state.tries).length&&!Object.keys(state.cards).length&&
              !Object.keys(state.sessions).length&&!state.homework?.draft&&!state.homework?.versions?.length)continue;
           options.push({id,current:id===identity,state,unchanged:()=>localStorage.getItem(name)===raw});

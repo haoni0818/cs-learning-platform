@@ -87,7 +87,7 @@ window.WeeklyStudent=(()=>{
     return update;
   }
 
-  function mount(app,back,initialKey,initialCheck,locate){
+  function mount(app,back,initialKey,initialCheck,locate,{pythonProgress}={}){
     stop();
     const api=cloud.weekly(course());
     const panel=add(app,'section','wk wk-student');
@@ -418,7 +418,7 @@ window.WeeklyStudent=(()=>{
       const tasks=s.questions.map(q=>window.WeeklyPython.match(s.course,q));
       const runnable=i=>s.course==='g12'&&(tasks[i]||s.questions[i].startsWith('Python · '));
       if(s.questions.some((_,i)=>runnable(i))){
-        editor=window.WeeklyEditor.create(()=>active(token));
+        editor=window.WeeklyEditor.create(()=>active(token)&&!closed(s),pythonProgress);
         add(intro,'p','','Python runs here. Output and prediction text stay private. You may share test results and the trace outcome in the summary.');
       }
       s.questions.forEach((q,i)=>{
@@ -446,7 +446,11 @@ window.WeeklyStudent=(()=>{
           stats.event(i,type,value);refreshPreview();
         };
         answer.onfocus=()=>{if(!busy)stats.touch(i);};
-        if(coding)onEdit[i]=editor.mount(card,answer,task,signal);
+        if(coding)onEdit[i]=editor.mount(card,answer,task,signal,{
+          key:'weekly-'+W.key(s)+'-'+(i+1),
+          pristine:!latest&&!revise&&!draft&&!local&&!answer.value,
+          firstDraft:!latest&&!revise&&!!draft&&!local&&!!answer.value.trim()
+        });
         const review=add(card,'details','wk-code-info');
         add(review,'summary','','Review my answer · optional');
         add(review,'p','wk-sub',coding?
@@ -571,6 +575,8 @@ window.WeeklyStudent=(()=>{
       }
       if(timed)window.StudyDesk.watch(liveStatus,window.StudyDesk.cutoff(s.due),lock);
       for(const el of choices)el.onchange=()=>{update();if(timed)schedule();};
+      // Restore only after every input and its normal draft-saving handler exist.
+      editor?.resume?.();
       update();
       async function conflict(){
         compare.replaceChildren();

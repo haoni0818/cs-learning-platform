@@ -47,7 +47,7 @@ window.WeeklyEditor=(()=>{
     (window.PythonEditor?.get(input)||input).focus();
   }
 
-  function create(active){
+  function create(active,pythonProgress){
     let running=null,saving=false;
     const editors=[];
     function sync(){for(const editor of editors)editor.sync();}
@@ -57,7 +57,88 @@ window.WeeklyEditor=(()=>{
       running=null;job.control.abort();job.report.textContent='Stopped.';sync();
     }
     function lock(value){saving=value;if(value)stop();sync();}
-    function mount(host,input,task,signal=()=>{}){
+    // The weekly client recognises only the full published G12 prompt.
+    // Only its registered clone shares its checks with a Paper 4 task.
+    function practice(host,input,task,insert,{key,pristine=false,firstDraft=false}={}){
+      if(!pythonProgress||!key||!task||P.match('g12',task.prompt)!==task)return;
+      const original=window.OOPTasks?.find(t=>t.id===task.id&&t.tests===task.tests&&t.starter===task.starter);
+      if(!original)return;
+      const row=add(host,'div');
+      input.parentElement?.before?.(row);
+      const label=add(row,'span','wk-sub');
+      label.setAttribute('role','status');
+      const valid=value=>window.Weekly.answers({questions:[task.prompt]},[value])&&!P.unfinished(task,value);
+      const writable=()=>active()&&!saving&&!running&&!input.disabled&&!input.readOnly;
+      let attempted=false,started=false,separate=false,notice='',copy,compare,undo;
+      function conflict(other){
+        separate=true;
+        notice='Your homework and Paper 4 drafts differ. Both are safe.';
+        compare=add(row,'details','wk-code-info');
+        add(compare,'summary','','Compare drafts');
+        add(compare,'strong','','Current homework');
+        copy=add(compare,'pre','wk-answer',input.value||'Empty');
+        add(compare,'strong','','Paper 4 practice');
+        add(compare,'pre','wk-answer',other.source);
+        const actions=add(compare,'div','wk-buttons');
+        action(actions,'Keep homework',()=>{compare.open=false;});
+        let previous;
+        action(actions,'Use practice draft',()=>{
+          if(!writable()||!separate||!window.confirm('Replace this homework draft with the practice code? You can undo this before editing.'))return;
+          previous={value:input.value,cursor:input.selectionStart};
+          separate=false;compare.hidden=true;compare.open=false;
+          insert(other.source,other.cursor);
+          notice='Practice code restored to your homework draft.';
+          undo.hidden=false;refresh();
+        });
+        undo=action(row,'Undo replacement',()=>{
+          if(!writable()||undo.hidden||!previous||input.value!==other.source)return;
+          separate=true;compare.hidden=false;
+          notice='Homework restored. Your practice draft is unchanged.';
+          insert(previous.value,previous.cursor);
+        });
+        undo.hidden=true;
+      }
+      function resume(){
+        if(started||!writable())return;
+        started=true;
+        const saved=pythonProgress.resume?.(original,input.value,{key,pristine});
+        if(saved?.mode==='resume'||saved?.mode==='conflict'){
+          if(typeof saved.source==='string'&&saved.source.length>input.maxLength){
+            separate=true;notice='Your Paper 4 draft exceeds the '+input.maxLength+' character limit. It stays in practice.';
+          }else if(valid(saved.source)&&saved.source!==input.value){
+            if(saved.mode==='resume'&&((pristine&&!input.value)||(firstDraft&&saved.linked&&valid(input.value)))){
+              insert(saved.source,saved.cursor);
+              notice='Resumed your latest Paper 4 draft.';
+            }else conflict(saved);
+          }
+        }else if(saved?.mode==='same'&&Number.isInteger(saved.cursor)){
+          input.setSelectionRange?.(saved.cursor,saved.cursor);
+        }
+        if(!separate&&saved?.mode!=='resume'&&valid(input.value))pythonProgress.observe?.(original,input.value,{key});
+        refresh();
+      }
+      function edited(){
+        started=true;
+        if(undo)undo.hidden=true;
+        if(copy)copy.textContent=input.value||'Empty';
+        if(!separate&&active()){
+          notice='';
+          pythonProgress.edit?.(original,input.value,{key,cursor:input.selectionStart});
+        }
+      }
+      function refresh(){
+        if(!attempted&&active()&&valid(input.value)){
+          attempted=true;
+          pythonProgress.attempt?.(original);
+        }
+        const entry=pythonProgress.read?.(original);
+        const progress=entry?.best?'Best '+entry.best+' / '+original.tests.length+' checks passed':entry?.attempted?'Attempted':'';
+        row.hidden=!(notice||progress);
+        label.textContent=[notice,progress&&'Paper 4 practice · '+progress].filter(Boolean).join(' ');
+      }
+      return {refresh,resume,edited,record:(count,source)=>pythonProgress.record?.(original,count,source)};
+    }
+    function mount(host,input,task,signal=()=>{},context){
       const coach=window.CodeCoach;
       const tools=add(host,'div','wk-code');
       input.rows=Math.min(22,Math.max(9,task?.starter.split('\n').length||0,input.value.split('\n').length+1));
@@ -69,22 +150,29 @@ window.WeeklyEditor=(()=>{
       const check=task&&action(bar,'Check code',()=>run(true),true);
       const play=action(bar,'Run code',()=>run(false),!task);
       const cancel=action(bar,'Stop',stop);
-      const insert=task&&action(bar,'Insert starter',()=>{
-        if(!active()||saving||input.value.trim())return;
-        input.value=task.starter;
+      function setCode(source,cursor,focus=false){
+        input.value=source;
+        if(Number.isInteger(cursor))input.setSelectionRange?.(cursor,cursor);
         if(input.dispatchEvent&&input.ownerDocument)input.dispatchEvent(new Event('input',{bubbles:true}));
         else input.oninput();
-        (window.PythonEditor?.get(input)||input).focus();
+        if(focus)(window.PythonEditor?.get(input)||input).focus();
+      }
+      const linked=practice(host,input,task,setCode,context);
+      const insert=task&&action(bar,'Insert starter',()=>{
+        if(!active()||saving||input.value.trim())return;
+        setCode(task.starter,undefined,true);
       });
       const indent=coach&&action(bar,'Indent',coach.bindEditor(input,()=>run(!!task)));
       const support=add(tools,'div','wk-buttons wk-help');
-      if(task){
+      if(task?.zh){
         const hint=action(support,'Hint in Chinese',()=>{
           tip.hidden=!tip.hidden;hint.setAttribute('aria-expanded',String(!tip.hidden));
           if(!tip.hidden)signal('hint');
         });
         hint.lang='zh-CN';hint.setAttribute('aria-expanded','false');
         const tip=add(tools,'p','wk-notice',task.zh);tip.lang='zh-CN';tip.hidden=true;
+      }
+      if(task&&Object.hasOwn(traces,task.id)){
         action(support,'Trace one case',()=>{
           if(!active())return;
           if(!mini.children.length)trace(mini,task,signal);
@@ -102,13 +190,15 @@ window.WeeklyEditor=(()=>{
         if(check)check.disabled=play.disabled;
         if(indent)indent.disabled=saving;
         if(insert){insert.hidden=!!input.value.trim();insert.disabled=saving||here;}
+        linked?.refresh();
         cancel.hidden=!here;cancel.disabled=!here;
       }
       function edited(){
         if(running?.input===input)stop();
+        linked?.edited();
         report.replaceChildren();refresh();
       }
-      editors.push({sync:refresh});refresh();
+      editors.push({sync:refresh,resume:linked?.resume});refresh();
 
       async function run(mark){
         if(!active()||saving||running)return;
@@ -132,9 +222,11 @@ window.WeeklyEditor=(()=>{
           if(result.message)signal('result','error');
           else if(!mark||P.unfinished(task,source))signal('result','run');
           else if(Array.isArray(result.rows)&&result.rows.length===5&&task.tests.length===5&&
-            result.rows.every(x=>typeof x?.ok==='boolean'))
+            result.rows.every(x=>typeof x?.ok==='boolean')){
+            linked?.record(result.rows.filter(x=>x.ok).length,source);
             signal('result',result.rows.map(x=>Number(x.ok)).join(''));
-          if(mark&&!result.message&&result.rows?.length===task.tests.length&&result.rows.every(x=>x?.ok===true)){
+          }
+          if(mark&&Object.hasOwn(traces,task.id)&&!result.message&&result.rows?.length===task.tests.length&&result.rows.every(x=>x?.ok===true)){
             add(report,'p','wk-sub','Now try Trace one case. Explain the result without running the program.');
           }
           report.scrollIntoView({block:'nearest'});
@@ -146,7 +238,7 @@ window.WeeklyEditor=(()=>{
       }
       return edited;
     }
-    return {mount,stop,lock};
+    return {mount,stop,lock,resume(){for(const editor of editors)editor.resume?.();}};
   }
   return Object.freeze({create});
 })();

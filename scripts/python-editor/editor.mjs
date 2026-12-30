@@ -100,6 +100,8 @@ function attach(input,check){
     EditorView.updateListener.of(update=>{
       if(update.docChanged&&!updating){
         input.value=update.state.doc.toString();
+        const {from,to}=update.state.selection.main;
+        input.setSelectionRange(from,to);
         input.dispatchEvent(new Event('input',{bubbles:true}));
       }
       status(update.state);
@@ -128,7 +130,9 @@ function attach(input,check){
   const external=()=>{
     if(view.state.doc.toString()===input.value)return;
     updating=true;
-    try{view.dispatch({changes:{from:0,to:view.state.doc.length,insert:input.value},annotations:Transaction.addToHistory.of(false)});}
+    try{view.dispatch({changes:{from:0,to:view.state.doc.length,insert:input.value},
+      selection:{anchor:input.selectionStart,head:input.selectionEnd},
+      annotations:Transaction.addToHistory.of(false)});}
     finally{updating=false;}
   };
   input.addEventListener('input',external);

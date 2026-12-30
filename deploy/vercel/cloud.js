@@ -2106,6 +2106,26 @@ window.ClassCloud=(()=>{
     };
     const past=async n=>readCopy(await snapshot(versionKey(n)));
     const current=async()=>readCopy(await snapshot(draft));
+    // An explicit Paper 4 visit on another device needs only the two
+    // matching answers from this learner. Never fetch feedback here.
+    async function pythonDrafts(){
+      const mask='?mask.fieldPaths=answers.book&mask.fieldPaths=answers.log';
+      let doc=await snapshot(draft+mask);
+      if(!doc){
+        for(let n=receiptHint.get(a)||1;n<=10;n++){
+          const next=await snapshot(versionKey(n)+mask);
+          if(!next)break;
+          doc=next;
+        }
+      }
+      if(account!==a)throw Error('Signed out');
+      const result={};
+      for(const id of ['book','log']){
+        const source=doc?.fields?.answers?.mapValue?.fields?.[id]?.stringValue;
+        if(window.G12Week.safeDraft(id,source))result[id]=source;
+      }
+      return result;
+    }
     const name=path=>documents+'/'+library+path;
     const same=(row,n,answers)=>row?.version===n&&window.G12Week.items.every(q=>answers[q.id]===row.answers[q.id]);
     const fields=(n,answers)=>({uid:str(a.uid),version:num(n),answers:{mapValue:{fields:values(answers,str)}}});
@@ -2201,7 +2221,7 @@ window.ClassCloud=(()=>{
         throw e;
       }finally{libraryOverview.delete(a);}
     }
-    return {load,save,submit,overview,feedback};
+    return {load,save,submit,overview,feedback,pythonDrafts};
   }
   async function g12Roster(){
     const a=classMember('teacher');

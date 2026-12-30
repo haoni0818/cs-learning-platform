@@ -1,0 +1,121 @@
+'use strict';
+
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+
+const key='weekly-2026-w3-1';
+function fixture(id='constructor',state={},answer='',custom=false,context={}){
+  const events=[],nodes=[];
+  function createElement(tag){
+    const el={tag,children:[],append(n){this.children.push(n);},replaceChildren(){this.children=[];},
+      setAttribute(){},focus(){},scrollIntoView(){},setSelectionRange(n){this.selectionStart=n;}};
+    nodes.push(el);
+    return el;
+  }
+  const window={CodeCoach:{create:()=>({display(){}}),bindEditor(){}},PythonPractice:{},confirm:()=>true};
+  const ctx=vm.createContext({window,document:{createElement},AbortController});
+  for(const name of ['weekly','oop-tasks','p4-algorithms','weekly-python','weekly-editor']){
+    vm.runInContext(fs.readFileSync(path.join(__dirname,'../deploy/vercel',name+'.js'),'utf8'),ctx);
+  }
+  const W=window.Weekly,P=window.WeeklyPython,task=P.tasks.find(t=>t.id===id);
+  const original=window.OOPTasks.find(t=>t.id===id);
+  const prompt=task.prompt+(custom?' (modified)':'');
+  const link={
+    read(t){assert.equal(t,original);return state;},
+    resume(t,text,opts){
+      assert.equal(t,original);assert.equal(opts.key,key);assert.equal(text,answer);
+      return {mode:state.mode||'none',source:state.source,cursor:state.cursor,linked:state.linked};
+    },
+    observe(t,text,opts){assert.equal(t,original);events.push(['observe',text,opts.key]);},
+    edit(t,text,opts){assert.equal(t,original);events.push(['edit',text,opts.key,opts.cursor]);},
+    attempt(t){assert.equal(t,original);events.push('attempt');state.attempted=true;},
+    record(t,n,source){assert.equal(t,original);events.push([n,source]);state.best=Math.max(n,state.best||0);}
+  };
+  const host=createElement('section'),input=W.field(host,'Python code','textarea',answer,4000);
+  const editor=window.WeeklyEditor.create(()=>true,link);
+  const edited=editor.mount(host,input,P.match('g12',prompt),undefined,{key,pristine:!answer,...context});
+  input.oninput=()=>{events.push('input');edited();};
+  editor.resume();
+  const check=async rows=>{
+    window.PythonPractice.run=async()=>({rows});
+    await find('Check code').onclick();
+  };
+  const find=text=>nodes.find(n=>n.textContent===text);
+  return {find,input,editor,events,check,task,window};
+}
+
+test('a new answer resumes the current draft with its cursor and sends ordinary edits including clear',()=>{
+  const state={source:'print(1)',passedSource:'print(2)',mode:'resume',cursor:3,best:5};
+  const {find,input,events,editor}=fixture('constructor',state);
+  assert.equal(input.value,state.source);
+  assert.equal(input.selectionStart,3);
+  assert.deepEqual(events,['input',['edit',state.source,key,3],'attempt']);
+  assert.ok(!find('Use practice code'));
+  assert.ok(find('Resumed your latest Paper 4 draft. Paper 4 practice · Best 5 / 5 checks passed'));
+  input.value='';input.selectionStart=0;input.oninput();editor.resume();
+  assert.deepEqual(events.at(-1),['edit','',key,0]);
+  assert.equal(input.value,'');
+});
+
+test('only a verified first draft can follow later edits, never revisions or local recovery',()=>{
+  const state={source:'print(1)',mode:'resume',linked:true};
+  const original='print(2)';
+  assert.equal(fixture('setter',state,original,false,{firstDraft:true}).input.value,state.source);
+  assert.equal(fixture('setter',state,original).input.value,original);
+  assert.equal(fixture('setter',state,'',false,{pristine:false}).input.value,'');
+  assert.equal(fixture('setter',{...state,linked:false},original,false,{firstDraft:true}).input.value,original);
+});
+
+test('draft conflicts require confirmation and can be undone without mirroring over practice',()=>{
+  const state={source:'print(1)',mode:'conflict'};
+  const {find,input,events,editor,window}=fixture('setter',state,'print(2)');
+  assert.ok(find('Compare drafts')&&find('print(2)')&&find('print(1)'));
+  input.value='print(3)';input.oninput();
+  assert.deepEqual(events,['attempt','input']);
+  const use=find('Use practice draft');
+  editor.lock(true);use.onclick();editor.lock(false);
+  window.confirm=()=>false;use.onclick();
+  assert.equal(input.value,'print(3)');
+  window.confirm=()=>true;use.onclick();
+  assert.equal(input.value,'print(1)');
+  assert.deepEqual(events.at(-1).slice(0,3),['edit','print(1)',key]);
+  find('Undo replacement').onclick();
+  assert.equal(input.value,'print(3)');
+  assert.equal(events.at(-1),'input');
+});
+
+test('only exact Paper 4 tasks get a link and only valid, non-starter code can be inserted',()=>{
+  const entry={source:'print(1)',attempted:true,mode:'resume'};
+  assert.equal(fixture('setter',entry,'',true).input.value,'');
+  assert.equal(fixture('bookmark',entry).input.value,'');
+  assert.equal(fixture('queue',entry).input.value,'');
+  const original=fixture('setter').task;
+  for(const source of ['','# comment',original.starter,'a'.repeat(4001),'a\0b']){
+    const {find,input}=fixture('setter',{...entry,source});
+    const prefix=source.length>4000?'Your Paper 4 draft exceeds the 4000 character limit. It stays in practice. ':'';
+    assert.ok(find(prefix+'Paper 4 practice · Attempted'));
+    assert.equal(input.value,'');
+  }
+});
+
+test('existing work and completed local checks update practice without touching homework grades',async()=>{
+  const {find,events,check,input,window}=fixture('collision',{source:'print(1)'},'print(3)');
+  assert.deepEqual(events,['attempt',['observe','print(3)',key]]);
+  assert.ok(!find('Hint in Chinese')&&!find('Trace one case'));
+  const rows=Array.from({length:5},(_,i)=>({ok:i<3}));
+  await check(rows.slice(1));
+  await check([...rows.slice(0,4),{ok:1}]);
+  await find('Run code').onclick();
+  assert.deepEqual(events,['attempt',['observe','print(3)',key]]);
+  await check(rows);
+  assert.ok(find('Paper 4 practice · Best 3 / 5 checks passed'));
+  const passed=rows.map(()=>({ok:true}));
+  await check(passed);
+  assert.deepEqual(events.slice(-2),[[3,'print(3)'],[5,'print(3)']]);
+  let finish;
+  window.PythonPractice.run=()=>new Promise(resolve=>{finish=resolve;});
+  const pending=find('Check code').onclick();
+  input.value='changed';input.oninput();finish({rows:passed});await pending;
+  assert.deepEqual(events.at(-1).slice(0,3),['edit','changed',key]);
+});

@@ -160,7 +160,11 @@ Select **Check code** in homework questions 1 and 2 or any [Paper 4 task](https:
 
 When a line number appears, use it to select the relevant method or error line. A method link is a starting point for investigation. Select **Other checks** for more details. Rechecking compares completed checks with the preceding complete run in this editor. Fixes and new issues are shown separately. Leaving the question clears this comparison. Passing all five checks does not guarantee full marks.
 
-Use Tab or Shift+Tab to indent or unindent selected lines. Press Escape then Tab to leave the editor. Ctrl+Enter or Command+Enter checks your code. The checks run in the browser. A comparison uses the result already obtained during the check. No extra execution of that method is needed for feedback. Diagnostic values, error messages and output are excluded from draft sync. Homework answers still sync to the signed-in account. Independent practice code and the best check count remain on this device.
+Use Tab or Shift+Tab to indent or unindent selected lines. Press Escape then Tab to leave the editor. Ctrl+Enter or Command+Enter checks your code. The checks run in the browser. A comparison uses the result already obtained during the check. No extra execution of that method is needed for feedback. Diagnostic values, error messages and output are excluded from draft sync.
+
+Paper 4 practice and an identical registered homework task share a working copy in the same browser profile. This includes the Book and ReadingLog questions in Library systems. Opening a matching, untouched answer resumes the code and saves a private homework draft. Conflicting answers are kept separate for comparison. A previous submission is immutable. Checking code never submits homework or awards marks.
+
+The account progress snapshot stores attempted task IDs and best check counts. The last ten check counts and unassigned practice code stay on this device. Signed-in students can reopen the saved Library systems answers from Paper 4 on another device. To pick up older device-only work, first open the same site and student account in the original browser.
 
 ### Checking logic and assembly
 

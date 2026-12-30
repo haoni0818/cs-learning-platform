@@ -178,6 +178,7 @@
       if(mine.length)state.studio={mine};
       if(original.marks)state.marks=original.marks;
       if(persistent&&!save())state=original;
+      else pythonWorkspace()?.reset();
       home();
     }
   };
@@ -982,7 +983,7 @@
       focus={book:true};
     }
     document.title='Homework · CS Learning';
-    window.G12Homework.mount(app,{add,button,focus,example:offerExample,back:()=>leaveHomework(focus?.book)});
+    window.G12Homework.mount(app,{add,button,focus,pythonProgress:pythonWorkspace(),example:offerExample,back:()=>leaveHomework(focus?.book)});
     if(profiles.cloud&&!focus)window.WeeklyStudent?.entry(app,async()=>{
       if(await window.G12Homework.prepareLeave()&&window.G12Homework.active)openWeekly();
     });
@@ -996,7 +997,7 @@
     window.WeeklyStudent.mount(app,()=>leaveHomework(false),key,check,id=>{
       if(homeworkOpen&&location.hash.startsWith('#weekly')&&location.hash!==routeFor(id))
         history.replaceState(history.state,'',routeFor(id));
-    });
+    },{pythonProgress:pythonWorkspace()});
   }
   function homeworkEntry(refreshPlan){
     const signed=profiles.cloud&&window.WeeklyStudent?.today;
@@ -1503,6 +1504,12 @@
   const guideKey=()=>key+':guide:'+profiles.id;
   const trackName=id=>networks.roundLabel([id]).replace(/^Chapter /,'Ch. ');
   const profileKey=()=>key+':'+(profiles.cloud?'account':'guest')+':'+profiles.id;
+  function pythonWorkspace(){
+    const owner=profiles,base=profileKey(),snapshot=state;
+    return window.OOPPractice?.library?.(base,{state,saveProgress:save,
+      live:()=>state===snapshot&&owner===profiles&&base===profileKey()&&
+        (!owner.cloud||owner.id===window.ClassCloud?.code)});
+  }
   window.ConceptBook?.init({app,profile:profileKey});
   function openPython(id){
     const dest='#paper-4'+(id?'/'+id:'');
@@ -1512,7 +1519,7 @@
     }
     clear();reset.hidden=true;session=null;homeworkOpen=false;
     document.title='Paper 4 · CS Learning';
-    window.OOPPractice.render(app,id,{add,button,storageKey:profileKey(),open:openPython,back:()=>{
+    window.OOPPractice.render(app,id,{add,button,storageKey:profileKey(),pythonProgress:pythonWorkspace(),open:openPython,back:()=>{
       try{history.replaceState(null,'','#g12');}catch{}
       mode='skills';home();
     }});
@@ -1557,7 +1564,8 @@
     const step=guideStep();
     reset.hidden=!!step||!!profiles.cloud||!state.days.length&&!Object.keys(state.tries).length&&!Object.keys(state.sessions).length&&
       !Object.keys(state.cards).length&&!rows.length&&!state.followUps&&!state.hwRetry&&!state.warmupMisses&&
-      !state.reasoning&&!state.reasoningPending&&!state.labs&&!state.g12Recall&&!state.networkChecks&&!state.studio?.plays?.length&&!state.topicRounds;
+      !state.reasoning&&!state.reasoningPending&&!state.labs&&!state.g12Recall&&!state.networkChecks&&!state.studio?.plays?.length&&!state.topicRounds&&
+      !Object.keys(state.pythonProgress||{}).length;
     const heading=add(app,'div','intro'+(step?' first-intro':''));
     networks.heading(heading,state,{add,button,count,choose:chooseChapter,lineIcon});
     window.StudyReminders?.mount(heading,{profile:profileKey,day,complete:()=>{
@@ -1655,7 +1663,7 @@
     const signedWeek=profiles.cloud&&window.WeeklyGoal;
     if(signedWeek)checkInWeek(today,done||state.sessions.daily?.ids.length||planToday?.ids.length);
     if(state.chapter!==3||profiles.cloud||window.G12Homework)homeworkEntry(refreshPlan);
-    if(state.chapter===3)window.OOPPractice?.tile(app,{add,button,storageKey:profileKey(),open:openPython});
+    if(state.chapter===3)window.OOPPractice?.tile(app,{add,button,storageKey:profileKey(),pythonProgress:pythonWorkspace(),open:openPython});
     if(!signedWeek)checkInWeek(today,true);
     const plan=cardPlan(today);
     const head=add(app,'div','head');
@@ -2597,6 +2605,7 @@
       if(!persistent)storage.textContent='Practice only · No local storage';
       read();
       if(window.ClassCloud?.g12&&profiles.peek?.()==null)state.chapter=3;
+      if(persistent)pythonWorkspace()?.migrate();
       profiles.onRefresh?.(()=>{
         if(inActivity()||document.querySelector('dialog[open]'))return false;
         const y=window.scrollY;
