@@ -45,7 +45,8 @@ window.MasteryMap=(()=>{
   function guestSkill(state,id,recall,checked=false,reviews){
     if(!state||typeof state!=='object')state={};
     const evidence=[];
-    const review=state.reviews?.[id];
+    const active=state.reviews?.[id]&&recall?.cleanReview?.(state,id);
+    const review=active??state.reviews?.[id];
     const misses=Array.isArray(state.skillMisses?.[id])?state.skillMisses[id].filter(m=>m&&typeof m==='object'):[];
     const wins=Array.isArray(state.skillWins?.[id])?state.skillWins[id]:[];
     const pending=recall?.pendingCheck?.(state,id);
@@ -57,7 +58,6 @@ window.MasteryMap=(()=>{
     if(misses.some(m=>m.corrected))evidence.push({source:'correction',label:'Missed, then corrected'});
     else if(misses.length)evidence.push({source:'practice',label:'Attempted, not yet corrected'});
     if(wins.length)evidence.push({source:'daily',label:wins.length+' different question'+(wins.length===1?'':'s')+' right without hints'});
-    const active=review?.others&&recall?.cleanReview?.(state,id);
     const tracks=active?.others?[active,...active.others]:null;
     if(tracks){
       const checked=tracks.filter(row=>row.independent>0).length;

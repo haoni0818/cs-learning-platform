@@ -9,7 +9,7 @@ const vm = require('node:vm');
 const root = join(__dirname, '..');
 const bank = execFileSync(process.platform === 'win32' ? 'python' : 'python3', [
   '-B', '-c', 'import json; from scripts.guest_advanced import public_topics; print(json.dumps(public_topics()))'
-], {cwd:root, encoding:'utf8'});
+], {cwd:root, encoding:'utf8',maxBuffer:2*1024*1024});
 const window = {};
 for (const file of ['networks', 'week-one', 'transfer', 'recall', 'clean-profile']) {
   const source = readFileSync(join(root, 'deploy/vercel', file + '.js'), 'utf8');
@@ -20,6 +20,80 @@ const copy = state => JSON.parse(JSON.stringify(profile.copy(state)));
 const id = 72;
 const progress = (state, index, day) => r.forItem(state, id, index, day);
 const pick = (state, day) => r.pick(state, id, day, net.variantCount(id));
+
+for(const skill of [72,50,58].filter(n=>net.variantCount(n)>=16)){
+  const prior={day:21000,stage:3,due:null,sourceItem:1,lastItem:3,used:[0,2,3],independent:3};
+  const old={reviews:{[skill]:prior},skillWins:{[skill]:[0,2,3]},passed:{[skill]:true}};
+  test('legacy mixed wins in '+skill+' leave history intact and offer focused practice',()=>{
+    const size=net.variantCount(skill);
+    let s=copy(old);
+    assert.equal(r.mastered(s,skill),false);
+    assert.equal(r.mastered(s,skill,1),false);
+    assert.equal(r.forItem(old,skill,1,21001).independent,undefined);
+    assert.deepEqual(s.reviews[skill].used,[0,2,3]);
+    assert.equal(s.reviews[skill].lastItem,3);
+    assert.deepEqual(s.skillWins[skill],[0,2,3]);
+    assert.deepEqual(copy(s),s);
+    const history=JSON.stringify(s.reviews);
+    const seen=new Set([1]);
+    for(const day of [21002,21003,21004]){
+      const i=r.pick(s,skill,day,size);
+      assert.equal(i%4,1);
+      assert.ok(!seen.has(i));
+      seen.add(i);
+      r.assess(s,skill,i,true,true);
+      assert.equal(r.mastered(s,skill),false);
+      r.assess(s,skill,i,true,false);
+      s=copy(s);
+      assert.equal(r.mastered(s,skill),day===21004);
+      assert.equal(r.mastered(s,skill,1),day===21004);
+      assert.equal(JSON.stringify(s.reviews),history);
+      assert.equal(s.passed[skill],true);
+    }
+    assert.equal(r.queue(s,21011)[0].due,null);
+  });
+  test('an earlier mixed history for '+skill+' survives a new miss and two saves',()=>{
+    let s=copy(old);
+    assert.ok(r.record(s,skill,2,21001,false,false,false));
+    s=copy(copy(s));
+    assert.equal(r.forItem(s,skill,1,21001).stage,3);
+    assert.equal(r.forItem(s,skill,2,21001).stage,0);
+    assert.equal(r.queue(s,21001).length,1);
+    assert.equal(r.mastered(s,skill),false);
+  });
+  test('an unfinished legacy schedule in '+skill+' retains its date and needs three matching passes',()=>{
+    for(const assessFirst of [true,false]){
+      let s=copy({reviews:{[skill]:{...prior,day:101,due:r.dueFor(101,2),stage:2,
+        lastItem:2,used:[0,2],independent:2}},skillWins:{[skill]:[0,2]}});
+      assert.equal(s.reviews[skill].due,r.dueFor(101,2));
+      for(let stage=1;stage<=3;stage++){
+        const due=s.reviews[skill].due;
+        const i=r.pick(s,skill,due,net.variantCount(skill));
+        assert.equal(i%4,1);
+        if(assessFirst)r.assess(s,skill,i,true,false);
+        assert.ok(r.record(s,skill,i,due,true,true,false));
+        if(!assessFirst)r.assess(s,skill,i,true,false);
+        s=copy(s);
+        assert.equal(s.reviews[skill].independent,stage);
+        assert.equal(s.reviews[skill].stage,stage);
+        assert.equal(r.mastered(s,skill),stage===3);
+        assert.equal(r.mastered(s,skill,1),stage===3);
+      }
+    }
+  });
+}
+
+test('an uncleaned profile cannot light up delayed recall using unrelated earlier questions',()=>{
+  vm.runInNewContext(readFileSync(join(root,'web/school-ui/mastery-map.js'),'utf8'),{window});
+  const old={reviews:{72:{day:21000,stage:3,due:null,sourceItem:1,lastItem:5,used:[0,2,5],independent:3}},
+    skillWins:{72:[0,2,5]}};
+  for(const s of [old,copy(old),copy(copy(old))]){
+    const skill=window.MasteryMap.guestSkill(s,72,r);
+    assert.equal(skill.state,'completed');
+    assert.ok(!skill.evidence.some(e=>e.label.includes('scheduled independent')));
+    assert.equal(r.mastered(s,72),false);
+  }
+});
 
 // Run the real numerical groups on a bank with the Chapter 1 extension.
 // The previous bank has no separate numerical operations, so exercise
