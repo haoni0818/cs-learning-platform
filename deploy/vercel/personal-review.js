@@ -1,7 +1,7 @@
 'use strict';
 
 // The client already owns Mistakes, hint history and flashcard ratings.
-// Choose skills only. GuestRecall owns the 1/3/7-day clock and variant rotation.
+// Choose skills only. GuestRecall owns the natural-week clock and variant rotation.
 window.PersonalReview=(()=>{
   const topic=id=>Math.floor(id/4);
   const current=(state,id)=>Number.isInteger(id)&&id>=0&&

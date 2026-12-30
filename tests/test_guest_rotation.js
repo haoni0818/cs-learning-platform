@@ -116,7 +116,8 @@ test('review cycles cover every non-source variant before repeating even with mi
         assert.ok(r.record(s,id,item,day,helped,true,helped));
         s=plain(clean.copy(s));
         assert.equal(s.reviews[id].stage,0);
-        assert.equal(s.reviews[id].due,day+1);
+        // Hinted passes retry tomorrow; a missed check waits for next Monday.
+        assert.equal(s.reviews[id].due,helped?day+1:day-((day+3)%7)+7);
       }
       assert.equal(new Set(order.slice(0,count-1)).size,count-1);
       assert.deepEqual(order.slice(count-1),order.slice(0,count-1));
@@ -130,7 +131,7 @@ test('three independent scheduled reviews use three different examples and keep 
   let s={chapter:3};
   assert.ok(r.record(s,61,1,0,false,false,false));
   const seen=new Set([1]);
-  for (const day of [1,4,11]) {
+  for (const day of [4,11,18]) {
     assert.equal(s.reviews[61].due,day);
     const next=r.pick(s,61,day,4);
     assert.ok(!seen.has(next));
@@ -140,7 +141,7 @@ test('three independent scheduled reviews use three different examples and keep 
   }
   assert.equal(s.reviews[61].due,null);
   assert.equal(s.reviews[61].independent,3);
-  assert.ok(r.record(s,61,0,12,false));
+  assert.ok(r.record(s,61,0,19,false));
   assert.equal(s.reviews[61].used,undefined);
   assert.equal(s.reviews[61].sourceItem,0);
 });

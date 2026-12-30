@@ -26,17 +26,18 @@ test('a new Paper 3 learner gets a card outside the pending questions, never the
   assert.equal(topics.length,24);
   const state=fresh();
   assert.equal(FirstSteps.phase(state,'#today'),null);
-  assert.equal(pick(state).id,150);
-  state.sessions.daily=session([60,61,62]);
-  assert.equal(pick(state).id,160);
-  assert.ok(GuestRecall.record(state,60,0,20,false));
-  assert.equal(pick(state).id,160);
+  assert.equal(pick(state,24).id,150);
+  state.sessions.daily={...session([60,61,62]),day:24};
+  assert.equal(pick(state,24).id,160);
+  // Sunday day 24 miss, due Monday day 25, so the concept card links today.
+  assert.ok(GuestRecall.record(state,60,0,24,false));
+  assert.equal(pick(state,24).id,160);
   state.sessions.daily.results.push(false);
-  assert.deepEqual({...pick(state)},{id:150,reason:'From a missed question'});
+  assert.deepEqual({...pick(state,24)},{id:150,reason:'From a missed question'});
   state.chapter=2;
-  assert.equal(pick(state).id,60);
+  assert.equal(pick(state,24).id,60);
   delete state.chapter;
-  assert.equal(pick(state).id,0);
+  assert.equal(pick(state,24).id,0);
 });
 
 test('fresh cards alternate the new topics with theory while protecting pending answers',()=>{
@@ -55,17 +56,18 @@ test('fresh cards alternate the new topics with theory while protecting pending 
 test('due cards and recent misses follow the selected track and avoid an early repeat',()=>{
   const state=fresh();
   for(const id of [2,63,203])assert.ok(GuestCards.record(state,id,19,false));
-  assert.deepEqual({...pick(state)},{id:203,reason:'Marked Again'});
-  assert.ok(GuestCards.record(state,203,20,true));
-  assert.ok(GuestRecall.record(state,82,0,20,false));
-  assert.deepEqual({...pick(state)},{id:202,reason:'From a missed question'});
-  assert.ok(GuestCards.record(state,202,20,true));
+  assert.deepEqual({...pick(state,24)},{id:203,reason:'Marked Again'});
+  assert.ok(GuestCards.record(state,203,24,true));
+  // Sunday day 24 miss, due Monday day 25, so the concept card links today.
+  assert.ok(GuestRecall.record(state,82,0,24,false));
+  assert.deepEqual({...pick(state,24)},{id:202,reason:'From a missed question'});
+  assert.ok(GuestCards.record(state,202,24,true));
   const before=structuredClone(state);
-  assert.ok(![202,203].includes(pick(state).id));
+  assert.ok(![202,203].includes(pick(state,24).id));
   state.chapter=2;
-  assert.equal(pick(state).id,63);
+  assert.equal(pick(state,24).id,63);
   delete state.chapter;
-  assert.equal(pick(state).id,2);
+  assert.equal(pick(state,24).id,2);
   state.chapter=3;
   assert.deepEqual(structuredClone(state),before);
 });

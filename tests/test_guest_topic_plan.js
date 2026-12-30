@@ -38,16 +38,17 @@ test('only credit-bearing practice results count, including the end of the bank'
 
 test('a due unpassed skill wins ties on its due day, leaving the review intact', () => {
   const state = {passed:pass(1,2,8,9)};
-  browser.GuestRecall.record(state,10,0,29,false);
-  browser.GuestRecall.record(state,18,1,27,false);
+  // Skill 10 is due Monday day 32; skill 18 has been due since day 25.
+  browser.GuestRecall.record(state,10,0,31,false);
+  browser.GuestRecall.record(state,18,1,24,false);
   const before = copy(state);
-  assert.equal(pick(state,29).topic,0);
-  assert.equal(pick(state,30).topic,2);
+  assert.equal(pick(state,31).topic,0);
+  assert.equal(pick(state,32).topic,2);
   assert.deepEqual(copy(state),before);
-  browser.GuestRecall.record(state,10,1,30,true,true);
-  assert.equal(pick(state,30).topic,0);
-  browser.GuestRecall.record(state,8,0,28,false);
-  assert.equal(pick(state,30).topic,0);
+  browser.GuestRecall.record(state,10,1,32,true,true);
+  assert.equal(pick(state,32).topic,0);
+  browser.GuestRecall.record(state,8,0,30,false);
+  assert.equal(pick(state,32).topic,0);
 });
 
 test('an unfinished focus takes precedence over a regular paused unit and nearer new work', () => {

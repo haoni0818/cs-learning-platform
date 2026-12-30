@@ -24,7 +24,8 @@ from due_queue import backlog_median  # noqa: F401  (re-exported, single impleme
 
 MIN_SAMPLE = 3
 TASK_TYPES = ("daily", "correction", "delayed_check", "flashcards", "homework", "other")
-LAGS = ("next_day", "day_7", "later")
+LAGS = ("next_week", "later")
+LEGACY_LAGS = ("next_day", "day_7")  # pre-natural-week counters still aggregate
 GAP_BUCKETS = ("3_6", "7_13", "14_plus")
 # (upper bound seconds, label, midpoint used for the median estimate)
 TTFA_BUCKETS = ((10, "0-10s", 5), (30, "10-30s", 20), (60, "30-60s", 45),
@@ -202,13 +203,11 @@ def dashboard(counters, redesign_week=None):
     rows = []
     for week in counters.weeks():
         get = lambda key: counters.get(week, key)  # noqa: E731
-        delayed_success = sum(get(f"delayed:{lag}:success") for lag in LAGS)
+        delayed_success = sum(get(f"delayed:{lag}:success") for lag in LAGS + LEGACY_LAGS)
         delayed_total = sum(get(f"delayed:{lag}:{outcome}")
-                            for lag in LAGS for outcome in ("success", "fail"))
-        day7_success = get("delayed:day_7:success")
-        day7_total = day7_success + get("delayed:day_7:fail")
-        next_day_success = get("delayed:next_day:success")
-        next_day_total = next_day_success + get("delayed:next_day:fail")
+                            for lag in LAGS + LEGACY_LAGS for outcome in ("success", "fail"))
+        next_week_success = get("delayed:next_week:success")
+        next_week_total = next_week_success + get("delayed:next_week:fail")
         gap_returned = sum(get(f"gap:{bucket}:returned") for bucket in GAP_BUCKETS)
         gap_total = gap_returned + sum(get(f"gap:{bucket}:absent") for bucket in GAP_BUCKETS)
         active = get("active_students_max")
@@ -225,8 +224,7 @@ def dashboard(counters, redesign_week=None):
             "daily_completion_rate": _ratio(get("count:daily_complete"), get("count:today_view")),
             "feedback_to_correction_rate": _ratio(get("count:correction_start"), get("count:feedback_open")),
             "correction_completion_rate": _ratio(get("count:correction_complete"), get("count:correction_start")),
-            "next_day_new_question_success_rate": _ratio(next_day_success, next_day_total),
-            "day_7_success_rate": _ratio(day7_success, day7_total),
+            "next_week_success_rate": _ratio(next_week_success, next_week_total),
             "delayed_success_rate": _ratio(delayed_success, delayed_total),
             "return_after_gap_rate": _ratio(gap_returned, gap_total),
             "backlog_median": (round(get("backlog_median_sum") / snapshots, 2)

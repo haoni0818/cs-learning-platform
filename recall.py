@@ -24,7 +24,26 @@ import paper_variants
 import network_papers
 
 TODAY_SQL = daily_path.TODAY_SQL
-INTERVALS = (1, 3, 7)
+INTERVALS = (1, 3, 7)  # stage count only; due dates follow natural weeks
+# Natural-week rhythm (Aaron, trial operation): an independent check falls
+# due on the Monday of the next calendar week (Asia/Shanghai). During a
+# school holiday nothing falls due and nothing is overdue; a due date
+# inside the break moves to the first Monday after it. Aaron: edit these
+# dates to the school's actual holiday.
+HOLIDAYS = ((date(2027, 2, 5), date(2027, 2, 13)),)  # Spring Festival break
+
+
+def _in_holiday(day):
+    return any(start <= day <= end for start, end in HOLIDAYS)
+
+
+def _defer_holiday(day):
+    for start, end in HOLIDAYS:
+        if start <= day <= end:
+            day = end + timedelta(days=1)
+            day += timedelta(days=(7 - day.weekday()) % 7)
+    return day
+
 PAPER_PREFIX = "paper:"
 PRACTICE_NONCE = r"^[0-9a-f]{96}$"
 
@@ -67,7 +86,10 @@ def _label(topic, skill):
 
 
 def _due(day, stage):
-    return day + timedelta(days=INTERVALS[stage]) if stage < 3 else None
+    if stage >= 3:
+        return None
+    monday = day - timedelta(days=day.weekday())
+    return _defer_holiday(monday + timedelta(days=7))
 
 
 def item_for(tenant, learner, topic, skill, day, variant):
@@ -230,7 +252,7 @@ def _entry(key, source, prior, day):
     stage = prior["stage"] if active else 0
     last = prior["review_day"] if active else None
     due = _due(last or source["day"],stage)
-    status = "kept" if not due else "due" if due<=day else "waiting"
+    status = "kept" if not due else "due" if due<=day and not _in_holiday(day) else "waiting"
     entry = dict(topic=topic,skill=skill,label=_label(topic,skill),
                  source=source["source"],source_day=source["day"],stage=stage,
                  due_on=due,status=status,last_on=last,last_correct=prior["correct"] if active else None)

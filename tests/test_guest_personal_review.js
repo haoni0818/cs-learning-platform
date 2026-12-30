@@ -26,13 +26,14 @@ function log(state,day,id,hintUsed,index=0){
 
 test('due work uses actual distinct errors and hints, with a bounded boost and no edits to schedules',()=>{
   const state={};
-  questions.record(state,0,0,99,false);
-  questions.record(state,4,0,95,false);
-  questions.record(state,8,0,99,false);
+  const today=102; // a Monday, when the natural-week checks fall due
+  questions.record(state,0,0,98,false);
+  questions.record(state,4,0,90,false);
+  questions.record(state,8,0,98,false);
   questions.remember(state,8,0,false,1);
   questions.remember(state,8,1,false,2);
-  questions.record(state,12,0,98,false);
-  questions.record(state,12,1,99,true,true,true);
+  questions.record(state,12,0,94,false);
+  questions.record(state,12,1,101,true,true,true);
   const homework={id:'follow',skill:3};
   const rows=[homework,...questions.queue(state,today)];
   const before=JSON.stringify([state,rows]);

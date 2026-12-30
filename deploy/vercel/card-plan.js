@@ -80,10 +80,10 @@
       }
     }
     // A failed Daily three transfer has already moved its next due date to
-    // tomorrow. It is still eligible once the scheduled attempt is recorded.
+    // next week. It is still eligible once the scheduled attempt is recorded.
     const log = state.logs?.[today] ?? (planned?.day === today ? planned.history : null);
     for (const row of homework) {
-      const missed = row.due === today + 1 && Array.isArray(log) && log.slice(0,3).some(r =>
+      const missed = row.due > today && row.due <= today + 14 && Array.isArray(log) && log.slice(0,3).some(r =>
         r?.id === row.id && r.scheduled === true && r.correct === false);
       if (missed || (row.due <= today && (!row.corrected || row.misses.some(m => !m.corrected)))) {
         link(row, row.skill, 'From homework');
@@ -91,7 +91,7 @@
     }
     const practice = root.GuestRecall.queue(state, today);
     for (const row of practice) {
-      if (row.due <= today + 1) link(row, row.id, 'From a missed question');
+      if (row.due !== null && row.due <= today + 14) link(row, row.id, 'From a missed question');
     }
 
     const entries = new Map(root.GuestCards.queue(state, today).map(r => [r.id, r]));

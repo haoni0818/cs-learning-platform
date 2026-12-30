@@ -35,6 +35,18 @@ class Generator(unittest.TestCase):
         self.assertEqual(daily_items.skill_for("Arrays","5"),4)
 
 
+class NaturalWeekSchedule(unittest.TestCase):
+    def test_due_is_next_monday_and_spring_festival_defers(self):
+        # Correction in the week of Mon 2027-02-01: due Mon 2027-02-08 falls
+        # in the Spring Festival break, so it moves to Mon 2027-02-15.
+        self.assertEqual(recall._due(date(2027,2,3),0),date(2027,2,15))
+        self.assertEqual(recall._due(date(2027,1,27),0),date(2027,2,1))
+        self.assertEqual(recall._due(date(2027,2,15),2),date(2027,2,22))
+        self.assertIsNone(recall._due(date(2027,2,15),3))
+        self.assertTrue(recall._in_holiday(date(2027,2,10)))
+        self.assertFalse(recall._in_holiday(date(2027,2,15)))
+
+
 class Recall(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         await setup.StudentPath.asyncSetUp(self)
@@ -54,8 +66,9 @@ class Recall(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await recall._read(self.db,TENANT,ME))["waiting"],1)
         self.assertFalse((await study_growth._checkin(self.db,TENANT,ME))["done"])
         old=None
-        for n,stage,delta in [(1,0,1),(2,1,3),(5,2,7),(12,3,None)]:
-            day=self.today+timedelta(days=n)
+        first=self.today-timedelta(days=self.today.weekday())+timedelta(days=7)
+        for n,stage,delta in [(0,0,7),(7,1,7),(14,2,7),(21,3,None)]:
+            day=first+timedelta(days=n)
             with patch.object(recall,"TODAY_SQL","SELECT DATE '"+str(day)+"'"):
                 view,item,source,variant=await recall._challenge(self.db,TENANT,ME,self.topic,0)
                 self.assertNotIn("answer",view)

@@ -220,7 +220,8 @@ test('a miss gets both alternatives before the delayed source check, with no fal
     assert.equal(recall.record(s,id,3,100,false),false);
     assert(recall.record(s,id,source,100,false,false,false));
     const seen=new Set([source]);
-    for(const d of [101,104]){
+    // Missed day 100, so checks fall on Mondays 102, 109 and 116.
+    for(const d of [102,109]){
       const next=recall.pick(s,id,d,3);
       assert(!seen.has(next));
       seen.add(next);
@@ -229,11 +230,11 @@ test('a miss gets both alternatives before the delayed source check, with no fal
       assert(!recall.mastered(s,id));
     }
     assert.equal(seen.size,3);
-    const last=recall.pick(s,id,111,3);
+    const last=recall.pick(s,id,116,3);
     assert.equal(last,source);
     recall.assess(s,id,last,true,false);
-    assert(recall.record(s,id,last,111,true,true,false));
+    assert(recall.record(s,id,last,116,true,true,false));
     assert(recall.mastered(s,id));
-    assert.equal(recall.queue(s,111)[0].status,'kept');
+    assert.equal(recall.queue(s,116)[0].status,'kept');
   }
 });
