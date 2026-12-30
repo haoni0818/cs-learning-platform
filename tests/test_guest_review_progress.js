@@ -41,3 +41,12 @@ test('a single-operation bank needs no operation classifier',()=>{
   assert.match(mastery({skillWins:{0:[0,1]}},0,1),/2 of 3/);
   assert.match(mastery({skillWins:{0:[0,1,2]}},0,2),/^Mastered/);
 });
+
+test('a confirmed chapter response gets one notice without promoting another pending skill',()=>{
+  const mastery=load(undefined,undefined,s=>s.complete);
+  const state={skillWins:{3:[1,2,3]},complete:false};
+  assert.equal(mastery(state,3,4,true),'You solved a new question without a hint.');
+  state.complete=true;
+  assert.equal(mastery(state,3,4,true),'Mastered · You solved a new question without a hint.');
+  assert.doesNotMatch(mastery(state,3,4),/new question/);
+});

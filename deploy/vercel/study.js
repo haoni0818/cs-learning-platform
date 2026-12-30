@@ -2784,7 +2784,7 @@
         formatAnswer:example=>coach.display(example,example.answer)});
     }
     terms(add(question,'h2'),item.prompt);
-    function feedback(answer,code){
+    function feedback(answer,code,confirmed=false){
       question.querySelector('.we-card')?.remove();
       question.querySelector('.review-context')?.remove();
       const right=results[pos],block=add(question,'div','feedback '+(right?'yes':'no'));
@@ -2793,13 +2793,8 @@
         coach.solution(block,item,{right,answer,used:session.hintUsed},{add,terms});
       }
       const existing=reviewFor(id,index);
-      if((slot==='daily'||topicRun)&&right&&session.hintUsed===false&&
-        state.skillMisses?.[id]?.some(m=>m.quickPassed===session.day&&m.index!==index&&
-          recall.sameOperation?.(id,index,m.index)!==false)){
-        add(block,'small','review-note','You remembered this on a different question without a hint.');
-      }
       if(assessed&&right&&session.hintUsed===false&&!session.reviewed&&(!existing||existing.status==='kept')){
-        const progress=window.ReviewProgress.mastery(state,id,index);
+        const progress=window.ReviewProgress.mastery(state,id,index,confirmed);
         if(progress)add(block,'small','review-note mastery-note',progress);
       }
       if(peer){
@@ -2923,6 +2918,7 @@
       }
       if(hint.open)markHint();
       const prior=sceneProgress();
+      let confirmed=false;
       if(follow){
         const priorDay=scheduled?reviewFor(id)?.day:undefined;
         if(!window.GuestFollowUp.record(state,id,index,today,correct,!!scheduled,session.hintUsed)){
@@ -2934,7 +2930,7 @@
         if(scheduled&&(reviewFor(id)?.status!=='due'||
            !recall.sameOperation(id,state.reviews?.[id]?.sourceItem,index))){home();return;}
         if((slot==='daily'&&!session.catchUp)||(topicRun&&session.day===today&&(topicCheck||scheduled))){
-          window.ChapterReview?.confirm(state,id,index,today,correct,session.hintUsed,topics);
+          confirmed=window.ChapterReview?.confirm(state,id,index,today,correct,session.hintUsed,topics);
         }
         if(assessed)recall.assess(state,id,index,correct,session.hintUsed);
         state.recent[id]=index;
@@ -2985,7 +2981,7 @@
         if(slot==='extra')state.tries.bonus=(state.tries.bonus||0)+1;
       }
       rememberScenes(prior);
-      save();form.remove();feedback(answer,code);
+      save();form.remove();feedback(answer,code,confirmed);
       if(session.catchUp&&results.length===3)window.WeeklyGoal.complete(session.catchUp);
     };
     if(!choice&&matchMedia('(pointer:fine)').matches)a.focus({preventScroll:true});
