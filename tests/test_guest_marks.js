@@ -40,23 +40,24 @@ test('marks keep distinct skills, variants, cards and homework in most recent or
 });
 
 test('all public items survive a clean round trip without duplicates, arbitrary text or invalid IDs', () => {
-  const {StudyMarks:marks,WeekOne,GuestTransfer,Warmup,CleanProfile} = client();
+  const {StudyMarks:marks,WeekOne,GuestTransfer,Warmup,CleanProfile,GuestRecall} = client();
   const refs = [];
   [4,4,3,5,4,4].forEach((count,topic)=>{
     for (let i=0;i<count;i++) refs.push({kind:'card',id:10*topic+i});
   });
   for (let id=0;id<24;id++) {
-    for (let index=0;index<([0,16].includes(id)?9:16);index++) refs.push({kind:'practice',id,index});
+    for (let index=0;index<GuestRecall.size(id);index++) refs.push({kind:'practice',id,index});
   }
   for (const {id} of WeekOne.items) {
     refs.push({kind:'homework',id});
     GuestTransfer.items[id].forEach((_,index)=>refs.push({kind:'follow',id,index}));
   }
   Warmup.items.forEach((group,id)=>group.forEach((_,index)=>refs.push({kind:'warmup',id,index})));
-  assert.equal(refs.length,482);
+  assert.equal(refs.length,562);
   const invalid = [null,[],{kind:'homework',id:'private'},{kind:'follow',id:'constructor',index:0},
     {kind:'follow',id:WeekOne.items[0].id,index:6},{kind:'card',id:23},{kind:'card',id:'1'},
-    {kind:'practice',id:24,index:0},{kind:'practice',id:16,index:9},{kind:'practice',id:0,index:9},
+    {kind:'practice',id:24,index:0},{kind:'practice',id:16,index:9},{kind:'practice',id:0,index:17},
+    {kind:'practice',id:14,index:32},
     {kind:'warmup',id:8,index:0},{kind:'warmup',id:0,index:4},{kind:'warmup',id:2,index:'2'},
     {kind:'warmup',id:'0',index:1},{kind:'warmup',id:-1,index:0},{kind:'warmup',id:2,index:0.5},
     {kind:'practice',id:1,index:-1},{kind:'practice',id:1,index:0.5},{kind:'private',id:2}];
@@ -65,7 +66,10 @@ test('all public items survive a clean round trip without duplicates, arbitrary 
   const clean = CleanProfile.copy(CleanProfile.copy(state));
   assert.deepEqual(plain(clean.marks),refs);
   assert.equal(JSON.stringify(clean).includes('private'),false);
-  assert.ok(JSON.stringify(clean).length < 20000);
+  const legacy=refs.filter(r=>r.kind!=='practice'||r.index<(r.id===0||r.id===16?9:16));
+  assert.equal(legacy.length,482);
+  assert.ok(JSON.stringify(CleanProfile.copy({marks:legacy})).length<20000);
+  assert.ok(JSON.stringify(clean).length<20000+40*(refs.length-legacy.length));
   clean.marks[0].id = 1;
   assert.deepEqual(plain(marks.list(state)),refs);
 });

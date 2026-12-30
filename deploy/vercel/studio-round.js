@@ -21,6 +21,7 @@ window.StudioRound=(()=>{
       const index=entry===undefined?fixed:entry.index;
       const unit=topics[Math.floor(skill/4)]?.skills?.[skill%4];
       if(!Number.isInteger(index)||index<0||!Array.isArray(unit?.items)||index>=unit.items.length)return;
+      if(window.StudioRemix&&index>=window.StudioRemix.size(skill))return;
       const prompt=unit.items[index]?.prompt;
       if(typeof prompt!=='string'||!prompt.trim()||typeof unit.name!=='string'||!unit.name.trim())return;
       rows.push({skill,index,prompt,topic:unit.name,correct});

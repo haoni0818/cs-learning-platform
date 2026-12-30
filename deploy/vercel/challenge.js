@@ -255,9 +255,27 @@ window.PeerQuestion = (() => {
     ],
   };
 
+  function numberHint(skill,index) {
+    if(skill===0&&index>=9)return 'Try a size in KiB and multiply by 1024. Does it give the byte count in the question?';
+    if(index<16)return approach[skill];
+    const first=window.GuestRecall?.operationGroup?window.GuestRecall.operationGroup(skill,index)===1:index%8<4;
+    if(skill===14)return first?
+      'Find the bits in one row of 8 pixels, then multiply by the number of rows. Keep the answer in bits.':
+      'A row has 8 pixels. At 1 bit per pixel that is 1 byte per row. Scale up for the colour depth and the number of rows.';
+    if(skill===1)return 'Divide by two repeatedly. Read the remainders backwards and pad on the left to 12 bits.';
+    if(skill===2)return 'Split the 12 bits into three groups of four. Use the weights 8, 4, 2, 1 for each hexadecimal digit.';
+    if(skill===3)return first?
+      'Read the 12 bits in groups of four. Each group gives one denary digit, including zero.':
+      'Draw three groups of four boxes for the 12 bits. Fill one group per decimal digit, including zero.';
+    if(skill===5)return 'Start with the positive value in 12 bits. From the right, copy through the first 1 and flip every bit to its left.';
+    if(skill===6)return first?
+      'The leading 0 in this 12-bit integer contributes nothing. Add the positive weights of the set bits.':
+      'Read the 12 bits as unsigned first. The leading 1 means you then subtract 4096.';
+  }
   const valid = (n,limit) => Number.isInteger(n) && n>=0 && n<limit;
   const text = value => typeof value==='string' && value.trim().length>0;
-  const size = skill => skill>=24 ? (window.GuestNetworks?.variantCount?.(skill)??4) : skill===0 || skill===16 ? 9 : 16;
+  const size = skill => window.GuestRecall?.size?.(skill) ??
+    (skill>=24 ? (window.GuestNetworks?.variantCount?.(skill)??4) : ({0:17,1:24,2:24,3:32,5:24,6:32,14:32,16:9}[skill]??16));
   const allowed = (skill,index,style) =>
     valid(skill,window.G11Extension?4*(6+window.GuestNetworks.topics.length):144) && valid(index,size(skill)) && valid(style,skill>=96?1:2) &&
     (skill<24 || window.GuestNetworks?.skills?.includes(skill));
@@ -274,7 +292,7 @@ window.PeerQuestion = (() => {
     const item = unit?.items?.[index];
     if (!item || ![unit.name,item.prompt,item.hint,item.answer,item.explanation].every(text)) return null;
     if (skill>=24 ? !choice(item) : item.format==='choice') return null;
-    const alternative = skill<24 ? approach[skill] : skill<60 ?
+    const alternative = skill<24 ? numberHint(skill,index) : skill<60 ?
       choiceHints[Math.floor(skill/4)-6][skill%4] : paperHints[skill]?.[index];
     if(style===1&&!text(alternative))return null;
     return {skill,index,style,name:unit.name,item,hint:style===0 ? item.hint : alternative};
@@ -285,6 +303,8 @@ window.PeerQuestion = (() => {
     if (!source) return [];
     const choices = [];
     for (let i=0; i<size(skill); i++) {
+      // A peer retry should still ask for the original operation and unit.
+      if(window.GuestRecall?.sameOperation?.(skill,exclude,i)===false)continue;
       const next = get(topics,skill,i,0);
       if (next && next.item.prompt!==source.item.prompt) choices.push(i);
     }

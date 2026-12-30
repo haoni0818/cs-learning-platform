@@ -45,7 +45,22 @@
   const networks = () => banks.get(root.GuestNetworks?.topics?.length) ?? null;
   const skillIds = () => firstSkills.concat(networks()?.skills ?? []);
   const skill = id => natural(id) && (id<24 || networks()?.skills.includes(id));
-  const size = id => id>=24 ? (root.GuestNetworks?.variantCount?.(id)??4) : id===0 || id===16 ? 9 : 16;
+  // Original positions remain stable for saved questions, drafts and
+  // dated attempts. The prefix comparison bank has only nine originals.
+  const size = id => id>=24 ? (root.GuestNetworks?.variantCount?.(id)??4) :
+    id===0 ? 17 : id===16 ? 9 : [3,6,14].includes(id) ? 32 : [1,2,5].includes(id) ? 24 : 16;
+  const originalSize=id=>id===0||id===16?9:16;
+  function operationGroup(id,index){
+    const n=originalSize(id);
+    // BCD, signed reads and pixel data alternate operations in blocks of
+    // four. The second release adds four more items to each existing pool.
+    if(index<n)return 0;
+    return [3,6,14].includes(id)&&index%8>=4?2:1;
+  }
+  function sameOperation(id,source,index){
+    return id>=24||operationGroup(id,source)===operationGroup(id,index);
+  }
+  const poolSize=(id,source)=>id>=24?size(id):source<originalSize(id)?originalSize(id):8;
   const variant = (id,index) => natural(index) && index<size(id);
   const map = value => value !== null && typeof value === 'object' && !Array.isArray(value);
   const verified = row => natural(row?.independent) && row.independent <= row.stage ? row.independent : undefined;
@@ -65,9 +80,10 @@
   // only the last review and the original miss, which is never a new test.
   function rotation(id, row) {
     if (!skill(id) || !map(row) || !variant(id,row.lastItem) || !variant(id,row.sourceItem)) return [];
-    const list = Array.isArray(row.used) && row.used.length < size(id) ? row.used : [];
-    const used = new Set(list.filter(i=>variant(id,i) && i!==row.sourceItem && i!==row.lastItem));
-    if (row.lastItem!==row.sourceItem) used.add(row.lastItem);
+    const list = Array.isArray(row.used) && row.used.length < poolSize(id,row.sourceItem) ? row.used : [];
+    const used = new Set(list.filter(i=>variant(id,i) && sameOperation(id,row.sourceItem,i) &&
+      i!==row.sourceItem && i!==row.lastItem));
+    if (row.lastItem!==row.sourceItem&&sameOperation(id,row.sourceItem,row.lastItem)) used.add(row.lastItem);
     return [...used];
   }
 
@@ -81,7 +97,8 @@
     if (prior && prior.day > day) return false;
     if (scheduled) {
       // Includes duplicate submissions and a paused review superseded by a new miss.
-      if (!prior || prior.due === null || prior.due > day || inHoliday(day)) return false;
+      if (!prior || prior.due === null || prior.due > day || inHoliday(day) ||
+          !sameOperation(id,prior.sourceItem,itemIndex)) return false;
     } else if (correct) {
       return false;
     }
@@ -145,7 +162,13 @@
     const used = passed ? rotation(id,review) : [];
     return used.length===passed ? used : [];
   }
-  const mastered = (state,id) => wins(state,id).length===target;
+  // Topic progress keeps its existing three wins. For a specific follow-up
+  // those wins must all demonstrate the requested operation.
+  function mastered(state,id,source){
+    const passed=wins(state,id);
+    return passed.length===target&&(source===undefined||
+      variant(id,source)&&passed.every(index=>sameOperation(id,source,index)));
+  }
 
   function assess(state,id,index,correct,assisted) {
     if (!map(state) || !skill(id) || !variant(id,index) || typeof correct!=='boolean') return;
@@ -176,6 +199,10 @@
     const row = entry(state, id);
     const tries = state?.tries?.[id];
     let choices = Array.from({length:count},(_,i)=>i);
+    // A missed BCD decoding task must be checked by decoding again. The
+    // same distinction applies to signed registers of different widths.
+    if(row&&row.due!==null&&count===size(id))
+      choices=choices.filter(i=>sameOperation(id,row.sourceItem,i));
     // A three-item skill needs the original miss for the last independent
     // pass. Only revisit it once both alternative applications have passed.
     if(row&&count===3&&size(id)===count&&row.sourceItem!==row.lastItem){
@@ -189,7 +216,7 @@
     }
     // Rotation tracks the full skill bank. Try all eligible variants once
     // before reusing the oldest, including after a hint or a failed review.
-    if (row && count===size(id)) {
+    if (row && (count===size(id) || (count===originalSize(id)&&row.sourceItem<count))) {
       const used = rotation(id, row);
       const fresh = choices.filter(i=>!used.includes(i));
       if (!fresh.length) return used.find(i=>choices.includes(i));
@@ -233,7 +260,7 @@
     return rows;
   }
 
-  root.GuestRecall = Object.freeze({record, queue, pick, remember, book, rotation, needsBank,
+  root.GuestRecall = Object.freeze({record, queue, pick, remember, book, rotation, needsBank,size,sameOperation,operationGroup,
     dueFor:(day,stage,assisted)=>stage>=intervals.length?null:assisted===true?deferHoliday(day+1):nextWeekDue(day),
     legacyDueFor:(day,stage,assisted)=>stage>=intervals.length?null:day+(assisted===true?1:intervals[stage]),
     assess, wins, mastered, mix, target, get networks(){return networks();}});

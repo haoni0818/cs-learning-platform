@@ -13,6 +13,8 @@ import daily_items
 _CHECKS = {
     "prefix": ("Which unit contains 1,024 bytes?","kB","KiB",1,
                "One KiB is 1,024 bytes and one kB is 1,000 bytes. For MiB and MB, apply the corresponding factor twice."),
+    "to_kib": ("Which calculation converts bytes to KiB?","Divide by 1000","Divide by 1024",1,
+               "A kibibyte contains 1024 bytes. Dividing by 1024 gives the number of kibibytes."),
     "difference": ("To find how many more bytes one file uses than another, which quantity do you need?","The difference","The sum",0,
                    "Convert each full amount to bytes. Subtract the smaller byte total from the larger one."),
     "order": ("When converting denary to binary by repeated division by two, where does the first remainder go?","Left end","Right end",1,
@@ -45,6 +47,8 @@ _CHECKS = {
                "List the bytes for coordinates, radius and fill colour for one circle. Multiply the total by the number of circles."),
     "bytes": ("How do you convert 24 bits to bytes?","Divide by 8","Multiply by 8",0,
               "Each byte contains eight bits. Label the starting and target units before choosing the operation."),
+    "pixel_data": ("Eight pixels each use 3 bits. How many bits do the pixels occupy?","24 bits","8 bits",0,
+                   "Multiply the pixel count by the number of bits per pixel. Eight lots of 3 bits give 24 bits."),
     "bpp": ("After removing the header, what does multiplying the pixel data size in bytes by 8 give?","Total pixel count","Total bits of pixel data",1,
             "Remove the header. Multiply the remaining bytes by eight, then divide by the pixel count (width × height) to find bits per pixel."),
     "levels": ("How many two-bit binary patterns are there from 00 to 11?","Four","Three",0,
@@ -74,6 +78,8 @@ _CHECKS = {
 # Codes are shared only when the same advice is appropriate on both items.
 _RULES = {
     "same_prefix": ("prefix","Binary and decimal prefixes","The i marks a binary prefix. Compare the byte counts for one unit of each kind."),
+    "kib_unchanged": ("to_kib","Convert the byte count","This matches the size in bytes. Divide by 1024 to express the size in KiB."),
+    "kib_divide_eight": ("to_kib","Start with bytes","This matches division by 8, which converts bits to bytes. The size is already in bytes. Divide it by 1024 for KiB."),
     "one_block": ("difference","Check the quantity","This matches the difference for one unit. Check how many units are given on each side."),
     "binary_total": ("difference","Include the smaller amount","This matches the larger byte total. Compare it with the smaller total."),
     "decimal_total": ("difference","Compare both quantities","This matches the decimal byte total. Write both totals before subtracting."),
@@ -115,6 +121,9 @@ _RULES = {
     "repeat_header": ("header","Count the header once","The header belongs to the file. Multiply only the size of one circle record by the number of circles."),
     "one_record": ("object","From one circle to the file","This matches the properties of one circle. Include the object count and the header."),
     "pixels_bits": ("bytes","Use matching units","Check whether your pixel data is still in bits. The header is already in bytes."),
+    "raw_pixel_count": ("pixel_data","Include the colour depth","This matches the number of pixels. Multiply by the bits per pixel, then check the requested unit."),
+    "raw_bitmap_bytes": ("pixel_data","Keep the size in bits","This matches the size in bytes. The question asks for bits, so stop after multiplying by the colour depth."),
+    "raw_bitmap_bits": ("bytes","Convert the pixel data to bytes","This matches the size in bits. Divide the bit count by 8 to get bytes."),
     "bitmap_bits": ("bytes","Pixel data and header","This matches the total pixel bits. Check the units, then include the header."),
     "header_as_bits": ("header","Units of the header","The header size is already in bytes. Divide only the pixel bit count by eight."),
     "depth_bytes": ("bpp","Units per pixel","This matches bytes per pixel. Check the requested unit."),

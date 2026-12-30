@@ -1283,10 +1283,40 @@ window.PaperPack=(()=>{
       const comment=delta>0?'+'+amount+unit+' since ':delta<0?amount+unit+' below ':'Same mark as ';
       add(host,'p','pp-mark-change'+(delta>0?' pp-improved':''),comment+'version '+version);
     }
+    function practiceFor(item,row){
+      // Older returns may have no skill. Only inspect comments already
+      // present in this returned version. Never rewrite the saved choice.
+      const planner=window.PaperFocus;
+      if(!cloud||due||!planner?.feedback)return {skill:row.skill,related:true};
+      const result=planner.feedback(item.id,row.mark,item.marks,row.comment);
+      const skill=row.skill??result?.skill;
+      // A whole-question warm-up may be about a different part entirely.
+      return {skill,bcd:result?.bcd,related:skill!==undefined||!!result&&!result.missed};
+    }
+    function bcdCheck(panel,id){
+      const section=add(panel,'details','pp-bcd');
+      const part=id.split('_').at(-1).toUpperCase()+'(c)';
+      add(section,'summary','','Practise '+part+' · BCD applications');
+      add(section,'p','','A scoreboard shows 25 on two decimal displays. Why might the designer choose BCD?');
+      const choices=[
+        ['BCD makes the score more accurate.',
+          'The score is already an exact whole number. Think about how the board displays each digit. Try again.'],
+        ['Each four-bit group can drive one display digit through a decoder.',
+          'Correct. In BCD, 0010 gives the 2 and 0101 gives the 5. In '+part+', name a device and explain how separate digit groups help it display a number.'],
+        ['BCD stores every score in fewer bits than unsigned binary.',
+          'BCD needs eight bits for 25. Unsigned binary needs only five. Think about the two display digits and try again.']
+      ];
+      for(const [answer,reason] of choices){
+        button(section,'pp-bcd-choice',answer,()=>{response.textContent=reason;});
+      }
+      const response=add(section,'p','pp-bcd-response');
+      response.setAttribute('role','status');
+    }
     function markedQuestion(version,index){
       const result=feedback.get(version);
       if(!result||!pack?.items[index]||!available())return;
-      const item=pack.items[index],{mark,skill}=result.items[item.id];
+      const item=pack.items[index],row=result.items[item.id],{mark}=row;
+      const {skill,bcd,related:offerPractice}=practiceFor(item,row);
       const history=book.exportFile().versions;
       const answer=history[version-1].answers[item.id];
       const latest=book.latest().version;
@@ -1330,9 +1360,10 @@ window.PaperPack=(()=>{
         add(panel,'pre','pp-submitted-answer',answer.trim()?answer:'No answer submitted.');
       }
       if(earlier)previousAnswer(panel,history[earlier.version-1],item.id,earlier.items[item.id]);
-      if(version===latest&&partial&&skill!==undefined){
-        recall?.(panel,{skill,stamp:result.stamp,version,id:item.id});
+      if(version===latest&&partial&&row.skill!==undefined){
+        recall?.(panel,{skill:row.skill,stamp:result.stamp,version,id:item.id});
       }
+      if(partial&&bcd)bcdCheck(panel,item.id);
       if(version!==latest){
         add(panel,'p','pp-note','This is an earlier submission. Version '+latest+' is your latest.');
       }else if(!expired()&&latest<maxVersions){
@@ -1340,10 +1371,10 @@ window.PaperPack=(()=>{
         button(panel,partial?'primary pp-revise-question':'pp-link pp-revise-question',
           useDraft?'Continue draft here':'Edit this answer',()=>edit(index,true));
       }
-      if(partial&&typeof practise==='function'){
+      if(partial&&offerPractice&&typeof practise==='function'){
         // Keep focus on the trigger so the practice dialog can restore it.
         let pending=false;
-        const label=window.PaperFocus?.name(skill);
+        const label=window.PaperFocus?.label(item.id,skill);
         const related=button(panel,'pp-link pp-practise',label?'Practise · '+label:'Try a related question',async()=>{
           if(pending||!related.isConnected||(dirty&&!save(current)))return;
           pending=true;error.textContent='';
@@ -1395,11 +1426,12 @@ window.PaperPack=(()=>{
       const list=add(page,'details','pp-breakdown');
       add(list,'summary','','All '+pack.items.length+' questions');
       pack.items.forEach((q,i)=>{
-        const {skill,mark}=marked.items[q.id];
+        const {mark}=marked.items[q.id];
+        const {skill,bcd}=practiceFor(q,marked.items[q.id]);
         const row=button(list,'pp-breakdown-row','',()=>markedQuestion(marked.version,i));
         add(row,'strong','','Q'+(i+1));
         add(row,'span','',mark===q.marks?'Full marks':path.edited.includes(i)?'Draft edited':
-          (window.PaperFocus?.name(skill)||'To review'));
+          (window.PaperFocus?.label(q.id,skill)||(bcd?'BCD applications':'To review')));
         add(row,'strong','',mark+' / '+q.marks);
       });
     }

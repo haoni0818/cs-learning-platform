@@ -341,11 +341,13 @@
   }
   function openWarmup(preview=false){
     if(preview){
-      const match=/^#skill\/(0|[1-9]\d?)$/.exec(location.hash);
+      const match=/^#skill\/(0|[1-9]\d?)(?:\/(0|[1-9]\d?))?$/.exec(location.hash);
       document.title='Quick practice · CS Learning';
       if(match){
         const id=Number(match[1]);
-        const skill=id<24||networks.skills.includes(id)?skillFor(id):null;
+        const bank=id<24||networks.skills.includes(id)?skillFor(id):null;
+        const source=match[2]===undefined?undefined:Number(match[2]);
+        const skill=window.PaperFocus.projectedSkill(id,source,bank);
         if(skill?.items.length)return warmup(id,0,'link',skill);
       }
     }
@@ -815,9 +817,18 @@
     window.ExamLayout.render(owner,txt,window.TermHelp.render);
     // A glossary button must stay with its value, even on a narrow screen.
     for(const unit of owner.querySelectorAll('.term-help-word')){
-      if(!/^(kHz|Hz|ms|KiB|MiB|kB|MB)$/.test(unit.textContent))continue;
       const before=unit.previousSibling;
       if(before?.nodeType!==Node.TEXT_NODE)continue;
+      const after=unit.nextSibling;
+      if(before.data.endsWith('(')&&after?.nodeType===Node.TEXT_NODE&&after.data.startsWith(')')){
+        const start=before.splitText(before.length-1);
+        after.splitText(/^[)][.,!?]?/.exec(after.data)[0].length);
+        const group=document.createElement('span');
+        group.className='question-quantity';
+        start.replaceWith(group);group.append(start,unit,after);
+        continue;
+      }
+      if(!/^(kHz|Hz|ms|KiB|MiB|kB|MB)$/.test(unit.textContent))continue;
       const value=before.data.match(/\b\d{1,6}(?:\.\d+)?[ \t]*$/);
       if(!value)continue;
       const text=before.splitText(value.index);
@@ -879,25 +890,27 @@
   }
   const paperIndex=id=>assignment.items.findIndex(item=>('9618_'+item.id).startsWith(id+'_'));
   function relatedPaperPractice(id,version,target,revision){
-    if(target!==undefined){
+    const planner=window.PaperFocus;
+    const walkthrough=planner?.walkthrough(id,target);
+    if(target!==undefined&&walkthrough===undefined){
       if(!window.PaperFocus.name(target))return false;
       const skill=skillFor(target);
       // A quick check should not reveal a paused prompt or the variant
       // that the daily rotation would give this learner next.
       const reserved=new Set([state.recent[target],window.GuestRecall.pick(state,target,day(),skill.items.length)]);
-      reserved.add(window.PaperFocus.example(state,target,day(),skill.items.length));
+      reserved.add(planner.example(state,target,day(),skill.items.length,id));
       for(const round of Object.values(state.sessions)){
         if(!round||round.cards)continue;
         if(round.ids?.[round.pos]===target)reserved.add(round.item);
         reserved.add(round.variants?.[target]);
       }
-      const items=skill.items.filter((_,i)=>!reserved.has(i));
+      const items=skill.items.filter((_,i)=>!reserved.has(i)&&planner.matches(id,target,i));
       if(!items.length)return false;
       const index=(nextExamples.get('skill/'+target)??0)%items.length;
       const indices=items.map(item=>skill.items.indexOf(item));
-      return warmup(target,index,'feedback',{name:skill.name,items,indices},revision);
+      return warmup(target,index,'feedback',{name:planner.label(id,target),items,indices},revision);
     }
-    const q=paperIndex(id);
+    const q=walkthrough??paperIndex(id);
     if(q<0||!window.Warmup?.items[q])return false;
     warmup(q,nextExamples.get(q)??1,'feedback',null,revision);
   }
@@ -965,7 +978,7 @@
         progress:info=>{
           if(!local&&profiles===owner&&profile===profiles.id)paperDraft=info?{...info,owner,profile}:null;
         },
-        recall:(panel,{skill,stamp})=>paperCheck(panel,skill,Math.floor((Date.parse(stamp)+28800000)/86400000),'paper')});
+        recall:(panel,{skill,stamp,id})=>paperCheck(panel,skill,Math.floor((Date.parse(stamp)+28800000)/86400000),'paper',id)});
     }
     if(!local&&profiles.cloud&&!focus)window.WeeklyStudent?.entry(app,()=>{
       if(window.PaperPack.prepareLeave())openWeekly();
@@ -1139,18 +1152,23 @@
   }
   // Keep lesson evidence separate from the grade. A dated attempt can only
   // describe this skill, never the student's performance on a whole paper.
-  function paperCheck(host,skill,returnedDay,place){
+  function paperCheck(host,skill,returnedDay,place,paper){
     const programming=window.ClassCloud?.g12&&skill>=84&&skill<96;
-    const name=programming?skillFor(skill)?.name:window.PaperFocus.name(skill);
+    const name=programming?skillFor(skill)?.name:window.PaperFocus.label(paper,skill);
     if(!profiles.cloud||!name)return;
-    const today=day(),report=window.PaperFocus.recall(state,skill,returnedDay,today);
+    const today=day(),report=window.PaperFocus.recall(state,skill,returnedDay,today,paper);
     if(!report||(!report.day&&(place!=='paper'||today!==returnedDay))||place==='finish'&&report.day!==today)return;
     const {status}=report;
+    // The dated report checks the operation and allows one row per skill.
+    // A retry changes only that Daily item's label, never its original result.
+    const missed=status==='miss'&&state.logs[report.day].find(r=>r.id===skill);
+    const retry=missed&&state.skillMisses?.[skill]?.find(m=>m.index===missed.index);
+    const fixed=retry?.corrected===true&&(retry.via&1)!==0;
     const date=report.day===today?'Today':report.day===today-1?'Yesterday':
       new Date(report.day*86400000).toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'});
     const label={
       none:'Daily checks count from tomorrow.',
-      miss:'Try again from memory',helped:'Correct with a hint',
+      miss:fixed?'Daily question corrected on retry':'Try again from memory',helped:'Correct with a hint',
       unknown:'Correct · Hint use unknown',independent:'Correct without a hint',
       retained:'You solved two examples on different days without hints.'
     }[status];
@@ -1162,7 +1180,7 @@
     }
     const title=place==='finish'?name:'Daily three · '+name;
     add(box,'strong','',title);
-    add(box,'span','',!report.day||place==='finish'||status==='retained'?label:date+' · '+label);
+    add(box,'span','',!report.day||place==='finish'||status==='retained'||fixed?label:date+' · '+label);
   }
   function paperMistakes(wrap,total,other){
     // Quick examples are on the device. Only the signed-in course's
@@ -1235,7 +1253,7 @@
             (draft?.edited.includes(id)?' · Draft edited':''));
           const go=button(line,'small-btn','Review',()=>openPapers(false,{version,id}));
           go.setAttribute('aria-label','Review feedback for question '+(q+1)+', version '+version);
-          paperCheck(row,skill,returnedDay,'book');
+          paperCheck(row,skill,returnedDay,'book',id);
         }
       }catch{
         if(group.isConnected&&!last){
@@ -1980,12 +1998,18 @@
       if(ids.length===3)break;
       if(!ids.includes(id)){ids.push(id);due.push(id);}
     }
-    let pick=null,number;
+    let pick=null,number,paper,index;
     if(!extra&&profiles.cloud&&!scope.chapter&&homePaper?.summary?.gaps?.length&&!guideStep()){
       const blocked=new Set(followRows().filter(row=>row.status!=='kept').map(row=>row.skill));
-      for(const id of cycle)if(mastered(id))blocked.add(id);
       const planner=window.PaperFocus;
-      pick=planner.choose(homePaper.summary,state,today,ids,due,blocked);
+      const chosen=planner.target(homePaper.summary,scope,today,ids,due,blocked);
+      if(chosen){
+        pick=chosen.id;
+        index=chosen.index;
+        paper=chosen.paper;
+        const q=paperIndex(paper);
+        if(q>=0)number=q+1;
+      }
       if(pick!==null&&!ids.includes(pick))ids[planner.slot(state,ids,due,blocked)]=pick;
     }
     if(!extra&&profiles.cloud&&state.chapter===3&&window.ClassCloud?.g12&&homePaper?.summary){
@@ -1997,7 +2021,15 @@
     if(!extra)window.PersonalReview?.personalise({state:scope,today,ids,due,pool,pick,skip:work?.skill});
     const focus=extra||pick!==null||work?null:window.PersonalReview?.focus(scope,today,ids);
     const lesson=planned&&ids.some(id=>planned.ids.includes(id))?planned.label:'';
-    return {ids,due,pick,number,focus,lesson};
+    return {ids,due,pick,number,focus,lesson,paper,index};
+  }
+  function pinDailyItem(){
+    if(slot!=='daily'||session.pos>=session.ids.length)return;
+    const id=session.ids[session.pos],index=session.variants?.[id];
+    if(Number.isInteger(id)&&Number.isInteger(index)&&skillFor(id)?.items[index]){
+      session.item=index;
+      session.hintUsed=false;
+    }
   }
   function rebuildSession(key,ids,title,scheduled=[],cards=false,optional=false,variants,plan){
     if(!ids.length)return choosePractice();
@@ -2012,8 +2044,9 @@
     }
     // Keep the reason in this view only. Session sync keeps ordinary IDs.
     if(plan?.focus)personalPicks.set(session,plan.focus);
-    if(plan&&plan.pick!==null)teacherPicks.set(session,{id:plan.pick,number:plan.number,returnedDay:homePaper?.summary?.returnedDay});
+    if(plan&&plan.pick!==null)teacherPicks.set(session,{id:plan.pick,paper:plan.paper,number:plan.number,returnedDay:homePaper?.summary?.returnedDay});
     if(variants)session.variants=variants;
+    pinDailyItem();
     save();show();
   }
   async function startDaily(today,paused){
@@ -2049,13 +2082,18 @@
     }
     const plan=skillPlan(today,false);
     const {ids,due,pick}=plan;
-    const variants=pick===null?undefined:{[pick]:window.PaperFocus.example(state,pick,today,skillFor(pick).items.length)};
+    const variants=pick===null?undefined:{[pick]:plan.index??window.PaperFocus.example(state,pick,today,skillFor(pick).items.length,plan.paper)};
     rebuildSession('daily',ids,'Daily three',due,false,false,variants,plan);
   }
   function start(key,i,fromToday=false){
     const today=day();
     if(state.sessions[key]){
       const paused=state.sessions[key];
+      if(key==='daily'&&profiles.cloud&&!window.ClassCloud?.g12&&homePaper?.summary){
+        const match=window.PaperFocus.resume(homePaper.summary,paused,today);
+        if(match)teacherPicks.set(paused,{...match,number:paperIndex(match.paper)+1});
+        else teacherPicks.delete(paused);
+      }
       if(key==='daily'&&paused.day===today&&state.chapter===3&&profiles.cloud&&window.ClassCloud?.g12&&
           paused.ids.some(id=>id>=84&&id<96&&Number.isInteger(paused.variants?.[id])))return startDaily(today,paused);
       session=state.sessions[key];slot=key;
@@ -2146,7 +2184,9 @@
         row.dataset.skill=r.id;
         const line=add(row,'div','book-line');
         const copy=add(line,'div');
-        add(copy,'strong','',skill.name);
+        const reference=r.retry??source??misses[0]?.index;
+        const label=window.PaperFocus.variantLabel(r.id,reference)||skill.name;
+        add(copy,'strong','',label);
         const origin=misses.reduce((bits,m)=>bits|m.via,0);
         const labels=['Daily three','Practice','Extra practice','Friend challenge'].filter((_,i)=>origin&(1<<i));
         if(labels.length)add(copy,'span','book-origin',labels.join(' · '));
@@ -2156,9 +2196,11 @@
           if(r.retry!==undefined)return rebuildSession('single',[r.id],'Retry',[],false,true,{[r.id]:r.retry});
           const scheduled=status==='due';
           if(scheduled&&!dueNow().some(x=>x.id===r.id)){home();return;}
-          rebuildSession('single',[r.id],scheduled?'Mistake review':'Extra practice',scheduled?[r.id]:[],false,!scheduled);
+          const next=scheduled?undefined:window.PaperFocus.practice(state,r.id,reference,day());
+          rebuildSession('single',[r.id],scheduled?'Mistake review':'Extra practice',scheduled?[r.id]:[],false,!scheduled,
+            Number.isInteger(next)?{[r.id]:next}:undefined);
         });
-        b.setAttribute('aria-label',b.textContent+' · '+skill.name);
+        b.setAttribute('aria-label',b.textContent+' · '+label);
         if(misses.length)missedExamples(row,r.id,misses);
       }
     }
@@ -2167,8 +2209,10 @@
     const reveal=add(row,'details');
     const count=misses.length;
     add(reveal,'summary','',label||(count===1?'Missed question':count+' missed questions'));
+    const mixed=new Set(misses.map(m=>window.PaperFocus.variantLabel(id,m.index))).size>1;
     for(const m of misses){
       const old=skillFor(id).items[m.index],example=add(reveal,'section','original-miss');
+      if(mixed)add(example,'strong','',window.PaperFocus.variantLabel(id,m.index));
       terms(add(example,'p'),old.prompt);
       const actions=add(example,'div','book-line');
       button(actions,'small-btn',m.corrected?'Retry · Corrected':'Retry this question',()=>{
@@ -2342,10 +2386,8 @@
       }
       const existing=reviewFor(id);
       if(assessed&&right&&session.hintUsed===false){
-        const n=recall.wins(state,id).length;
-        if(n)add(block,'small','review-note mastery-note',n===recall.target?
-          'Mastered · This skill leaves mixed practice. You can still choose it yourself.':
-          'Skill progress: '+n+' of '+recall.target+' different questions correct first try, no hints');
+        const progress=window.ReviewProgress.mastery(state,id,index);
+        if(progress)add(block,'small','review-note mastery-note',progress);
       }
       if(peer){
         if(!right)add(block,'small','review-note',persistent?'Added to Mistakes · Your score stays private.':'Practice only · No profile saved');
@@ -2525,7 +2567,9 @@
     if(slot==='single'){
       const id=session.ids[0];delete state.sessions.single;save();returnToBook(id);return;
     }
-    session.pos++;delete session.item;delete session.hintUsed;delete session.reviewed;save();show();
+    session.pos++;delete session.item;delete session.hintUsed;delete session.reviewed;
+    pinDailyItem();
+    save();show();
   }
   function finish(panel){
     const {ids,results,cards}=session;
@@ -2564,7 +2608,7 @@
     if(slot==='daily')window.EvidenceSignal?.dailySummary(end,
       {firstTry:ids.length-missed.length,corrected:0});
     const pick=teacherPicks.get(session);
-    if(slot==='daily'&&pick&&results[ids.indexOf(pick.id)])paperCheck(end,pick.id,pick.returnedDay,'finish');
+    if(slot==='daily'&&pick&&results[ids.indexOf(pick.id)])paperCheck(end,pick.id,pick.returnedDay,'finish',pick.paper);
     if(slot==='daily'&&!pick){
       const focus=personalPicks.get(session);
       const item=session.history?.find(row=>row?.correct&&Number.isInteger(row.id)&&(focus?row.id===focus.id:row.scheduled));

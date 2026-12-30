@@ -11,16 +11,17 @@ window.PaperScheme=(()=>{
     return node;
   }
   const marks=n=>n+(n===1?' mark':' marks');
-  function feedback(host,comment,teacher){
+  function feedback(host,comment,teacher,{id,max},mark){
     host.replaceChildren();
     if(!comment.trim())return;
-    // Only format explicit submarks. Older free-text feedback stays verbatim.
-    const lines=comment.split(/\r\n?|\n/).map(text=>{
-      const match=/^\s*((?:Q\d{1,2})?(?:\s*\([a-z0-9]{1,4}\)){1,3})\s+(\d{1,2})\s*\/\s*(\d{1,2})\s*[-–—:]\s*(.+)$/i.exec(text);
-      if(!match||!Number(match[3])||Number(match[2])>Number(match[3]))return {text};
-      return {part:match[1],score:Number(match[2]),max:Number(match[3]),text:match[4]};
-    });
-    if(!lines.some(row=>row.part)){
+    const parse=window.PaperFocus?.feedback;
+    const lines=parse?.(id,mark,max,comment,teacher&&mark==null)?.lines;
+    if(teacher&&parse&&!lines){
+      const target=id.split('_').at(-1).toUpperCase()+(mark==null?'':' ('+mark+'/'+max+')');
+      add(host,'p','ps-warning wrong','Check the part labels and scores for '+target+'.').setAttribute('role','status');
+      return;
+    }
+    if(!lines?.some(row=>row.part)){
       if(teacher)return; // The editable field already shows this text.
       add(host,'strong','','Teacher comment');
       add(host,'p','',comment);
@@ -35,7 +36,7 @@ window.PaperScheme=(()=>{
       const line=add(host,'div','ps-point'+(score<max?' ps-lost':''));
       add(line,'strong','',part+' · '+score+'/'+max);
       add(line,'span','',score<max?marks(max-score)+' lost':'Full marks');
-      add(line,'p','',text);
+      if(text)add(line,'p','',text);
     }
   }
 
@@ -149,11 +150,12 @@ window.PaperScheme=(()=>{
     if(teacher&&showGuide)guide(host,options);
     const notes=add(host,'div','ps-notes'+(teacher?'':' pp-teacher-note'));
     if(!teacher&&showGuide)guide(host,options);
-    let previous;
-    function update(comment){
-      if(previous===comment)return;
-      feedback(notes,comment,teacher);
-      previous=comment;
+    let previous,previousMark;
+    function update(comment,mark){
+      if(!teacher)mark=returned.items[id].mark;
+      if(previous===comment&&previousMark===mark)return;
+      feedback(notes,comment,teacher,options,mark);
+      previous=comment;previousMark=mark;
     }
     if(!teacher)update(returned.items[id].comment);
     return {update};

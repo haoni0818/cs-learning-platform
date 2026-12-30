@@ -112,19 +112,69 @@ window.StudioRemix=(()=>{
       'Subtract the compressed size from the original size.\nDivide the saving by the original size and express it as a percentage.']
   ];
 
+  // The first sixteen variants retain their original direction and width.
+  // These appended prompts use a different width or ask for the inverse.
+  const twelveBit={
+    1:[/^Write denary (\d+) in unsigned 12-bit binary\. Include any leading zeros\.$/,
+      'Convert the denary integer $1 to unsigned 12-bit binary. Include any leading zeros.',
+      'A register stores unsigned integers using 12 bits.\nWrite the bit pattern for denary $1, including any leading zeros.',
+      'Write the place values from 2048 on the left to 1 on the right.\nPut a 1 wherever the value fits, subtract it and fill the other positions with zeros.'],
+    2:[/^Convert the unsigned 12-bit binary number ([01]{4} [01]{4} [01]{4}) to exactly three hexadecimal digits\.$/,
+      'Write the unsigned 12-bit binary integer $1 as three hexadecimal digits.',
+      'An unsigned 12-bit binary integer is shown below.\n$1\nConvert it to hexadecimal. Give exactly three digits.',
+      'Convert each four-bit group to one hexadecimal digit.\nKeep the groups in order and use A to F for values from 10 to 15.'],
+    3:[/^A counter stores ([01]{4} [01]{4} [01]{4}) in 8421 BCD\. What denary number does it show\?$/,
+      'Convert the 8421 BCD value $1 into denary.',
+      'A counter uses 8421 Binary Coded Decimal (BCD).\n$1\nGive the denary reading.',
+      'Read each four-bit group as one decimal digit.\nWrite the digits in order, keeping any zeros between them or at the end.'],
+    5:[/^Represent denary (-\d+) in 12-bit two's complement\.$/,
+      'Convert the denary integer $1 into 12-bit two’s complement.',
+      'An integer is stored using 12-bit two’s complement.\nGive the binary representation of the denary integer $1.',
+      'Write the positive magnitude in all 12 bits, including the leading zeros.\nInvert every bit and add one.'],
+    6:[/^A 12-bit two’s complement register holds ([01]{4} [01]{4} [01]{4})\. What is its denary value\?$/,
+      'Convert the 12-bit two’s complement integer $1 into denary.',
+      'A register contains the following 12-bit two’s complement integer.\n$1\nGive its denary value.',
+      'Give the leftmost bit a weight of −2048.\nAdd the positive place values for the other bits that are set.']
+  };
+  const encodeBCD=[/^A display uses 8421 binary coded decimal \(BCD\)\. Encode denary (\d{3}) in 12 bits\.$/,
+    'Convert the denary number $1 into 12-bit 8421 Binary Coded Decimal (BCD).',
+    'A display uses 8421 Binary Coded Decimal (BCD).\nGive the 12-bit representation of the denary number $1.',
+    'Encode the hundreds, tens and units separately in four bits each.\nKeep the group of four zeros for any zero digit.'];
+  const toKiB=[/^A file contains (\d+) bytes\. Calculate its size in KiB\.$/,
+    'Convert $1 bytes to KiB.',
+    'A file occupies $1 bytes.\nGive its size in KiB.',
+    'One KiB contains 1024 bytes.\nDivide the number of bytes by 1024.'];
+  const rawBitmap=[/^A bitmap is 8 × (\d+) pixels at (\d+) bits per pixel\. Calculate the size of the pixel data in (bits|bytes)\. Ignore metadata, padding and compression\.$/,
+    'Find the size in $3 of an 8 × $1 bitmap at $2 bits per pixel. Ignore metadata, padding and compression.',
+    'A bitmap is 8 pixels wide and $1 pixels high. Each pixel uses $2 bits.\nCalculate the pixel data size in $3. Ignore metadata, padding and compression.'];
+  // Version 2 recipes retain their published bounds as practice grows.
+  const size=skill=>({0:13,1:20,2:20,3:24,5:20,6:24,14:24,16:9}[skill]??16);
+  function wording(skill,index,source){
+    if(skill===0&&index>=9)return source.unit==='KiB'?toKiB:null;
+    if(index<16)return versions[skill];
+    if(skill===14){
+      const unit=index<20?'bits':'bytes';
+      if(source.unit!==unit||rawBitmap[0].exec(source.prompt)?.[3]!==unit)return null;
+      const guide='Multiply width by height to count the pixels.\nMultiply by the bits per pixel.';
+      return [...rawBitmap,guide+(unit==='bytes'?' Divide by 8 to convert bits to bytes.':' The result is already in bits.')];
+    }
+    return skill===3&&index>=20?encodeBCD:twelveBit[skill];
+  }
   function make(topics,skill,index,style){
     if(!Array.isArray(topics)||!Number.isInteger(skill)||skill<0||skill>=versions.length||
-       !Number.isInteger(index)||index<0||index>=(skill===0||skill===16?9:16)||
+       !Number.isInteger(index)||index<0||index>=size(skill)||
        (style!==0&&style!==1))return null;
     const items=topics[Math.floor(skill/4)]?.skills?.[skill%4]?.items;
     const source=Array.isArray(items)&&items[index];
     if(!source||![source.prompt,source.hint,source.answer,source.explanation,source.unit].every(
       text=>typeof text==='string'&&text.trim()))return null;
-    const [pattern,short,steps,guide]=versions[skill];
+    const template=wording(skill,index,source);
+    if(!template)return null;
+    const [pattern,short,steps,guide]=template;
     if(!pattern.test(source.prompt))return null;
     const prompt=source.prompt.replace(pattern,style===0?short:steps);
     return {prompt,hint:style===0?source.hint:guide,answer:source.answer,
       explanation:source.explanation,unit:source.unit};
   }
-  return Object.freeze({make});
+  return Object.freeze({make,size});
 })();

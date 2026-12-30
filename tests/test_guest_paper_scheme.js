@@ -5,12 +5,14 @@ const assert=require('node:assert/strict');
 const test=require('node:test');
 const vm=require('node:vm');
 const source=require('node:fs').readFileSync(require('node:path').join(__dirname,'../deploy/vercel/paper-scheme.js'),'utf8');
+const focus=require('node:fs').readFileSync(require('node:path').join(__dirname,'../deploy/vercel/paper-focus.js'),'utf8');
 const id='9618_w22_13_q9';
 const png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
 const webp='data:image/webp;base64,UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==';
-const parts=[{part:'Q9(a)',max:2,answer:'Example <tag>',criteria:'Two points.'},
-  {part:'Q9(b)(i)',max:2,answer:'Second example',criteria:'Two points.'}];
-const example='Q9(a) 1/2 — Give the units.\nQ9(b)(i) 2/2 — Good justification.';
+const parts=[{part:'Q9(a)(i)',max:1,answer:'Example <tag>',criteria:'One point.'},
+  {part:'Q9(a)(ii)',max:1,answer:'Second example',criteria:'One point.'},
+  {part:'Q9(b)',max:2,answer:'Third example',criteria:'Two points.'}];
+const example='Q9(b) 1/2 — Give the units.\nQ9(a)(i) 1/1 — Good justification.';
 const returned={version:2,items:{[id]:{mark:3,comment:example}}};
 const all=n=>[n,...n.children.flatMap(all)];
 function node(tag){
@@ -29,6 +31,7 @@ function mount(options={},read=async()=>({parts,images:[png,webp]})){
     paperScheme(...args){calls.push(args);return read();},
     schemeImage(url){if(url!==webp&&url!==png)throw Error();return true;}
   }};
+  vm.runInNewContext(focus,{window});
   vm.runInNewContext(source,{window,document:{createElement:node},atob,btoa});
   const view=window.PaperScheme.mount(root,{id,version:2,max:4,returned,active:()=>true,...options});
   const find=cls=>all(root).find(n=>n.className.split(' ').includes(cls));
@@ -69,7 +72,7 @@ test('teacher and returned student see ordered original pages immediately with o
       assert.equal(ui.find('ps-preview').tag,'details');
       assert.ok(!ui.find('ps-preview').open);
       assert.equal(ui.find('ps-pages'),frame);
-    }else assert.match(ui.text(),/Teacher feedback.*Q9\(a\).*1 mark lost.*Give the units.*Full marks/);
+    }else assert.match(ui.text(),/Teacher feedback.*Q9\(b\).*1 mark lost.*Give the units.*Full marks/);
     assert.deepEqual(ui.calls,[[id,2]]);
   }
   assert.equal(returned.items[id].mark,3);
@@ -80,13 +83,34 @@ test('teacher edits never reload a scheme and stale responses are ignored after 
   let live=true,resolve;
   const ui=mount({teacher:true,returned:null,active:()=>live},()=>new Promise(r=>{resolve=r;}));
   ui.view.update(example);
-  ui.view.update('Q9(a) 0/2 — Show both steps.');
+  ui.view.update('Q9(b) 0/2 — Show both steps.');
   assert.match(ui.text(),/2 marks lost.*Show both steps/);
+  ui.view.update('Q1(b) 0/2 — Wrong question.');
+  assert.equal(ui.find('ps-preview'),undefined);
   live=false;
   resolve({parts,images:[png]});
   await settled();
   assert.doesNotMatch(ui.text(),/Example <tag>/);
   assert.equal(ui.images().length,0);
+  assert.deepEqual(ui.calls,[[id,2]]);
+});
+
+test('a mark-only change rechecks the preview, including zero, without reloading the guide',async()=>{
+  const ui=mount({teacher:true,returned:null});
+  const preview=mark=>ui.view.update(example,mark);
+  preview(null);
+  assert.ok(ui.find('ps-preview'));
+  preview(0);
+  assert.match(ui.find('ps-warning').textContent,/Q9 \(0\/4\)/);
+  assert.equal(ui.find('ps-preview'),undefined);
+  preview(3);
+  assert.ok(ui.find('ps-lost'));
+  assert.equal(ui.find('ps-warning'),undefined);
+  preview(4);
+  assert.match(ui.find('ps-warning').textContent,/Q9 \(4\/4\)/);
+  preview(null);
+  assert.ok(ui.find('ps-preview'));
+  assert.equal(ui.find('ps-warning'),undefined);
   assert.deepEqual(ui.calls,[[id,2]]);
 });
 

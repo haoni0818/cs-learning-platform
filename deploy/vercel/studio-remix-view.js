@@ -28,7 +28,24 @@ window.StudioRemixView=(()=>{
     }
     const values=s=>(s.replace(/\u2212/g,'-').match(/[+-]?\d+/g)||[]).sort().join(' ');
     if(values(base)!==values(text))return 'Keep the original numbers and signs. Write each value in digits.';
-    if(skill===0&&(!/KiB\b/.test(text)||!/kB\b/.test(text)))return 'Keep both units, KiB and kB.';
+    if(skill===0){
+      if(/kB\b/.test(base)){
+        if(!/KiB\b/.test(text)||!/kB\b/.test(text))return 'Keep both units, KiB and kB.';
+      }else if(!/\d\s*bytes\b/i.test(text)||!/\bKiB\b/.test(text)||/\bkB\b/.test(text)){
+        return 'Keep the file size in bytes and ask for KiB.';
+      }
+    }
+    if(skill===14&&base.includes('Ignore metadata, padding and compression.')){
+      const unit=base.includes('in bytes.')?'bytes':'bits';
+      const request=text.replace(/\d+\s*bits?\s*(?:per\s+|\/)pixel\b/i,'')
+        .replace(/\beach pixel uses \d+ bits?\b/i,'');
+      if(request===text||!/\bpixels?\b/i.test(text))return 'State the image dimensions and the bits per pixel.';
+      const asksFor=request.toLowerCase().match(/\b(?:bits|bytes)\b/g);
+      if(!asksFor||asksFor.some(value=>value!==unit))
+        return 'Ask for the size of the pixel data in '+unit+'.';
+      if(!/\b(?:ignore|exclude|without|no)\s+metadata,\s*padding,?\s+(?:and|or)\s+compression\b/i.test(text))
+        return 'Keep the condition “Ignore metadata, padding and compression.”';
+    }
     if(skill===20&&base.match(/\b[BW]+\b/)?.[0]!==text.match(/\b[BW]+\b/)?.[0])return 'Keep the original row of B and W pixels.';
     if(skill===8&&base.match(/\b[A-Z]\b/g)?.some(c=>!text.match(/\b[A-Z]\b/g)?.includes(c)))
       return 'Include both original capital letters.';

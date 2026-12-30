@@ -40,7 +40,18 @@ window.RepairCoach=((data)=>{
   }
   function exercise(id,index,code){
     if(!row(id,index))return;
-    return valid(id,index,code)?data.guides[code]:checks[id];
+    const group=window.GuestRecall.operationGroup(id,index);
+    const next=group&&window.RepairRegisters?.[id+'/'+(group===1?16:20)];
+    if(next)return valid(id,index,code)?{...next,tip:data.guides[code].tip}:next;
+    if(valid(id,index,code)){
+      const guide=data.guides[code];
+      if(id===14&&group===2&&code==='raw_pixel_count')
+        return {...window.RepairSizes[2],title:guide.title,tip:guide.tip};
+      return guide;
+    }
+    if(id===0&&index>=9)return window.RepairSizes[0];
+    if(id===14&&group)return window.RepairSizes[group];
+    return checks[id];
   }
   function display(item,value){
     if(item.format==='binary'&&/\bBCD\b/.test(item.prompt)&&value.length%4===0)return value.replace(/(.{4})(?=.)/g,'$1 ');

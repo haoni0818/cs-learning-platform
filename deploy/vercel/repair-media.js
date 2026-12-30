@@ -75,3 +75,23 @@ window.RepairMedia = Object.freeze([
     why: 'Compression saves 9 of the original 12 bytes. That is 75% saved, leaving 25% of the original size.'
   }
 ].map(row => Object.freeze({...row, options: Object.freeze(row.options)})));
+
+// A miss without a recognised answer pattern still gets the same calculation.
+// The original size checks ask about a kB difference or include a file header.
+window.RepairSizes=Object.freeze([
+  {
+    prompt:'A file contains 4096 bytes. What is its size in KiB?',
+    options:['4 KiB','512 KiB'],key:0,
+    why:'Each KiB contains 1024 bytes. Divide 4096 by 1024 to get 4 KiB.'
+  },
+  {
+    prompt:'A bitmap is 8 × 5 pixels at 4 bits per pixel. How many bits are in the pixel data? Ignore metadata, padding and compression.',
+    options:['40 bits','160 bits'],key:1,
+    why:'There are 8 × 5 = 40 pixels. Each uses 4 bits, so the data occupies 40 × 4 = 160 bits.'
+  },
+  {
+    prompt:'A bitmap is 8 × 4 pixels at 6 bits per pixel. How many bytes are in the pixel data? Ignore metadata, padding and compression.',
+    options:['24 bytes','192 bytes'],key:0,
+    why:'The pixels occupy 8 × 4 × 6 = 192 bits. Each byte holds 8 bits, so 192 ÷ 8 = 24 bytes.'
+  }
+].map(row=>Object.freeze({...row,options:Object.freeze(row.options)})));

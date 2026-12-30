@@ -581,7 +581,12 @@ service cloud.firestore {
 
     function studioRecipe(value) {
       return value is string && value.size() <= 20 && (
-        value.matches('^2/([0-9]|1[0-9]|2[0-3])/([0-9]|1[0-5])/[01]$') ||
+        // Append-only Chapter 1 bank. Validate the variant for its skill.
+        value.matches('^2/0/([0-9]|1[0-2])/[01]$') ||
+        value.matches('^2/16/[0-8]/[01]$') ||
+        value.matches('^2/(1|2|5)/([0-9]|1[0-9])/[01]$') ||
+        value.matches('^2/(3|6|14)/([0-9]|1[0-9]|2[0-3])/[01]$') ||
+        value.matches('^2/(4|[7-9]|1[0-3]|15|1[7-9]|2[0-3])/([0-9]|1[0-5])/[01]$') ||
         (value.matches('^1/[0-5]/([0-9]|[12][0-9]|3[01])/([0-9]|[12][0-9]|3[01])/(0|[1-9][0-9]{0,7})$')
           && int(value.split('/')[4]) <= 67108863));
     }

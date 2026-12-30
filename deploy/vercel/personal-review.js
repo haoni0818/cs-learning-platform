@@ -258,7 +258,7 @@ window.PersonalReview=(()=>{
   function misses(state,id,optional=false){
     const rows=state.skillMisses?.[id];
     if(!Array.isArray(rows))return 0;
-    const limit=id>=24?(window.GuestNetworks?.variantCount?.(id)??4):id===0||id===16?9:16;
+    const limit=window.GuestRecall.size(id);
     return new Set(rows.slice(0,limit).filter(m=>m?.corrected===false&&
       Number.isInteger(m.index)&&m.index>=0&&m.index<limit&&
       Number.isInteger(m.via)&&m.via>0&&m.via<16&&(!optional||(m.via&12))).map(m=>m.index)).size;

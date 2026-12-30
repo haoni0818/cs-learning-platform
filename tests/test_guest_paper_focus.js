@@ -7,7 +7,7 @@ const path=require('node:path');
 const vm=require('node:vm');
 const window={WeekOne:{items:[]}};
 const source=file=>readFileSync(path.join(__dirname,'..',file),'utf8');
-for(const file of ['paper-focus','recall','transfer','clean-profile']){
+for(const file of ['paper-focus','recall','transfer','clean-profile','review-progress']){
   vm.runInNewContext(source('deploy/vercel/'+file+'.js'),{window});
 }
 window.GuestNetworks={topics:[]};
@@ -48,6 +48,21 @@ test('the exact printed question and missed part select the most costly directly
     assert.equal(plan.recommend('9618_'+id,mark,max,note),expected,id);
 });
 
+test('validated feedback preserves printed order, free text and stable part keys for revision',()=>{
+  const id='9618_w23_12_q3';
+  const comment='(a) 1/1\r\nCheck the working.\nQ3 (B) (II) 0 / 1: Review.\n(c) 1/2';
+  const result=plan.feedback(id,4,6,comment);
+  assert.deepEqual(Array.from(result.lines,row=>row.key),['a',undefined,'bii','c']);
+  assert.equal(result.lines[1].text,'Check the working.');
+  assert.equal(result.lines.find(row=>row.score<row.max).key,'bii');
+  assert.equal(result.bcd,true);
+  assert.equal(result.skill,3);
+  assert.equal(plan.feedback(id,5,6,comment),undefined);
+  assert.equal(plan.feedback(id,5,6,'Q3(c) 2/2').bcd,false);
+  assert.equal(plan.feedback(id,5,6,'Review the BCD display.').bcd,false);
+  assert.equal(plan.feedback(id,5,6,'Q3(c) 1/2').skill,undefined);
+});
+
 test('no guesses from an ambiguous total, unrelated task, stale submark or wrong question',()=>{
   for(const [id,mark,max,text] of [
     ['s24_13_q1',8,9,'Review binary.'],['s24_13_q1',9,9,'Q1(a) 3/4'],
@@ -58,6 +73,232 @@ test('no guesses from an ambiguous total, unrelated task, stale submark or wrong
     ['s25_12_q2',6,7,'Q2(a) 1/2 — Binary is correct.'],
     ['w25_11_q1',null,7,'Q1(b)(ii) 0/2'],['unknown',0,9,'Q1(a) 0/4']
   ])assert.equal(plan.recommend('9618_'+id,mark,max,text),undefined,id);
+});
+
+test('printed conversions keep their direction, digit count and sign across Daily and later reviews',()=>{
+  const r=window.GuestRecall;
+  for(const [paper,id,start,end,extra] of [
+    ['w22_13_q9',2,0,16],['w23_12_q3',5,16,24],['w23_12_q3',3,16,20,24],
+    ['s25_12_q2',1,16,24],['s25_12_q2',6,0,16],['s22_11_q1',5,0,16],
+    ['s26_13_q6',6,16,20,24],['w25_11_q1',2,16,24],['w25_11_q1',3,20,24,28],['w25_11_q1',6,20,24,28]
+  ]){
+    const source='9618_'+paper;
+    const within=i=>i>=start&&i<end||extra!==undefined&&i>=extra&&i<extra+4;
+    const index=plan.example({},id,103,r.size(id),source);
+    assert.ok(within(index),source);
+    assert.ok(plan.label(source,id));
+    const state={};
+    assert.ok(r.record(state,id,index,103,false));
+    const seen=new Set([index]);
+    for(let i=0;i<3;i++){
+      const due=state.reviews[id].due;
+      const next=r.pick(state,id,due,r.size(id));
+      assert.ok(within(next)&&!seen.has(next),source);
+      assert.ok(r.record(state,id,next,due,true,true,false));
+      seen.add(next);
+    }
+    assert.equal(state.reviews[id].due,null);
+    assert.deepEqual(Array.from(clean.copy(state).reviews[id].used),Array.from(seen).slice(1));
+  }
+});
+test('each expanded operation exhausts the other seven variants before repeating across reloads',()=>{
+  const r=window.GuestRecall;
+  for(const [id,first] of [[0,9],[1,16],[2,16],[3,16],[3,20],[5,16],[6,16],[6,20],[14,16],[14,20]]){
+    const seen=new Set([first]);
+    let state={};
+    assert.ok(r.record(state,id,first,100,false));
+    for(let i=0;i<7;i++){
+      const day=state.reviews[id].due;
+      const next=r.pick(state,id,day,r.size(id));
+      assert.equal(plan.variantLabel(id,next),plan.variantLabel(id,first));
+      assert.ok(!seen.has(next));
+      seen.add(next);
+      assert.ok(r.record(state,id,next,day,true,true,true));
+      state=clean.copy(state);
+    }
+    assert.equal(state.reviews[id].used.length,7);
+  }
+});
+test('an independent BCD encoding does not retire a decoding gap, and vice versa',()=>{
+  const decode='9618_w23_12_q3',encode='9618_w25_11_q1';
+  const s={days:[101,102],logs:{101:[{total:1,id:3,index:20,correct:true,hintUsed:false}],
+    102:[{total:1,id:3,index:22,correct:true,hintUsed:false}]}};
+  const saved=clean.copy(s);
+  assert.equal(plan.recall(saved,3,100,104,decode).status,'none');
+  assert.equal(plan.recall(saved,3,100,104,encode).status,'retained');
+  const status={version:2,returnedDay:100,gaps:[
+    {id:encode,skill:3,mark:6,max:7},{id:decode,skill:3,mark:5,max:6}]};
+  assert.equal(plan.target(status,saved,104,mix).paper,decode);
+  const round={day:104,ids:mix,variants:{3:17}};
+  assert.equal(plan.resume(status,round,104).paper,decode);
+  assert.equal(plan.resume(status,{...round,variants:{3:20}},104).paper,encode);
+  assert.equal(plan.resume({...status,gaps:status.gaps.slice(0,1)},round,104),null);
+  assert.equal(plan.resume(status,{...round,weeklySkill:3},104),null);
+  assert.equal(plan.resume(status,{...round,variants:{3:0}},104),null);
+  assert.equal(plan.resume(status,round,105),null);
+  assert.equal(plan.walkthrough(decode,3),2);
+  assert.equal(plan.walkthrough(encode,3),undefined);
+  assert.equal(plan.walkthrough(decode,5),undefined);
+  assert.equal(plan.walkthrough('9618_s26_13_q6',6),6);
+  assert.equal(plan.walkthrough('9618_w25_11_q1',6),7);
+  const wrong={};
+  window.GuestRecall.record(wrong,3,17,101,false);
+  assert.equal(window.GuestRecall.record(wrong,3,20,wrong.reviews[3].due,true,true,false),false);
+  assert.equal(wrong.reviews[3].stage,0);
+});
+test('prefix comparisons, KiB, bitmap headers, raw bits and raw bytes keep independent review records',()=>{
+  const recall=window.GuestRecall;
+  for(const [id,first,last,other,label] of [[0,0,8,9,'Compare KiB and kB'],[0,9,16,8,'Bytes to KiB'],
+    [14,0,15,16,'Bitmap with header'],[14,16,19,20,'Pixel data in bits'],[14,20,23,16,'Pixel data in bytes']]){
+    assert.equal(plan.variantLabel(id,last),label);
+    const within=i=>i>=first&&i<=last||id===14&&first>=16&&i>=first+8&&i<=last+8;
+    for(let index=0;index<recall.size(id);index++)
+      assert.equal(recall.sameOperation(id,first,index),within(index));
+    const s={};
+    assert.equal(recall.record(s,id,last,101,false),true);
+    const checked=new Set([last]);
+    for(let i=0;i<3;i++){
+      const day=s.reviews[id].due;
+      assert.equal(recall.record(s,id,other,day,true,true,false),false);
+      const index=recall.pick(s,id,day,recall.size(id));
+      assert(within(index)&&!checked.has(index));
+      assert.equal(recall.record(s,id,index,day,true,true,false),true);
+      checked.add(index);
+    }
+    assert.equal(s.reviews[id].due,null);
+    const fresh=plan.practice(clean.copy(s),id,first,135);
+    assert(fresh!==first&&within(fresh));
+  }
+  for(const id of ['9618_s24_13_q1','9618_w23_12_q3','9618_s22_11_q1']){
+    assert(plan.matches(id,0,8));
+    assert(!plan.matches(id,0,9));
+    const s={days:[102],logs:{102:[{id:0,index:12,total:1,correct:true,hintUsed:false}]}};
+    assert.equal(plan.recall(s,0,100,103,id).status,'none');
+    assert(plan.example(s,0,103,recall.size(0),id)<9);
+  }
+});
+test('three earlier wins can retire only the matching conversion in a returned assignment',()=>{
+  const r=window.GuestRecall,ids=[0,1,2];
+  const gap=(id,skill=3)=>({version:1,returnedDay:100,gaps:[{id,mark:1,max:3,skill}]});
+  const decode=gap('9618_w23_12_q3'),encode=gap('9618_w25_11_q1');
+  const state=clean.copy({skillWins:{3:[0,1,2],6:[16,17,18],0:[1,2,3]}});
+  const before=JSON.stringify(state);
+  assert.equal(r.mastered(state,3),true);
+  assert.equal(r.mastered(state,3,16),false);
+  assert.equal(r.mastered(state,3,0),true);
+  assert.equal(plan.choose(decode,state,101,ids),3);
+  assert.equal(plan.choose(encode,state,101,ids),3);
+  assert.equal(plan.choose(decode,state,101,ids,[],new Set([3])),null);
+  assert.equal(plan.choose(decode,state,101,ids,[1,2]),null);
+  assert.equal(plan.choose(gap('9618_s26_13_q6',6),state,101,ids),null);
+  assert.equal(plan.choose(gap('9618_w25_11_q1',6),state,101,ids),6);
+  assert.equal(plan.choose(gap('9618_s24_13_q1',0),state,101,ids),null);
+  assert.equal(JSON.stringify(state),before);
+  for(const wins of [[16,17,19],[20,21,22],[0,16,20]]){
+    const s=clean.copy({skillWins:{3:wins}});
+    assert.equal(plan.choose(decode,s,101,ids),wins[0]===16?null:3);
+    assert.equal(plan.choose(encode,s,101,ids),wins[0]===20?null:3);
+  }
+});
+test('a newer Week 1 loss earns one unused BCD check without rewriting mastery',()=>{
+  const paper='9618_w23_12_q3',ids=[2,4,5];
+  const time=d=>new Date(d*86400000-8*3600000).toISOString();
+  const status={version:2,received:time(99),returnedDay:100,gaps:[{id:paper,mark:4,max:6,skill:3}]};
+  const prior={sourceItem:16,lastItem:19,used:[17,18,19],independent:3,stage:3,due:null,day:98};
+  const s={...clean.copy({skillWins:{3:[17,18,19]}}),reviews:{3:prior}};
+  const before=JSON.stringify([s,ids,status]);
+  const check=(state=s,change={})=>plan.target({...status,...change},state,101,ids);
+  const choice=check();
+  assert.equal(choice?.id,3);
+  assert.equal(choice.paper,paper);
+  assert.ok([24,25,26,27].includes(choice.index));
+  assert.equal(JSON.stringify([s,ids,status]),before);
+  assert.equal(window.GuestRecall.mastered(s,3,16),true);
+  for(const received of [null,undefined,'invalid',time(98),time(101),time(99).slice(0,10)])
+    assert.equal(check(s,{received}),null);
+  for(const change of [{day:99},{used:[17,17,19]},{independent:2},{sourceItem:20},{used:[17,21,19]}])
+    assert.equal(check({...s,reviews:{3:{...prior,...change}}}),null);
+  assert.equal(check({...s,reviews:{}}),null);
+  assert.equal(check({...s,sessions:{extra:{ids:[3,1],results:[]}}}),null);
+  assert.equal(check({...s,days:[99],logs:{}}),null);
+  assert.equal(plan.target(status,s,101,ids,[4,5]),null);
+  assert.equal(plan.target(status,s,101,ids,[],new Set([3])),null);
+  for(const d of [99,100,101]){
+    const checked={...s,days:[d],logs:{[d]:[{id:3,index:24,total:1,correct:false}]}};
+    assert.equal(plan.target(status,checked,103,ids),null);
+  }
+  assert.equal(check(s,{gaps:[...status.gaps,{id:'9618_s25_12_q2',mark:2,max:7,skill:1}]}).id,1);
+});
+test('Mistakes names the actual operation and keeps it when practising after the last review',()=>{
+  const r=window.GuestRecall;
+  assert.equal(plan.variantLabel(3,16),'BCD to denary');
+  assert.equal(plan.variantLabel(3,23),'Denary to 12-bit BCD');
+  assert.equal(plan.variantLabel(3,0),'Denary to 8-bit BCD');
+  assert.equal(plan.variantLabel(3,24),'BCD to denary');
+  assert.equal(plan.variantLabel(3,31),'Denary to 12-bit BCD');
+  assert.equal(plan.variantLabel(3,32),undefined);
+  assert.equal(plan.variantLabel(12,0),undefined);
+  assert.equal(plan.practice({},12,0,102),undefined);
+  for(const id of [1,2,3,5,6])for(let i=0;i<r.size(id);i++){
+    const group=Array.from({length:r.size(id)},(_,v)=>v).filter(v=>v!==i&&r.sameOperation(id,i,v));
+    const state={recent:{[id]:group[0]},skillMisses:{[id]:[{index:i}]}};
+    assert.ok(plan.variantLabel(id,i));
+    for(const all of [false,true]){
+      if(all)state.skillWins={[id]:group.slice(0,3)};
+      const j=plan.practice(state,id,i,102);
+      assert.ok(group.includes(j)&&j!==group[0]);
+      assert.equal(plan.variantLabel(id,j),plan.variantLabel(id,i));
+    }
+  }
+});
+test('a corrected trace keeps its structure when the next practice pick would switch it',()=>{
+  const id=232,kinds=['queue','stack','queue','stack','stack','stack','queue','queue'];
+  const traceKind=(skill,i)=>skill===id?kinds[i]:undefined;
+  const scope={GuestNetworks:{traceKind},GuestRecall:{
+    size:()=>kinds.length,wins:()=>[],pick:(_,id,day)=>day%kinds.length,
+    sameOperation:(skill,a,b)=>traceKind(skill,a)===traceKind(skill,b)
+  }};
+  vm.runInNewContext(source('deploy/vercel/paper-focus.js'),{window:scope});
+  const {variantLabel,practice}=scope.PaperFocus;
+  for(const index of [0,1]){
+    const label=index===0?'Queue operations':'Stack operations';
+    const state={recent:{[id]:index},skillMisses:{[id]:[{index,corrected:true}]}};
+    assert.equal(variantLabel(id,index),label);
+    for(let day=0;day<kinds.length;day++){
+      const next=practice(state,id,index,day);
+      assert.notEqual(next,index);
+      assert.equal(variantLabel(id,next),label);
+    }
+  }
+  assert.equal(variantLabel(id,8),undefined);
+  assert.equal(plan.variantLabel(id,0),undefined);
+});
+
+test('optional practice follows the operation on the mistake after the schedule ends',()=>{
+  const names=['Process states','Round robin','Shortest remaining time','Shortest job first'];
+  const choiceOperation=(id,index)=>id===72&&index>=0&&index<16?index%4:undefined;
+  const choiceLabel=(id,index)=>names[choiceOperation(id,index)];
+  const scope={GuestNetworks:{choiceLabel,choiceOperation},GuestRecall:{
+    size:()=>16,wins:()=>[10],pick:(_,id,day)=>day%16,
+    // Older recall implementations group by skill alone.
+    sameOperation:()=>true
+  }};
+  vm.runInNewContext(source('deploy/vercel/paper-focus.js'),{window:scope});
+  const {variantLabel,practice}=scope.PaperFocus;
+  const state={recent:{72:6},skillMisses:{72:[{index:2,corrected:true},{index:3,corrected:true}]}};
+  assert.equal(variantLabel(72,2),'Shortest remaining time');
+  assert.equal(variantLabel(72,3),'Shortest job first');
+  assert.equal(variantLabel(72,16),undefined);
+  for(let day=0;day<16;day++)assert.equal(practice(state,72,2,day),14);
+  assert.equal(practice(state,73,2,8),undefined);
+});
+
+test('mastering eight-bit BCD does not label the first decoding check as mastered',()=>{
+  const state={};
+  for(const i of [0,1,2])window.GuestRecall.assess(state,3,i,true,false);
+  window.GuestRecall.assess(state,3,16,true,false);
+  assert.equal(window.ReviewProgress.mastery(state,3,16),undefined);
+  assert.match(window.ReviewProgress.mastery(state,3,1),/^Mastered/);
 });
 
 test('older returns without a skill use only provable losses, without modifying past records',()=>{
@@ -152,6 +393,31 @@ test('a returned mark only uses completed later days inside the rolling week',()
   assert.deepEqual(result(state),none);
 });
 
+test('paper feedback recognises only the latest matching Daily retry and reopens on another miss',()=>{
+  const js=source('deploy/vercel/study.js'),paper='9618_w23_12_q3';
+  const miss=index=>[{id:3,index,total:1,correct:false,hintUsed:false}];
+  const state={days:[101],logs:{101:miss(16)}};
+  const render=vm.runInNewContext(js.slice(js.indexOf('  function paperCheck('),js.indexOf('  function paperMistakes('))+
+    '\npaperCheck',{window,profiles:{cloud:true},day:()=>103,state,add:(out,tag,cls,text)=>{
+      assert(!cls.includes('checked'));if(text)out.push(text);return out;
+    }});
+  const label=(place='book')=>{const out=[];render(out,3,100,place,paper);return out.join(' ');};
+  const remember=(index,ok,via)=>window.GuestRecall.remember(state,3,index,ok,via);
+  remember(16,false,4);remember(16,true,4);
+  assert.match(label(),/Try again/); // Practice alone is not evidence of a Daily correction.
+  remember(16,false,1);remember(16,true,4);
+  assert.match(label(),/Daily question corrected on retry/);
+  assert.match(label('paper'),/Daily question corrected on retry/);
+  assert.equal(plan.recall(state,3,100,103,paper).status,'miss');
+  assert.equal(state.logs[101][0].correct,false);
+  state.days.push(102);state.logs[102]=miss(17);remember(17,false,1);
+  assert.match(label(),/Try again/);
+  remember(17,true,4);
+  assert.match(label(),/corrected on retry/);
+  remember(17,false,4);
+  assert.match(label(),/Try again/);
+});
+
 test('independent days count once and retained needs different examples',()=>{
   const state=history([101,0],[102,0],[103,8],[104,0]);
   assert.deepEqual(result(state,0,100,102),{status:'independent',day:102,count:2,fresh:false});
@@ -173,7 +439,7 @@ test('a miss, a hint or absent hint history breaks the independent sequence',()=
 test('a damaged or missing check-in cannot prove retention or retire a recommendation',()=>{
   for(const damage of [
     rows=>rows.pop(),rows=>{rows[2]=rows[1];},rows=>{delete rows[1];},
-    rows=>{rows[1].id='unknown';},rows=>{rows[2].correct=1;},rows=>{rows[0].index=9;},
+    rows=>{rows[1].id='unknown';},rows=>{rows[2].correct=1;},rows=>{rows[0].index=17;},
     rows=>{rows[0].hintUsed='false';},rows=>{rows[0].scheduled=1;}
   ]){
     const state=history([102,1]);
