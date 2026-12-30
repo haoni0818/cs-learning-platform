@@ -38,19 +38,26 @@ def read_saved(c,qid,raw):
     """Expose an incompatible snapshot for its owner's review, never as editor input."""
     try:
         payload=json.loads(raw)
-    except (ValueError,RecursionError):
+    except RecursionError:
+        # Omit unusable rows from the editor without silently discarding
+        # the stored work during a paper submission.
+        return None
+    except ValueError:
         return {'recovery':raw}
     try:
         canonical(c,qid,payload)
     except (ValueError,RecursionError):
         if isinstance(payload,dict) and payload.get('structured') is None and isinstance(payload.get('answer'),str):
             return {'recovery':payload['answer']}
-        return {'recovery':json.dumps(payload,ensure_ascii=False,indent=2)}
+        try:return {'recovery':json.dumps(payload,ensure_ascii=False,indent=2)}
+        except RecursionError:return None
     return payload
 
 
 def require_compatible(c,qid,raw):
     saved=read_saved(c,qid,raw)
+    if saved is None:
+        raise ValueError('A saved draft cannot be opened. Ask your teacher for help before submitting.')
     if 'recovery' in saved:
         raise ValueError('Review the saved draft before replacing it or submitting.')
     return saved
@@ -70,7 +77,10 @@ def save(path,learner,qid,activity_id,payload,revision,*,replace_incompatible=Fa
         current=old['revision'] if old else 0
         if old and old['payload']==raw:return {'revision':current}
         if revision!=current:raise ValueError('Draft changed in another tab; refresh before overwriting')
-        incompatible=old is not None and 'recovery' in read_saved(c,qid,old['payload'])
+        saved=read_saved(c,qid,old['payload']) if old else {}
+        if saved is None:
+            raise ValueError('A saved draft cannot be opened. Ask your teacher for help before replacing it.')
+        incompatible='recovery' in saved
         if incompatible and replace_incompatible is not True:
             raise ValueError('Review the saved draft before replacing it or submitting.')
         if not incompatible and replace_incompatible is True:
@@ -82,8 +92,11 @@ def save(path,learner,qid,activity_id,payload,revision,*,replace_incompatible=Fa
 def get(path,learner,activity_id=None):
     from platform_core import db
     with db(path) as c:
-        return {r['question_id']:{'revision':r['revision'],**read_saved(c,r['question_id'],r['payload'])}
-                for r in c.execute('SELECT question_id,revision,payload FROM answer_drafts WHERE learner=? AND scope=?',(learner,activity_id or ''))}
+        out={}
+        for r in c.execute('SELECT question_id,revision,payload FROM answer_drafts WHERE learner=? AND scope=?',(learner,activity_id or '')):
+            saved=read_saved(c,r['question_id'],r['payload'])
+            if saved is not None:out[r['question_id']]={'revision':r['revision'],**saved}
+        return out
 
 
 def finish(path,learner,aid):

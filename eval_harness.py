@@ -89,9 +89,13 @@ def memory_checks(snapshot=learner_snapshot,planner=plan):
 token_cost = agent_runtime.token_cost
 
 
+def _finite(v):
+    try:return math.isfinite(v)
+    except (TypeError,OverflowError):return False
+
 def percentile(values,p):
-    if type(p) not in (int,float) or not math.isfinite(p):return None
-    try:rows=sorted(v for v in values if type(v) in (int,float) and math.isfinite(v))
+    if type(p) not in (int,float) or not _finite(p):return None
+    try:rows=sorted(v for v in values if type(v) in (int,float) and _finite(v))
     except TypeError:return None
     if not rows:return None
     p=min(1,max(0,p))
