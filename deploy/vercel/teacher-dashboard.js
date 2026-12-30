@@ -55,7 +55,7 @@ window.TeacherDashboard=(()=>{
   const word=(n,noun)=>n+' '+noun+(n===1?'':'s');
   const live=()=>started&&!el('dashboard').hidden;
   let started=false,generation=0,course='g11',page='overview',person=null,scope,nav,tab='first',data,loading=false;
-  let checkedAt=0,metric='rate',selectedWeek=null,planQuestion=null;
+  let checkedAt=0,metric='rate',selectedWeek=null,planQuestion=null,reviewKey=null;
   let register={},firstRosters=null,goalsCheckedAt=0;
   const hasPlan=()=>course==='g11'&&!!window.G11Revision;
   const inPlan=()=>hasPlan()&&page==='homework'&&tab==='revision';
@@ -67,7 +67,7 @@ window.TeacherDashboard=(()=>{
   function reset(){
     window.PastPapers?.stop();
     generation++;started=loading=false;data=null;checkedAt=0;course='g11';person=selectedWeek=null;
-    page='overview';tab='first';metric='rate';register={};firstRosters=null;planQuestion=null;
+    page='overview';tab='first';metric='rate';register={};firstRosters=null;planQuestion=reviewKey=null;
     if(!side)return;
     side.classList.remove('td-expanded');
     const logout=el('sign-out');
@@ -90,7 +90,7 @@ window.TeacherDashboard=(()=>{
       if(locked()){scope.value=course;return;}
       course=scope.value;person=null;data=null;checkedAt=0;selectedWeek=null;register={};
       if(tab==='legacy'||tab==='revision')tab='first';
-      planQuestion=null;syncRoute();
+      planQuestion=reviewKey=null;syncRoute();
       window.WeeklyTeacher?.reset();window.WeeklyTeacher?.start(course);
       refresh();draw(true);
     };
@@ -434,6 +434,42 @@ window.TeacherDashboard=(()=>{
     if(key==='mastery')hint(card,weeks.filter(w=>w.checked).map(w=>'W'+w.week+' '+ratio(w.demonstrated,w.checked)).join('  ·  '));
     if(weeks.some(w=>w.checksUnavailable))hint(card,'Some in-class checks could not be loaded.');
   }
+  // Only the private class overview gets this prompt. Opening a week uses
+  // the normal teacher route, never a projector or a learner's submission.
+  function reteach(rows){
+    const weeks=rows.filter(w=>w.course===course&&w.graded>=2&&w.gaps?.length).reverse();
+    if(!weeks.length)return;
+    let week=weeks.find(w=>w.key===reviewKey)||weeks[0];
+    const card=section(reports,'5-minute review · '+course.toUpperCase(),'Open homework',()=>{
+      if(live()&&page==='overview'&&!person&&week.course===course&&!locked())go('homework',null,week);
+    });
+    card.classList.add('td-reteach');
+    const label=w=>w.year+' · Week '+w.week;
+    const picker=weeks.length>1?add(card,'select'):null;
+    if(picker){
+      picker.setAttribute('aria-label','Homework weeks with shared gaps');
+      for(const w of weeks)add(picker,'option','',label(w)).value=w.key;
+      picker.value=week.key;
+      picker.onchange=()=>{
+        const next=weeks.find(w=>w.key===picker.value);
+        if(!next||next.course!==course)return;
+        week=next;reviewKey=week.key;show();
+      };
+    }else add(card,'strong','',label(week));
+    const summary=add(card,'div');
+    summary.setAttribute('aria-live','polite');
+    function show(){
+      summary.replaceChildren();
+      for(const gap of week.gaps){
+        const line=add(summary,'div','td-row td-measure');
+        add(line,'strong','','Q'+gap.question);
+        add(line,'span','',gap.below+' of '+week.graded+' students lost marks');
+      }
+      hint(summary,week.graded+' of '+week.submitted+' latest submissions graded. '+
+        'Most common first. At least two students per question.');
+    }
+    show();
+  }
   function goals(host,m){
     const card=section(host,'Today’s activity',person?null:'Students',()=>go('students'));
     if(!data.goals)return hint(card,'Daily reports unavailable.');
@@ -708,7 +744,10 @@ window.TeacherDashboard=(()=>{
       if(person){
         if(page!=='attendance')registerView();
         if(!data.pending)assignments(reports,list);
-      }else studentList(m,rows);
+      }else{
+        reteach(list);
+        studentList(m,rows);
+      }
     }else if(page==='students')studentList(m,rows);
     else if(page==='topics'){
       if(m.shared)performance(reports,m);
