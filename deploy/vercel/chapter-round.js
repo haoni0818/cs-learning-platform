@@ -59,6 +59,8 @@ window.ChapterRound=(()=>{
     const miss=state.skillMisses?.[skill]?.find(m=>m.index===variant);
     if(!miss)return;
     miss.quickCheck=true;
+    if(Number.isSafeInteger(today)&&today>=0&&today<3000000)miss.quickDay=today;
+    delete miss.quickPassed;
     // Nudge a future practice pick to a different variant without changing
     // a live session, a due question, a teacher's check or any mastery wins.
     const reserved=Object.values(state.sessions||{}).some(s=>s?.day===today&&s.ids?.includes(skill));

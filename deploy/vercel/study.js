@@ -1636,7 +1636,7 @@
       if(done)for(const row of personalDue(today)){
         const skill=skillFor(row.id);
         if(skill?.name)list.push({kind:'verification',id:row.id,title:skill.name,lagDays:Number.isInteger(row.day)?today-row.day:undefined,
-          open:()=>{openTab('mistakes');home();}});
+          open:()=>startDueCheck(row.id,today)});
       }
       // Daily lifecycle via the shared helper so the main card matches
       // the goals card: a paused Daily is Continue (prepareToday
@@ -1904,6 +1904,22 @@
     const rows=ready.filter(r=>inCourse(scope,r.id)&&!mastered(r.id));
     return window.PersonalReview?.order(scope,today,rows)??rows;
   }
+  function startDueCheck(id,today){
+    if(day()!==today||!personalDue(today).some(r=>r.id===id))return home();
+    // Reuse a scheduled prompt already on screen, including its hint history.
+    for(const key of ['single','scheduled']){
+      const run=state.sessions[key];
+      if(run?.day===today&&run.scheduled?.includes(id)&&run.ids[run.pos]===id&&run.results.length===run.pos){
+        if(key==='single')fromGoalReview=true;
+        return start(key);
+      }
+    }
+    // Don't overwrite a different unfinished retry or skip ahead in a set.
+    const {single,scheduled}=state.sessions;
+    if(single?.day===today&&!single.results.length||scheduled?.day===today&&scheduled.ids.includes(id))return returnToBook(id);
+    fromGoalReview=true;
+    rebuildSession('single',[id],followSkills.has(id)?'Homework review':'Mistake review',[id]);
+  }
   // A transfer replaces one review slot. Its coarser practice skill must
   // not appear again in the same round, even with a full review queue.
   function dueSet(rows,limit){
@@ -1950,10 +1966,10 @@
     }
     // Both the preview and the live round reserve teacher feedback and
     // scheduled checks before selecting a weak skill from this chapter.
-    if(!extra)window.PersonalReview?.personalise({state:scope,today,ids,due,pool,pick,skip:work?.skill});
+    const quick=extra?undefined:window.PersonalReview?.personalise({state:scope,today,ids,due,pool,pick,skip:work?.skill,topics,planned});
     const focus=extra||pick!==null||work?null:window.PersonalReview?.focus(scope,today,ids);
     const lesson=planned&&ids.some(id=>planned.ids.includes(id))?planned.label:'';
-    return {ids,due,pick,number,focus,lesson};
+    return {ids,due,pick,number,focus,lesson,quick};
   }
   function rebuildSession(key,ids,title,scheduled=[],cards=false,optional=false,variants,plan){
     if(!ids.length)return choosePractice();
@@ -1968,6 +1984,7 @@
     }
     // Keep the reason in this view only. Session sync keeps ordinary IDs.
     if(plan?.focus)personalPicks.set(session,plan.focus);
+    if(key==='daily'&&plan?.quick)session.quick={id:plan.quick.id,index:plan.quick.index};
     if(plan&&plan.pick!==null)teacherPicks.set(session,{id:plan.pick,number:plan.number,returnedDay:homePaper?.summary?.returnedDay});
     if(variants)session.variants=variants;
     save();show();
@@ -2125,6 +2142,10 @@
       const old=skillFor(id).items[m.index],example=add(reveal,'section','original-miss');
       example.dataset.variant=m.index;
       terms(add(example,'p'),old.prompt);
+      if(Number.isInteger(m.quickPassed)&&m.quickPassed<=day()&&m.quickPassed>m.quickDay){
+        const days=m.quickPassed-m.quickDay;
+        add(example,'small','review-note','Recalled without a hint on a different question '+days+(days===1?' day':' days')+' later.');
+      }
       const actions=add(example,'div','book-line');
       button(actions,'small-btn',m.corrected?'Retry · Corrected':'Retry this question',()=>{
         rebuildSession('single',[id],'Retry',[],false,true,{[id]:m.index});
@@ -2232,7 +2253,7 @@
     clear();reset.hidden=true;
     const panel=add(app,'section','lesson');
     const top=add(panel,'div','session');
-    const fromBook=slot==='cardMistake'||slot==='single';
+    const fromBook=slot==='cardMistake'||(slot==='single'&&!fromGoalReview);
     const fromDeck=!session.catchUp&&!fromGoalReview&&((session.cards&&slot!=='cardGoal')||slot==='apply');
     const peer=slot==='challenge';
     const saved=slot==='saved';
@@ -2253,13 +2274,17 @@
     const scheduled=session.scheduled?.includes(id)&&current?.status==='due'&&
       (!follow||session.item===undefined||session.item===current.index);
     if(results.length===pos&&(slot==='single'||slot==='scheduled')&&session.scheduled?.includes(id)&&!scheduled){
-      delete state.sessions[slot];save();returnToBook(id);return;
+      delete state.sessions[slot];save();
+      if(fromGoalReview)return backToToday();
+      returnToBook(id);return;
     }
     const question=add(panel,'article',peer?'question challenge-question':'question');
     const kicker=add(question,'div','question-kicker');
     const subject=Number.isInteger(id)&&id>=24?info(id).name:skill.name;
     const origin=slot==='daily'&&teacherPicks.get(session);
-    const focus=slot==='daily'&&personalPicks.get(session);
+    const fromCheck=slot==='daily'&&!session.catchUp&&!scheduled&&session.quick?.id===id&&
+      session.variants?.[id]===undefined&&(session.item===undefined||session.item===session.quick.index);
+    const focus=fromCheck?{id,reason:'From a chapter check'}:slot==='daily'&&personalPicks.get(session);
     const note=origin?.id===id&&origin.number?' · Homework Q'+origin.number:'';
     add(kicker,'div','eyebrow',(session.title===subject?'Choose one answer':subject)+note);
     if(Number.isInteger(id)&&networks.isProgramming(Math.floor(id/4)))question.classList.add('program-question');
@@ -2267,6 +2292,10 @@
     // Start tracking explicitly only for a newly assigned prompt.
     const assessed=!session.catchUp&&!follow&&!peer&&!saved&&slot!=='apply'&&session.title!=='Retry'&&session.title!=='Review';
     if(session.item===undefined&&(scheduled||slot==='daily'||assessed))session.hintUsed=false;
+    if(session.item===undefined&&fromCheck&&skill.items[session.quick.index]){
+      session.item=session.quick.index;
+      save();
+    }
     if(session.item===undefined&&session.variants?.[id]!==undefined)session.item=session.variants[id];
     if(follow&&session.item===undefined){
       session.item=current.index;
@@ -2294,6 +2323,10 @@
         coach.solution(block,item,{right,answer,used:session.hintUsed},{add,terms});
       }
       const existing=reviewFor(id);
+      if((fromCheck||scheduled&&slot==='daily')&&right&&session.hintUsed===false&&
+        state.skillMisses?.[id]?.some(m=>m.quickPassed===session.day)){
+        add(block,'small','review-note','You remembered this on a different question without a hint.');
+      }
       if(assessed&&right&&session.hintUsed===false){
         const n=recall.wins(state,id).length;
         if(n)add(block,'small','review-note mastery-note',n===recall.target?
@@ -2325,7 +2358,7 @@
           existing.status==='due'?'Your scheduled review is still due.':'Next review · '+when(existing.due);
         add(block,'small','review-note',note+(follow?' · Homework unchanged':''));
       }
-      const b=button(question,'primary',saved?'Back to saved':slot==='single'?'Back to mistakes':slot==='apply'?(fromGoalReview?'Back to today':'Back to flashcards'):pos===ids.length-1?'See results':'Continue',saved?backToSaved:advance);
+      const b=button(question,'primary',saved?'Back to saved':slot==='single'?(fromGoalReview?'Back to today':'Back to mistakes'):slot==='apply'?(fromGoalReview?'Back to today':'Back to flashcards'):pos===ids.length-1?'See results':'Continue',saved?backToSaved:advance);
       dailyBack(b,question,counter);
       if(!session.catchUp&&right&&!follow&&!(slot==='daily'&&state.guide==='daily'))offerChallenge(question,id,index);
       coach.focusFeedback(block);
@@ -2407,6 +2440,9 @@
           window.CSMetrics?.delayedCheckResult(priorDay,today,correct,session.hintUsed);
       }else{
         if(scheduled&&reviewFor(id)?.status!=='due'){home();return;}
+        if(slot==='daily'&&!session.catchUp&&(fromCheck||scheduled)){
+          window.ChapterReview?.confirm(state,id,index,today,correct,session.hintUsed,topics);
+        }
         if(assessed)recall.assess(state,id,index,correct,session.hintUsed);
         state.recent[id]=index;
         state.tries[id]=(state.tries[id]||0)+1;
@@ -2467,7 +2503,9 @@
       return fromGoalReview?backToToday():backToDeck();
     }
     if(slot==='single'){
-      const id=session.ids[0];delete state.sessions.single;save();returnToBook(id);return;
+      const id=session.ids[0];delete state.sessions.single;save();
+      if(fromGoalReview)return backToToday();
+      returnToBook(id);return;
     }
     session.pos++;delete session.item;delete session.hintUsed;delete session.reviewed;save();show();
   }

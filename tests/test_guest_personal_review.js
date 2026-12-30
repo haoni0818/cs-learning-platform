@@ -6,7 +6,7 @@ const {readFileSync}=require('node:fs');
 const window={};
 const topics=Array.from({length:18},()=>({skills:[{},{},{}]}));
 for(const name of ['g11-theory','g11-algorithms','g11-extension','g11-daily',
-                   'as-hardware-bank','as-processor-bank','networks','recall','card-plan','paper-focus','personal-review',
+                   'as-hardware-bank','as-processor-bank','networks','recall','card-plan','paper-focus','chapter-review','personal-review',
                    'week-one','clean-profile','recap-g11','recap-g12','review-sets','review-view','next-review']){
   const src=readFileSync(__dirname+'/../deploy/vercel/'+name+'.js','utf8');
   vm.runInNewContext(src.replace('/*NETWORK_TOPICS*/[]',JSON.stringify(topics)),{window});
@@ -23,6 +23,41 @@ function log(state,day,id,hintUsed,index=0){
   (state.logs??={})[day]=[{id,index,correct:true,hintUsed,total:1}];
   (state.recent??={})[id]=index;
 }
+
+test('a dated check waits for a free slot and preserves the lesson, assigned work and paused Daily',()=>{
+  const topics=Array.from({length:4},(_,i)=>({skills:[{items:[{prompt:'test '+i},{prompt:'new '+i}]}]}));
+  const miss={via:4,corrected:false,index:0,quickDay:100,quickCheck:true};
+  const state={skillMisses:{12:[miss]}};
+  const run=(today,options={})=>{
+    const ids=[0,4,8];
+    const quick=plan.personalise({state,today,ids,due:[],pool:[12],topics,...options});
+    return {ids,quick:quick&&{...quick}};
+  };
+  assert.deepEqual(run(100).ids,[0,4,8]);
+  assert.deepEqual(run(101).ids,[0,4,8]);
+  assert.deepEqual(run(102,{pick:4,due:[0]}).ids,[0,4,8]);
+  assert.deepEqual(run(102,{skip:12}).ids,[0,4,8]);
+  assert.deepEqual(run(102,{planned:{ids:[0,8],point:8}}).ids,[0,12,8]);
+  miss.corrected=true;
+  const {ids,quick}=run(102);
+  assert.deepEqual(ids,[0,4,12]);
+  assert.deepEqual(quick,{id:12,index:1,due:102});
+  const daily={day:102,ids,quick,pos:0,results:[]};
+  state.sessions={daily};
+  assert.deepEqual(run(102).ids,[0,4,8]);
+  const copy=window.CleanProfile.copy;
+  assert.deepEqual({...copy(state).sessions.daily.quick},{id:12,index:1});
+  for(const overwrite of [{scheduled:[12]},{variants:{12:0}},{optional:true},{quick:{id:12,index:9999}},
+    {quick:{id:13,index:1}},{pos:2,results:[true,true],item:0}]){
+    assert.equal(copy({sessions:{daily:{...daily,...overwrite}}}).sessions.daily?.quick,undefined);
+  }
+  miss.quickPassed=101;
+  assert.equal(copy(state).skillMisses[12][0].quickPassed,undefined);
+  miss.quickPassed=102;
+  questions.remember(state,12,0,true,4);
+  assert.equal(copy(copy(state)).skillMisses[12][0].quickPassed,102);
+  assert.deepEqual(run(109).ids,[0,4,8]);
+});
 
 test('due work uses actual distinct errors and hints, with a bounded boost and no edits to schedules',()=>{
   const state={};

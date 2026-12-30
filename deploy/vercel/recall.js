@@ -213,7 +213,14 @@
     if (!map(state.skillMisses)) state.skillMisses = {};
     const via = (before?.via || 0) | (correct ? 0 : origin);
     const row = {index, via, corrected: correct};
-    if (before?.quickCheck === true) row.quickCheck = true;
+    if (before?.quickCheck === true) {
+      row.quickCheck = true;
+      if (Number.isSafeInteger(before.quickDay) && before.quickDay>=0 && before.quickDay<3000000) {
+        row.quickDay=before.quickDay;
+        if (Number.isSafeInteger(before.quickPassed) && before.quickPassed>=nextWeekDue(row.quickDay) &&
+            before.quickPassed<3000000 && !inHoliday(before.quickPassed)) row.quickPassed=before.quickPassed;
+      }
+    }
     // Keep only a closed coaching code for the latest actual miss. An
     // unrecognised new miss clears the previous advice for this variant.
     const code = correct ? before?.repair : repair;
@@ -234,7 +241,7 @@
     return rows;
   }
 
-  root.GuestRecall = Object.freeze({record, queue, pick, remember, book, rotation,
+  root.GuestRecall = Object.freeze({record, queue, pick, remember, book, rotation, inHoliday,
     dueFor:(day,stage,assisted)=>stage>=intervals.length?null:assisted===true?deferHoliday(day+1):nextWeekDue(day),
     legacyDueFor:(day,stage,assisted)=>stage>=intervals.length?null:day+(assisted===true?1:intervals[stage]),
     assess, wins, mastered, mix, target, get networks(){return networks();}});

@@ -30,7 +30,7 @@ test('a quick check feeds Mistakes across courses, only an exact retry repairs t
     const state={days:[],sessions:{},recent:{},tries:{},cards:{},passed:{}};
     record(state,first,false,undefined,day);
     const stored=window.CleanProfile.copy(state);
-    assert.deepEqual(plain(stored.skillMisses[id]),[{index:0,via:4,quickCheck:true,corrected:false}]);
+    assert.deepEqual(plain(stored.skillMisses[id]),[{index:0,via:4,quickCheck:true,quickDay:day,corrected:false}]);
     assert.equal(stored.recent[id],0);
     assert.equal(recall.book(stored,day).find(r=>r.id===id).status,'extra');
     assert.ok(build({topics,state:stored,chapter,day}).weak.includes(id));
@@ -39,6 +39,7 @@ test('a quick check feeds Mistakes across courses, only an exact retry repairs t
     record(stored,first,true,undefined,day);
     assert.equal(stored.skillMisses[id][0].corrected,true);
     assert.equal(stored.skillMisses[id][0].quickCheck,true);
+    assert.equal(stored.skillMisses[id][0].quickDay,day);
     assert.equal(recall.queue(stored,day).length,0);
     assert.deepEqual(plain(stored.days),[]);
     assert.deepEqual(plain(stored.tries),{});
