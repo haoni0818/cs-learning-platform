@@ -244,7 +244,7 @@ window.Community=(()=>{
           menu.addEventListener('focusout',e=>{
             if(!menu.contains(e.relatedTarget))menu.open=false;
           });
-          menu.onkeydown=e=>{if(e.key==='Escape'){menu.open=false;menu.querySelector('summary').focus();}};
+          menu.onkeydown=e=>{if(e.key==='Escape'&&!e.isComposing){menu.open=false;menu.querySelector('summary').focus();}};
         }
         holder=menu.querySelector('.co-more-list');
         if(view===key||(key==='mine'&&view==='returned'))menu.querySelector('summary').textContent=label;
@@ -1325,7 +1325,7 @@ window.Community=(()=>{
       render();
     }
     dialog.onkeydown=e=>{
-      if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||!submit||e.target.closest('.co-example'))return;
+      if(e.isComposing||e.repeat||e.ctrlKey||e.metaKey||e.altKey||!submit||e.target.closest('.co-example'))return;
       if(e.code==='Space'&&e.target.classList.contains('co-flip')){e.preventDefault();flip();}
       // Arrow rating only from the card face or rating buttons: on
       // Save/Helpful/Close an arrow key must not write a review.
