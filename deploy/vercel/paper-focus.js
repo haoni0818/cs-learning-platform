@@ -32,6 +32,34 @@ window.PaperFocus=(()=>{
   ]);
   const operation=(paper,id)=>typeof paper==='string'&&skill(id)?operations.get(paper+'/'+id):undefined;
   const label=(paper,id)=>operation(paper,id)?.[1]??name(id);
+  // Mistakes and chapter checks have a variant reference but no paper ID.
+  const labels={
+    1:['Write 8-bit binary','Write 12-bit binary'],
+    2:['8-bit binary to hex','12-bit binary to hex'],
+    3:['Denary to 8-bit BCD','BCD to denary','Denary to 12-bit BCD'],
+    5:['Write 8-bit two’s complement','Write 12-bit two’s complement'],
+    6:['Read signed 8-bit values','Read positive 12-bit values','Read negative 12-bit values']
+  };
+  const variantLabel=(id,index)=>skill(id)&&labels[id]&&Number.isInteger(index)&&index>=0&&index<window.GuestRecall.size(id)?
+    labels[id][index<16?0:1+Math.floor((index-16)/4)]:undefined;
+  // An optional practice button can outlive the schedule. Honour the
+  // operation named on the button even after the last scheduled review.
+  function practice(state,id,index,today){
+    if(!variantLabel(id,index))return;
+    const r=window.GuestRecall,count=r.size(id);
+    const start=r.pick(state,id,today,count);
+    if(!Number.isInteger(start))return;
+    const seen=new Set([state.recent?.[id],...r.wins(state,id),
+      ...(state.skillMisses?.[id]||[]).map(m=>m.index)]);
+    let fallback;
+    for(let n=0;n<count;n++){
+      const next=(start+n)%count;
+      if(next===index||!r.sameOperation(id,index,next))continue;
+      if(!seen.has(next))return next;
+      if(next!==state.recent?.[id])fallback??=next;
+    }
+    return fallback;
+  }
   const walkthrough=(paper,id)=>operation(paper,id)?.[2];
   function matches(paper,id,index){
     const row=operation(paper,id);
@@ -197,7 +225,7 @@ window.PaperFocus=(()=>{
     let next=null,oldest=today;
     for(let i=0;i<order.length;i++){
       const candidate=order[(today-returnedDay+i)%order.length],{id,paper}=candidate;
-      if(!free(id,state,due,blocked))continue;
+      if(!free(id,state,due,blocked)||window.GuestRecall.mastered(state,id,operation(paper,id)?.[0]))continue;
       const last=lastAttempt(state,id,today,returnedDay,paper);
       if(last===null)continue;
       // A natural match needs no substitution, even with two scheduled reviews.
@@ -243,5 +271,5 @@ window.PaperFocus=(()=>{
     }
     return operation(paper,id)?fallback??null:first;
   }
-  return Object.freeze({groups,name,label,walkthrough,matches,recommend,choose,target,resume,slot,recall,example,complete});
+  return Object.freeze({groups,name,label,variantLabel,practice,walkthrough,matches,recommend,choose,target,resume,slot,recall,example,complete});
 })();
