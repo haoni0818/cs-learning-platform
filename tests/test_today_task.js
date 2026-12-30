@@ -81,6 +81,11 @@ test('fresh Daily plan still starts normally; nothing available is not done',()=
   const none=dailyState({done:false});assert.equal(none.allDone,false);assert.equal(none.candidate,null);
 });
 test('finished Daily with uncorrected misses points at retry, not complete',()=>{
+  const one=dailyState({done:true,completedSize:1,missedLeft:1,retrySkill:'BCD',cardDone:true});
+  assert.equal(one.candidate.title,'BCD');
+  assert.equal(one.candidate.cta,'Retry one question');
+  assert.equal(one.candidate.etaMinutes,1);
+  assert.match(one.candidate.verify,/original score/);
   const r=dailyState({done:true,missedLeft:2,cardDone:false});
   assert.equal(r.allDone,false);
   assert.equal(r.candidate.id,'retry');

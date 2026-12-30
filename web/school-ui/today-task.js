@@ -83,11 +83,15 @@ window.TodayTask=(()=>{
         ...(size<3?{cta:'Start practice',reason:size===1?'One short question today.':'Two short questions today.'}:{})}};
       return {allDone:false,candidate:null};
     }
-    if(input.missedLeft>0)return {allDone:false,candidate:{kind:'daily',id:'retry',
-      title:'Retry '+input.missedLeft+' missed question'+(input.missedLeft===1?'':'s'),
-      cta:'Retry missed questions',etaMinutes:3,
-      reason:name+' is done — correcting the missed questions is the next step.',
-      verify:'Corrected skills return as new questions on later days.'}};
+    if(input.missedLeft>0){
+      const single=input.missedLeft===1;
+      const skill=typeof input.retrySkill==='string'?input.retrySkill.trim():'';
+      return {allDone:false,candidate:{kind:'daily',id:'retry',
+        title:single&&skill?skill:'Retry '+input.missedLeft+' missed question'+(single?'':'s'),
+        cta:single?'Retry one question':'Retry missed questions',etaMinutes:Math.min(3,input.missedLeft),
+        reason:single?'One question to correct from '+name+'.':name+' is complete. Retry each miss in turn.',
+        verify:'Your original score stays the same.'}};
+    }
     if(!input.cardDone)return {allDone:false,candidate:{kind:'cards',id:'goal-card',
       title:'One flashcard',cta:'Review one card',
       reason:name+' is done — one flashcard finishes today’s goals.'}};
