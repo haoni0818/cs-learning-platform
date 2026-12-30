@@ -166,6 +166,9 @@ window.G12Homework=(()=>{
     let api,versions=[],answers,stamp,dirty=false,busy=false,writing=null,timer,controller,conflict=false;
     let edits={},lastEdit,position,backupOK=true,recovering=false;
     const unfinished=q=>q&&(week.validate(q.id,answers[q.id])||missing(q,answers[q.id]).length);
+    // A complete answer arriving from another exercise must not displace
+    // the last unfinished question while the new draft is being saved.
+    const recentUnfinished=()=>[lastEdit,position].map(id=>items.find(q=>q.id===id)).find(unfinished);
     // A tab remembers only a question number and a binding to this exact
     // account draft. Without storage or Web Crypto, use the omissions in it.
     async function draftPosition(write=false){
@@ -326,7 +329,7 @@ window.G12Homework=(()=>{
               if(!Object.hasOwn(edits,lastEdit))lastEdit=Object.keys(edits)[0];
               backup();
             }else{
-              position=lastEdit;
+              position=recentUnfinished()?.id;
               synced();
               await draftPosition(true);
               if(!live())return false;
@@ -379,8 +382,7 @@ window.G12Homework=(()=>{
       }else desc('Leave names and contact details out of your answers. A saved draft is private until you submit.');
       const ready=count(answers),first=items.find(q=>week.validate(q.id,answers[q.id]));
       const partial=items.filter(q=>!week.validate(q.id,answers[q.id])&&missing(q,answers[q.id]).length);
-      const recent=items.find(q=>q.id===(lastEdit||position));
-      const resume=unfinished(recent)?recent:partial[0]||first;
+      const resume=recentUnfinished()||partial[0]||first;
       const omissions=partial.map(q=>questionNumber(q)+' '+missing(q,answers[q.id]).join(', ')).join(' · ');
       let preview;
       const review=()=>{
