@@ -154,6 +154,48 @@ window.WeeklyGoal=(()=>{
     }
     await present(round.save);
   }
+  // Personal goals finish before a delayed account write can confirm the
+  // weekly credit. Reuse the receipt from this sign-in when available.
+  function completion(host,today,add){
+    const api=window.ClassCloud;
+    if(!api?.code||!api.attendance||today!==day())return;
+    const account=api.code,target=window.GoalWeek.targetFor(today);
+    const status=add(host,'div','week-receipt');
+    status.setAttribute('role','status');
+    let generation=0;
+    const isLive=()=>view===here&&status.isConnected&&api.code===account;
+    const here=view={update,isLive};
+    function show(count){
+      status.dataset.confirmed='true';
+      status.textContent=!target?'Checked in · No weekly goal':
+        count>=target?'Weekly goal reached · '+count+(count===1?' day':' days'):
+        'Checked in · '+count+' of '+target+' days this week';
+    }
+    async function update(){
+      const token=++generation;
+      if(!isLive())return;
+      if(day()!==today){status.hidden=true;return;}
+      const count=api.confirmedDays?.();
+      if(count>0)return show(count);
+      if(status.dataset.confirmed)return;
+      if(window.GoalSync?.pending()){
+        status.textContent='Check-in pending · Keep this tab open';
+        return;
+      }
+      // Another device may have completed one of the two tasks. Only
+      // a normal receipt for today can confirm this account's check-in.
+      status.textContent='Checking this week’s progress…';
+      let data;
+      try{data=await api.attendance();}catch{}
+      if(token!==generation||!isLive())return;
+      if(day()!==today||data?.startsAt>today){status.hidden=true;return;}
+      if(data?.today===today&&data.days?.some(r=>r.day===today&&r.kind==='normal')){
+        return show(data.days.length);
+      }
+      status.textContent='Check-in unconfirmed · Check Today';
+    }
+    return update();
+  }
   // Go through the ordinary flashcard and question players in a separate
   // session. Clear the visible reference whenever that view is unmounted.
   function refresh(){return view?.isLive()?view.update():undefined;}
@@ -270,5 +312,5 @@ window.WeeklyGoal=(()=>{
     }
     update();
   }
-  return Object.freeze({settings,eligibility,plan,mount,stop,forget,refresh,complete,result});
+  return Object.freeze({settings,eligibility,plan,mount,stop,forget,refresh,complete,result,completion});
 })();

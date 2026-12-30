@@ -22,8 +22,50 @@ function fixture(){
     const text=readFileSync(path.join(__dirname,'../deploy/vercel/'+name+'.js'),'utf8');
     vm.runInContext(text.replace('/*NETWORK_TOPICS*/[]',JSON.stringify(topics.slice(6))),context);
   }
-  return {api,storage,...window.WeeklyGoal};
+  return {api,storage,window,...window.WeeklyGoal};
 }
+
+test('finishing a pair waits for the server then reuses the receipt without another read',async()=>{
+  const {window,api,completion,refresh}=fixture();
+  const status={dataset:{},isConnected:true,setAttribute(k,v){this[k]=v;}};
+  let pending=true,reads=0;
+  window.GoalSync={pending:()=>pending};
+  api.attendance=async()=>{reads++;throw Error('Offline');};
+  await completion({},today,()=>status);
+  assert.equal(status.role,'status');
+  assert.match(status.textContent,/pending/);
+  pending=false;
+  api.confirmedDays=()=>4;
+  await refresh();
+  assert.equal(status.textContent,'Checked in · 4 of 5 days this week');
+  assert.equal(reads,0);
+  api.today=today+1;
+  await refresh();
+  assert.ok(status.hidden);
+});
+
+test('an unconfirmed completion cannot show a weekly credit or replace a newer receipt',async()=>{
+  const {api,completion,refresh}=fixture();
+  const status={dataset:{},isConnected:true,setAttribute(){}};
+  api.attendance=async()=>({today,days:[normal(today-1)]});
+  await completion({},today,()=>status);
+  assert.match(status.textContent,/unconfirmed/);
+  let finish;
+  api.attendance=()=>new Promise(resolve=>{finish=resolve;});
+  const slow=refresh();
+  api.confirmedDays=()=>5;
+  await refresh();
+  finish({today,days:[]});
+  await slow;
+  assert.equal(status.textContent,'Weekly goal reached · 5 days');
+  const other={...status,dataset:{}};
+  delete api.confirmedDays;
+  const waiting=completion({},today,()=>other);
+  api.code='other';
+  finish({today,days:[normal(today)]});
+  await waiting;
+  assert.equal(other.dataset.confirmed,undefined);
+});
 
 test('one completed card cannot show an extra check-in beside the account receipts',async()=>{
   const {api,mount,refresh}=fixture();

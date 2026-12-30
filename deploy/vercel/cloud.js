@@ -698,11 +698,20 @@ window.ClassCloud=(()=>{
     return days;
   }
   const creditedDay=new WeakMap();
+  // Expose only today's confirmed weekly count to the result screen.
+  // Never derive a receipt from a profile or from the two goal flags.
+  function confirmedDays(){
+    const receipt=creditedDay.get(account);
+    return receipt?.today===shanghaiDay()?receipt.count:undefined;
+  }
   async function attendanceEntry(a,today,day,proof,goalWrite){
     const monday=mondayOf(today),path=attendancePath(monday);
     const reading=day===undefined,makeup=!reading&&day!==today;
     const response=days=>{
-      if(days.some(row=>row.day===today))creditedDay.set(a,today);
+      if(days.some(row=>row.day===today)){
+        const prior=creditedDay.get(a);
+        if(prior?.today!==today||prior.count<days.length)creditedDay.set(a,{today,count:days.length});
+      }
       return {today,monday,startsAt:attendanceStart,days};
     };
     if(today<attendanceStart){
@@ -721,7 +730,7 @@ window.ClassCloud=(()=>{
       // Always authorise the week's read. While today's credit is unknown,
       // check legacy goal completion in parallel, never on a make-up.
       const [doc,complete]=await Promise.all([ownDoc(a,path),
-        reading&&creditedDay.get(a)!==today?goalsOn(a,today):null]);
+        reading&&creditedDay.get(a)?.today!==today?goalsOn(a,today):null]);
       if(conflict&&doc?.updateTime===conflict.stamp)throw conflict.error;
       const days=attendanceDays(doc,monday,today);
       if(a!==account||today!==shanghaiDay())throw Error('Refresh this week.');
@@ -2356,6 +2365,6 @@ window.ClassCloud=(()=>{
     passwordPromptNeeded,dismissPasswordPrompt,changePassword,
     canRemember,get remembered(){return !!account?.device;},
     resume,restore,persist,suspend,logout,reviewCode,snapshot,commit,readClass,readGoals,writeGoals,shareTopics,readTopicShares,
-    attendance,checkIn,readAttendance,garden,writeSteps,
+    attendance,checkIn,confirmedDays,readAttendance,garden,writeSteps,
     rate,get code(){return account?.code;}});
 })();

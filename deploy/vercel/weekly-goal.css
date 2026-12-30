@@ -11,6 +11,12 @@
 .weekly-goal .goal-stamp.weekly-made{color:#605099;background:#f0ebfc}
 .weekly-goal .goal-stamp .line-icon{width:18px;height:18px}
 .weekly-message,.weekly-help{font-size:13px;color:var(--muted)}
+.end .week-receipt{
+ margin:-4px auto 16px;padding:9px 12px;border-radius:12px;width:fit-content;
+ font-size:14px;line-height:1.4;font-weight:650;font-variant-numeric:tabular-nums;
+ color:#71460b;background:#fff4d7;
+}
+.end .week-receipt[data-confirmed]{color:#095d46;background:#e5f5ec}
 .weekly-goal .weekly-help{grid-row:2;grid-column:1 / 2;line-height:1.45;margin:0}
 .weekly-help summary{cursor:pointer;padding-block:6px}
 .weekly-goal .weekly-help[open]{grid-row:3;grid-column:1/-1}

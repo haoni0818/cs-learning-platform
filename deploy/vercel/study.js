@@ -2541,6 +2541,7 @@
       const size=state.sessions.daily?.ids.length||skillPlan(day(),false).ids.length;
       add(end,'p','',(done?'2 / 2 goals':size?'1 / 2 goals':'1 / 1 goal')+' · '+
         (missed.length?'Try this card again tomorrow.':'You recalled the idea.'));
+      if(done&&profiles.cloud)window.WeeklyGoal?.completion?.(end,session.day,add);
       if(!done&&size)button(end,'primary',(state.sessions.daily?'Resume':'Start')+
         (size<3?' daily practice':' daily three'),()=>start('daily'));
       if(!done||!offerDailyFix(end))button(end,done?'primary':'exit','Back to today',home);
@@ -2553,6 +2554,7 @@
       slot==='daily'&&todayCard(day()).done?'Both goals complete!':missed.length?'Round complete':'All correct');
     add(end,'p','',ids.length-missed.length+' of '+ids.length+' correct'+
       (slot==='daily'?' · '+runLabel:session.optional?' · Schedule unchanged':''));
+    if(slot==='daily'&&profiles.cloud&&todayCard(day()).done)window.WeeklyGoal?.completion?.(end,session.day,add);
     if(slot==='daily')window.EvidenceSignal?.dailySummary(end,
       {firstTry:ids.length-missed.length,corrected:0});
     const pick=teacherPicks.get(session);
