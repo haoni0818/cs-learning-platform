@@ -66,6 +66,7 @@ import skill_progress
 import exam_badges
 import school_assets
 import metrics
+import notes
 
 ROOT = Path(__file__).parent
 RATE = """local n=redis.call('INCR',KEYS[1])
@@ -236,6 +237,7 @@ app.include_router(student_path.routes(student,teacher,budget))
 app.include_router(skill_progress.routes(student,teacher,budget))
 app.include_router(exam_badges.routes(student,budget))
 app.include_router(metrics.routes(student,teacher,budget))
+app.include_router(notes.routes(principal,budget))
 
 
 @app.get('/v1/study-links')
@@ -343,6 +345,7 @@ async def ui_asset(asset: str):
         'paper-filter.js':'text/javascript','paper-filter.css':'text/css','paper-filter-data.js':'text/javascript',
         'route-titles.js':'text/javascript',
         'mastery-map.js':'text/javascript','mastery-map.css':'text/css',
+        'notes.js':'text/javascript','notes.css':'text/css',
         'today-task.js':'text/javascript','today-task.css':'text/css',
         'evidence-signal.js':'text/javascript','evidence-signal.css':'text/css','metrics.js':'text/javascript',
     }
