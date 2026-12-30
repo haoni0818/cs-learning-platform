@@ -37,6 +37,30 @@ test('BCD question really separates BCD from pure binary',() => {
   assert.ok(pair.question.options.includes('0010 1111'));
 });
 
+test('pairs follow the AS chapters and keep the right text across balanced options',() => {
+  const keys = {
+    'bcd-vs-binary':[1,'0100 0111'],
+    'stack-vs-queue':[10,'Stack — last visited'],
+    'compiler-vs-interpreter':[5,'Compiled as a whole'],
+    'ram-vs-rom':[3,'ROM keeps its contents'],
+    'lossy-vs-lossless':[1,'Lossless, because'],
+    'bitmap-vs-vector':[1,'Vector graphic'],
+    'switch-vs-router':[2,'Router, using IP'],
+    'validation-vs-verification':[6,'Validation'],
+    'ascii-vs-unicode':[1,'ASCII has only 128'],
+    'syntax-vs-logic-error':[12,'Logic error']
+  };
+  const counts = [0,0,0,0];
+  for (const [id,[chapter,prefix]] of Object.entries(keys)) {
+    const pair = byId(id);
+    assert.ok(pair.chapter.startsWith('Ch.'+chapter+' · '),id);
+    const index = pair.question.options.findIndex(value=>value.startsWith(prefix));
+    assert.equal(pair.question.answer,index,id);
+    counts[index]++;
+  }
+  assert.ok(Math.max(...counts)-Math.min(...counts)<=1,counts);
+});
+
 test('judge marks the key correct and explains the split',() => {
   for (const pair of PAIRS) {
     const result = judge(pair.id,pair.question.answer);
@@ -61,6 +85,30 @@ test('judge rejects unknown pairs and out-of-range choices',() => {
   assert.equal(judge(PAIRS[0].id,-1),null);
   assert.equal(judge(PAIRS[0].id,PAIRS[0].question.options.length),null);
   assert.equal(judge(PAIRS[0].id,1.5),null);
+});
+
+test('leaving the pairs route dismisses the dialog without taking over Back',() => {
+  const window = new EventTarget(), location = {hash:'#confusable'};
+  const document = {
+    body:{append(){}}, querySelector:()=>null,
+    createElement:()=>Object.assign(new EventTarget(),{
+      append(){}, replaceChildren(){}, remove(){},
+      showModal(){this.open=true;},
+      close(){this.open=false;this.dispatchEvent(new Event('close'));}
+    })
+  };
+  vm.runInNewContext(readFileSync(path.join(__dirname,'../web/school-ui/confusable.js'),'utf8'),
+    {window,document,location});
+  let exits=0;
+  const open=()=>window.Confusable.open({onClose:()=>exits++});
+  const dialog=open();
+  location.hash='#today';
+  window.dispatchEvent(new Event('hashchange'));
+  assert.equal(dialog.open,false);
+  assert.equal(exits,0);
+  location.hash='#confusable';
+  open().close();
+  assert.equal(exits,1);
 });
 
 test('validate catches broken pair data',() => {

@@ -13,7 +13,7 @@
 window.Confusable = (() => {
   const PAIRS = Object.freeze([
     {
-      id:'bcd-vs-binary', chapter:'Ch.1 · Data representation',
+      id:'bcd-vs-binary', chapter:'Ch.1 · Information representation',
       a:{name:'BCD', idea:'Each decimal digit is stored separately in its own 4 bits.',
          example:'59 → 0101 1001 (5 = 0101, 9 = 1001)'},
       b:{name:'Pure binary', idea:'The whole value is one binary number; place values run across the full width.',
@@ -25,7 +25,7 @@ window.Confusable = (() => {
         why:'4 = 0100 and 7 = 0111, side by side. 0010 1111 is 47 as one pure binary number.'},
     },
     {
-      id:'stack-vs-queue', chapter:'Ch.8 · Data structures',
+      id:'stack-vs-queue', chapter:'Ch.10 · Data types and structures',
       a:{name:'Stack', idea:'Last in, first out (LIFO). Push and pop happen at the same end, the top.',
          example:'Undo history: the most recent action is undone first.'},
       b:{name:'Queue', idea:'First in, first out (FIFO). Items join at the rear and leave from the front.',
@@ -33,12 +33,12 @@ window.Confusable = (() => {
       difference:'One end or two? A stack uses one end for both operations; a queue uses opposite ends.',
       trap:'Saying “first in, first out” for a stack because the first item pushed sits at the bottom — it is the last one you can reach.',
       question:{prompt:'A browser Back button returns to the page you visited most recently. Which structure fits?',
-        options:['Queue — first visited, first returned','Stack — last visited, first returned',
-                 'Queue — items leave from the rear','Stack — items leave from the bottom'], answer:1,
+        options:['Queue — first visited, first returned','Queue — items leave from the rear',
+                 'Stack — last visited, first returned','Stack — items leave from the bottom'], answer:2,
         why:'The newest page comes back first: LIFO, a stack. A queue would return the oldest page first.'},
     },
     {
-      id:'compiler-vs-interpreter', chapter:'Ch.7 · Software',
+      id:'compiler-vs-interpreter', chapter:'Ch.5 · System software',
       a:{name:'Compiler', idea:'Translates the whole source program into machine code before it runs, producing an executable file.',
          example:'The finished program runs without the source code or translator present.'},
       b:{name:'Interpreter', idea:'Translates and executes the program statement by statement, each time it runs.',
@@ -46,8 +46,8 @@ window.Confusable = (() => {
       difference:'When does translation happen — all up front, or line by line during the run?',
       trap:'Claiming an interpreter “does not translate”. It does; it just never produces a separate executable.',
       question:{prompt:'A program is distributed as a single executable file and runs on machines without the source code. How was it translated?',
-        options:['Interpreted line by line','Compiled as a whole before running',
-                 'Assembled from mnemonics only','Not translated at all'], answer:1,
+        options:['Interpreted line by line','Not translated at all',
+                 'Assembled from mnemonics only','Compiled as a whole before running'], answer:3,
         why:'A standalone executable is the compiler’s output. An interpreter needs the source (or bytecode) and the interpreter present at run time.'},
     },
     {
@@ -64,7 +64,7 @@ window.Confusable = (() => {
         why:'At switch-on RAM is empty. The first instructions must already be present, so they sit in non-volatile ROM.'},
     },
     {
-      id:'lossy-vs-lossless', chapter:'Ch.1 · Data representation',
+      id:'lossy-vs-lossless', chapter:'Ch.1 · Information representation',
       a:{name:'Lossy compression', idea:'Permanently discards some data (often detail humans barely notice) for much smaller files.',
          example:'JPEG photos and MP3 audio: the original cannot be recovered exactly.'},
       b:{name:'Lossless compression', idea:'Reduces size with no data lost; the original is reconstructed exactly.',
@@ -72,12 +72,12 @@ window.Confusable = (() => {
       difference:'Can you get the exact original back? Lossless yes; lossy never.',
       trap:'Choosing lossy for text or program files to “save more space” — one changed character can corrupt meaning or code.',
       question:{prompt:'A scanned signed contract must be archived so it can be reproduced exactly. Which compression is suitable?',
-        options:['Lossy, because documents compress well','Lossless, because no data may be lost',
-                 'Either — both restore the original','Neither — files cannot be compressed'], answer:1,
+        options:['Lossy, because documents compress well','Neither — files cannot be compressed',
+                 'Either — both restore the original','Lossless, because no data may be lost'], answer:3,
         why:'Exact reproduction rules out lossy. Lossless (e.g. ZIP/PNG-style) restores every bit.'},
     },
     {
-      id:'bitmap-vs-vector', chapter:'Ch.1 · Data representation',
+      id:'bitmap-vs-vector', chapter:'Ch.1 · Information representation',
       a:{name:'Bitmap image', idea:'A grid of pixels, each with a colour. File size grows with resolution and colour depth.',
          example:'Photographs: rich detail, but enlarging makes pixels visible.'},
       b:{name:'Vector graphic', idea:'A list of drawing objects (lines, shapes, fills) described mathematically.',
@@ -85,12 +85,12 @@ window.Confusable = (() => {
       difference:'Pixels or objects? Bitmaps store what each point looks like; vectors store how to draw the shapes.',
       trap:'“Vector is always better.” A photograph has no simple shapes to describe, so it belongs in a bitmap.',
       question:{prompt:'A company logo must print crisply on both a business card and a billboard from one file. Which format?',
-        options:['Bitmap with low resolution','Vector graphic',
-                 'Bitmap with high colour depth','Either — both scale losslessly'], answer:1,
+        options:['Vector graphic','Bitmap with low resolution',
+                 'Bitmap with high colour depth','Either — both scale losslessly'], answer:0,
         why:'Vector objects are redrawn at each size. A bitmap stretched to billboard size would show its pixels.'},
     },
     {
-      id:'switch-vs-router', chapter:'Ch.2 · Networks',
+      id:'switch-vs-router', chapter:'Ch.2 · Communication',
       a:{name:'Switch', idea:'Connects devices within one LAN and forwards frames to the correct device using MAC addresses.',
          example:'Sends a frame only to the port of the destination device on the same network.'},
       b:{name:'Router', idea:'Connects different networks and forwards packets between them using IP addresses.',
@@ -103,7 +103,7 @@ window.Confusable = (() => {
         why:'Leaving the local network is routing. The switch only delivers frames inside the LAN.'},
     },
     {
-      id:'validation-vs-verification', chapter:'Ch.9 · Databases & data entry',
+      id:'validation-vs-verification', chapter:'Ch.6 · Security, privacy and data integrity',
       a:{name:'Validation', idea:'Checks entered data is sensible and follows rules (range, format, length, presence).',
          example:'Rejecting a month of 13 or a blank required field.'},
       b:{name:'Verification', idea:'Checks data was copied or entered accurately, matching the source.',
@@ -111,11 +111,11 @@ window.Confusable = (() => {
       difference:'Sensible, or accurate? Validation asks “could this be right?”; verification asks “is this what the source said?”',
       trap:'Believing validation proves data is correct. A wrong-but-plausible value (age 25 instead of 52) passes validation.',
       question:{prompt:'A form rejects a date of birth in the future. Which check is this?',
-        options:['Verification','Validation','Encryption','Normalisation'], answer:1,
+        options:['Verification','Encryption','Validation','Normalisation'], answer:2,
         why:'It tests the value against a rule (not in the future) — validation. Verification would compare it with a source document.'},
     },
     {
-      id:'ascii-vs-unicode', chapter:'Ch.1 · Data representation',
+      id:'ascii-vs-unicode', chapter:'Ch.1 · Information representation',
       a:{name:'ASCII', idea:'7-bit code with 128 characters: English letters, digits, punctuation and control codes.',
          example:'“A” = 65. No characters for Chinese, Arabic or emoji.'},
       b:{name:'Unicode', idea:'A character set assigning a code point to characters from most writing systems.',
@@ -128,7 +128,7 @@ window.Confusable = (() => {
         why:'128 codes leave no room beyond basic English. Unicode assigns code points to Chinese characters.'},
     },
     {
-      id:'syntax-vs-logic-error', chapter:'Ch.8 · Programming',
+      id:'syntax-vs-logic-error', chapter:'Ch.12 · Software development',
       a:{name:'Syntax error', idea:'The code breaks the grammar rules of the language, so it cannot be translated or run.',
          example:'A missing bracket or a misspelled keyword.'},
       b:{name:'Logic error', idea:'The code runs, but the algorithm is wrong, so the output is incorrect.',
@@ -136,7 +136,7 @@ window.Confusable = (() => {
       difference:'Does it run? Syntax errors stop translation; logic errors run and quietly produce wrong results.',
       trap:'Hunting for a syntax error when the program runs fine. If it runs but answers wrongly, think logic.',
       question:{prompt:'A program runs without complaint but the total is always slightly too small. What kind of error is most likely?',
-        options:['Syntax error','Logic error','Both equally','Neither — running means correct'], answer:1,
+        options:['Logic error','Syntax error','Both equally','Neither — running means correct'], answer:0,
         why:'It translated and ran, so syntax is fine. A wrong total points to the algorithm — a logic error.'},
     },
   ].map(pair => Object.freeze({...pair,
@@ -221,6 +221,9 @@ window.Confusable = (() => {
     const root = el('section', 'confusable');
     container.replaceChildren(root);
     const solved = new Set();
+    // Rotate the balanced choices once per visit. Keep the original index
+    // for judging and highlighting, even when a student revisits a pair.
+    const rotation = Math.random();
 
     function showList() {
       root.replaceChildren();
@@ -267,14 +270,17 @@ window.Confusable = (() => {
       const feedback = el('div', 'cf-feedback');
       feedback.setAttribute('aria-live', 'polite');
       const options = el('div', 'cf-options');
-      pair.question.options.forEach((text, index) => {
-        btn(options, 'cf-option', text, () => {
+      const choices = pair.question.options;
+      const offset = Math.floor(rotation * choices.length);
+      const order = choices.map((_, i) => (i + offset) % choices.length);
+      order.forEach(index => {
+        btn(options, 'cf-option', choices[index], () => {
           const result = judge(pair.id, index);
           if (!result) return;
           if (result.correct) solved.add(pair.id);
-          for (const other of options.children) {
+          for (const [position, other] of [...options.children].entries()) {
             other.disabled = true;
-            const i = [...options.children].indexOf(other);
+            const i = order[position];
             if (i === pair.question.answer) other.classList.add('cf-right');
             else if (i === index) other.classList.add('cf-wrong');
           }
@@ -300,13 +306,23 @@ window.Confusable = (() => {
   // School surface: same view in a dialog, opened from the #confusable
   // hash or the flashcard entry tile. Closing returns via onClose.
   function open({onClose} = {}) {
-    document.querySelector('dialog.confusable-dialog[open]')?.close();
+    const selector = 'dialog.confusable-dialog[open]';
+    const existing = document.querySelector(selector);
+    if (existing) return existing;
     const dialog = el('dialog', 'confusable-dialog');
     const body = el('div', 'cf-dialog-body');
     dialog.append(body);
     document.body.append(dialog);
     render(body, {exitLabel:'Close', onExit:() => dialog.close()});
-    dialog.addEventListener('close', () => { dialog.remove(); onClose?.(); });
+    const leave = () => { if (location.hash !== '#confusable') dialog.close(); };
+    window.addEventListener('hashchange', leave);
+    window.navigation?.addEventListener('currententrychange', leave);
+    dialog.addEventListener('close', () => {
+      window.removeEventListener('hashchange', leave);
+      window.navigation?.removeEventListener('currententrychange', leave);
+      dialog.remove();
+      if (location.hash === '#confusable' && !document.querySelector(selector)) onClose?.();
+    });
     dialog.showModal();
     return dialog;
   }
