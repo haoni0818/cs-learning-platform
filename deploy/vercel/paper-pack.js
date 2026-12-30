@@ -557,9 +557,14 @@ window.PaperPack=(()=>{
         desk.watch(root,desk.cutoff(due),lock);
         if(expired())return;
       }
+      // A protected duplicate can point at this assignment without being
+      // the same question. Only an exact pack id gets a question-level link.
+      const jump=pack.items.findIndex(q=>q.id===initialQuestion);
+      initialQuestion=null;
       if(!cloud)leave.textContent='‹ Close paper';
       else{
         reportProgress();
+        const direct=jump>=0&&!due&&!focus&&resume==null&&!book.stale;
         const version=focus?.version,index=pack.items.findIndex(q=>q.id===focus?.id);
         focus=null;
         if(feedback.has(version)&&index>=0)return markedQuestion(version,index);
@@ -567,6 +572,10 @@ window.PaperPack=(()=>{
         if(book.comparison)return edit(pack.items.findIndex(q=>q.id===book.current));
         if(marked&&resume==='draft'&&book.editing&&marked.version<maxVersions){
           return edit(pack.items.findIndex(q=>q.id===book.current));
+        }
+        if(direct&&book.latest()){
+          current=jump;
+          return marked?markedQuestion(marked.version,jump):submittedQuestion(jump);
         }
         if(marked){
           const path=resume===marked.version?plan(pack,book,marked):null;
@@ -576,8 +585,6 @@ window.PaperPack=(()=>{
         }
       }
       if(!book.editing||book.latest()?.version===maxVersions)return receipt();
-      const jump=pack.items.findIndex(q=>q.id===initialQuestion);
-      initialQuestion=null;
       edit(jump>=0?jump:pack.items.findIndex(q=>q.id===book.current));
     }
     function closedView(i){
@@ -779,12 +786,15 @@ window.PaperPack=(()=>{
       add(block,'strong','',editing?'Teacher comment · Version '+version:'Teacher comment');
       add(block,'p','',comment);
     }
-    function feedbackRetry(host){
+    function feedbackRetry(host,question=null){
       if(!feedbackUnavailable||!book.latest())return;
       const note=add(host,'div','pp-bar pp-retry');
       add(note,'span','pp-note','Some feedback could not be loaded.');
       button(note,'pp-link','Retry',()=>{
-        if(!dirty||save(current))return start();
+        if(host.isConnected&&(!dirty||save(current))){
+          initialQuestion=question;
+          return start();
+        }
       });
     }
     function previousAnswer(host,v,id,marked){
@@ -1283,6 +1293,23 @@ window.PaperPack=(()=>{
       const comment=delta>0?'+'+amount+unit+' since ':delta<0?amount+unit+' below ':'Same mark as ';
       add(host,'p','pp-mark-change'+(delta>0?' pp-improved':''),comment+'version '+version);
     }
+    function submittedQuestion(index){
+      const last=book.latest(),item=pack.items[index],answer=last.answers[item.id];
+      heading('Submitted · Version '+last.version+' · Q'+(index+1));
+      const nav=add(page,'div','pp-bar pp-feedback-nav');
+      button(nav,'pp-link','‹ Versions',receipt);
+      feedbackImage(item);
+      const panel=add(page,'section','pp-response pp-feedback');
+      add(panel,'strong','pp-submitted-label','Your submitted answer');
+      add(panel,'pre','pp-submitted-answer',answer.trim()?answer:'No answer submitted.');
+      const note=add(panel,'p','pp-note',receiptTime(last)+(feedbackUnavailable?'':' · Awaiting feedback'));
+      watchReturn(note,last.version,()=>markedQuestion(last.version,index));
+      feedbackRetry(panel,item.id);
+      const revised=book.editing&&book.answers[item.id]!==answer;
+      if(revised)add(panel,'p','pp-outstanding','You have a separate draft for this question.');
+      if(!expired()&&last.version<maxVersions)button(panel,'pp-link pp-revise-question',
+        revised?'Continue draft here':'Edit this answer',()=>edit(index));
+    }
     function markedQuestion(version,index){
       const result=feedback.get(version);
       if(!result||!pack?.items[index]||!available())return;
@@ -1405,7 +1432,7 @@ window.PaperPack=(()=>{
     }
     // Check just this receipt while it is visible. Never refresh the entire
     // sheet, move focus, or replace a revision the student has started.
-    function watchReturn(note,version){
+    function watchReturn(note,version,view=receipt){
       if(!cloud.checkReturn||feedbackUnavailable)return;
       let left=10;
       const check=async()=>{
@@ -1419,7 +1446,7 @@ window.PaperPack=(()=>{
               if(!result)return;
               feedback.set(version,result);
               note.textContent='Your teacher has returned version '+version+'. ';
-              button(note,'pp-link','View feedback',receipt);
+              button(note,'pp-link','View feedback',view);
               return;
             }
           }catch{/* A transient error must not disturb the submission receipt. */}
