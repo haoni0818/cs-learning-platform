@@ -48,16 +48,36 @@ window.WorkedExample=(()=>{
     const phrase=words(key);
     return phrase?(' '+words(value)+' ').includes(' '+phrase+' '):value.includes(key);
   }
-  function pickExample(items,excludeIndex,eligible){
+  // A paused chapter check lives outside ordinary sessions. Protect the
+  // current unanswered prompt and later ones, including the follow-up.
+  function pendingExamples(items,{id,chapterChecks,topics}={}){
+    if(!chapterChecks||!Number.isInteger(id))return [];
+    const held=[],prompts=new Set(items.map(row=>norm(row?.prompt)));
+    for(const check of Object.values(chapterChecks)){
+      for(const run of [check?.first,check?.retry]){
+        if(!Array.isArray(run?.items))continue;
+        run.items.forEach((q,pos)=>{
+          if(typeof run.results?.[pos]==='boolean'||!Number.isInteger(q?.skill)||!Number.isInteger(q.variant))return;
+          const bank=q.skill===id?items:topics?.[Math.floor(q.skill/4)]?.skills?.[q.skill%4]?.items;
+          const item=bank?.[q.variant];
+          // Some prompts belong to multiple skills. Unrelated, short
+          // answers (e.g. "1") must not suppress examples in other topics.
+          if(item&&(q.skill===id||prompts.has(norm(item.prompt))))held.push(item);
+        });
+      }
+    }
+    return held;
+  }
+  function pickExample(items,excludeIndex,eligible,context){
     if(!Array.isArray(items)||!Number.isInteger(excludeIndex)||!items[excludeIndex])return null;
-    const current=items[excludeIndex];
+    const hidden=[items[excludeIndex],...pendingExamples(items,context)];
     for(let i=0;i<items.length;i++){
       const item=items[i];
       if(i===excludeIndex||(eligible&&!eligible(i))||!item||typeof item.prompt!=='string'||
         !item.prompt.trim()||typeof item.explanation!=='string'||
         !item.explanation.trim())continue;
-      if(norm(item.prompt)===norm(current.prompt))continue;
-      if([item.prompt,item.answer,item.explanation].some(text=>mentions(text,current.answer)))continue;
+      if(hidden.some(q=>norm(item.prompt)===norm(q.prompt)||
+        [item.prompt,item.answer,item.explanation].some(text=>mentions(text,q.answer))))continue;
       return {index:i,item};
     }
     return null;

@@ -116,6 +116,54 @@ test('a pinned teacher question stays independent and normal examples follow the
   assert.equal(pickExample(items,1,i=>i===1),null);
 });
 
+test('A paused chapter check protects current and future questions until judged',()=>{
+  const {pickExample}=load('web/school-ui/worked-example.js').WorkedExample;
+  const items=['A','B','C','D'].map((prompt,i)=>({prompt,answer:String(731+i),
+    explanation:'Use one group per digit.'}));
+  const first={items:[{skill:0,variant:0},{skill:0,variant:1}],results:[]};
+  const chapterChecks={1:{first}};
+  const pick=()=>pickExample(items,3,undefined,{id:0,chapterChecks});
+  assert.equal(pickExample(items,3,undefined,{id:0}).index,0);
+  assert.equal(pick().index,2);
+  assert.deepEqual(first.results,[]);
+  first.results.push(false);
+  first.feedback=true;
+  assert.equal(pick().index,0);
+  assert.equal(pickExample(items,0,undefined,{id:0,chapterChecks}).index,2);
+  first.results.push(true);
+  assert.equal(pickExample(items,0,undefined,{id:0,chapterChecks}).index,1);
+});
+
+test('The follow-up protects equivalent variants and reasoning without switching operation',()=>{
+  const {pickExample}=load('web/school-ui/worked-example.js').WorkedExample;
+  const items=[
+    {prompt:'What is the code for A?',answer:'1000001'},
+    {prompt:'What is the code for B?',answer:'1000010'},
+    {prompt:'What is the code FOR  B?',answer:'another format'},
+    {prompt:'Encode the second letter.',answer:'1000010'},
+    {prompt:'What follows 100 0010?',answer:'1000011'},
+    {prompt:'Encode C.',answer:'1000011',explanation:'Add one to 100 0010.'},
+    {prompt:'Decode 1000100.',answer:'D'},
+    {prompt:'Encode E.',answer:'1000101'}
+  ].map(row=>({explanation:'Use seven bits.',...row}));
+  const retry={items:[{skill:5,variant:1}],results:[]};
+  const first={items:[{skill:5,variant:0}],results:[false]};
+  const context={id:5,chapterChecks:{1:{first,retry}}};
+  assert.equal(pickExample(items,0,i=>i!==6,context).index,7);
+  assert.equal(pickExample(items.slice(0,7),0,i=>i!==6,context),null);
+});
+
+test('Only shared prompts reserve examples across skills',()=>{
+  const {pickExample}=load('web/school-ui/worked-example.js').WorkedExample;
+  const items=[{prompt:'Stack',answer:'LIFO'},
+    {prompt:'Queue',answer:'FIFO',explanation:'Front item first.'},
+    {prompt:'Head pointer',answer:'1',explanation:'First position.'}];
+  const topics=[{skills:[{}, {items:[{prompt:'Ｑueue',answer:'FIFO'},
+    {prompt:'Set bits in 1000',answer:'1'}]}]}];
+  const first={items:[{skill:1,variant:0},{skill:1,variant:1}],results:[]};
+  assert.equal(pickExample(items,0,undefined,{id:0,topics,chapterChecks:{2:{first}}}).index,2);
+});
+
 test('A paused practice or Daily session protects only unanswered skill slots and never card IDs',()=>{
   const {reserved}=load('web/school-ui/worked-example.js').WorkedExample;
   const sessions={daily:{ids:[0,64,85],results:[false],pos:1,item:0},
@@ -268,6 +316,7 @@ test('both surfaces wire the shared module in',()=>{
   assert.match(guest,/assessed&&!scheduled&&!reviewPending/);
   assert.match(guest,/focus\?\.id!==id/);
   assert.match(guest,/WorkedExample\.reserved\(state\.sessions,slot,id\)/);
+  assert.match(guest,/\{id,chapterChecks:state\.chapterChecks,topics\}/);
   const build=fs.readFileSync('scripts/build_vercel.py','utf8');
   assert.match(build,/web\/school-ui\/worked-example\.js/);
   assert.match(build,/web\/school-ui\/worked-example\.css/);
