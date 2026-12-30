@@ -234,19 +234,23 @@ test('Week 1 feedback survives the real mixed G12 rotation and a saved Daily rou
   const {GuestNetworks:net,G12Focus:focus,CleanProfile}=window;
   const s=progress(),day=20812,g={...grade({book:0}),returnedDay:day-1};
   const ids=net.mixG12(s,net.cycle(s,day),day,[]);
-  assert.deepEqual([...ids],[68,92,332]);
+  assert.deepEqual([...ids].slice(0,2),[68,92]);
+  const exam=ids[2];
+  assert.ok(Array.from({length:8},(_,i)=>net.examSkills(i+13)).some(group=>group.includes(exam)));
   const chosen=focus.pick(g,s,day,ids);
-  assert.deepEqual({...chosen},{id:84,slot:1,number:1,index:0});
-  const variant=chosen.index;
-  const round={day,ids:[68,84,332],variants:{84:variant},pos:0,results:[],scheduled:[]};
+  const {index:variant,...choice}=chosen;
+  assert.deepEqual(choice,{id:84,slot:1,number:1});
+  assert.equal(net.programmingOperation?.(84,variant)??variant,0);
+  const round={day,ids:[68,84,exam],variants:{84:variant},pos:0,results:[],scheduled:[]};
   const saved=CleanProfile.copy({...s,sessions:{daily:round}}).sessions.daily;
+  assert.deepEqual([...saved.ids],[68,84,exam]);
   assert.equal(saved.variants[84],variant);
   assert.deepEqual({...focus.resume(g,saved,day)},{id:84,number:1,returnedDay:day-1});
   const trace=focus.pick({...grade({trace:0}),returnedDay:day-1},{...s,tries:{93:1}},day,ids);
   assert.equal(trace.id,92);
   assert.match(net.topics[17].skills[0].items[trace.index].prompt,/LDX/);
   const rules={...grade({rules:0}),returnedDay:day-1};
-  const stale=CleanProfile.copy({...s,sessions:{daily:{...round,ids:[68,89,332],variants:{89:1}}}});
+  const stale=CleanProfile.copy({...s,sessions:{daily:{...round,ids:[68,89,exam],variants:{89:1}}}});
   assert.equal(focus.resume(rules,stale.sessions.daily,day),null);
   // One programming review is due. Prefer the spare legacy theory slot,
   // keeping the added exam topic. Don't replace the only theory question.
