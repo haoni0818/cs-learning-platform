@@ -118,8 +118,9 @@ window.TopicNotes=(()=>{
               'No model answer for this check yet — compare your attempt '+
               'with the must-know card and explanation above.';
             attempts.set(id,{attempt:input.value,answer});
-            add(item,'p','tn-answer',answer);
+            const shown=add(item,'p','tn-answer',answer);
             reveal.remove();
+            shown.tabIndex=-1;shown.focus({preventScroll:true});
           }catch{reveal.disabled=false;reveal.textContent='Try again';}
         });
         const savedAnswer=attempts.get(id)?.answer;
