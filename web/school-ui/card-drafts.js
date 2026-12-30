@@ -24,12 +24,13 @@ window.CardDrafts=(()=>{
       node(head,'span','df-fine','Could not load drafts. Retrying soon.');
       return;
     }
-    node(head,'b','df-total',data.items.length+' / '+data.limit);
+    const items=data.items.filter(d=>d&&typeof d==='object');
+    node(head,'b','df-total',items.length+' / '+(Number.isFinite(data.limit)?data.limit:items.length));
     const privacy=node(head,'span','df-fine');icon(privacy,'lock');
-    privacy.append(data.items.length?'Private':'Save an unfinished card here. Only you can see it.');
-    if(!data.items.length)return;
+    privacy.append(items.length?'Private':'Save an unfinished card here. Only you can see it.');
+    if(!items.length)return;
     const list=box(area,'df-list');
-    for(const d of data.items){
+    for(const d of items){
       const slot=node(list,'article','df-item');
       const info=box(slot,'df-info');
       node(info,'strong','',(typeof d.title==='string'?d.title.trim():'')||'Untitled card');

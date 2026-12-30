@@ -37,7 +37,8 @@ window.Insights=(()=>{
     if(glyph)b.prepend(icon(b,glyph));return b;
   }
   const label=id=>navigation.describe({id}).label;
-  const fmt=iso=>new Date(iso).toLocaleDateString('en-GB',{month:'short',day:'numeric',timeZone:'Asia/Shanghai'});
+  const fmt=iso=>{const d=new Date(iso);return Number.isNaN(d.getTime())?'—':
+    d.toLocaleDateString('en-GB',{month:'short',day:'numeric',timeZone:'Asia/Shanghai'});};
   const describe=(v,max)=>v==null?'—':v+' / '+max;
   const name=view=>report.members.find(x=>x.view===view)?.name||'Student';
   const failure=e=>e.status===422?'Check the question and the student list.':en(e.message);
@@ -314,7 +315,31 @@ window.Insights=(()=>{
       queueRows(fold,group);
     }
   }
+  // Redraws (15s poll, filter, Show more) rebuild the view, which would drop
+  // keyboard focus to the page top. Remember the focused control inside the
+  // view and refocus its replacement; focus outside the view is untouched.
   function draw(){
+    const active=document.activeElement;
+    const held=active&&body.contains(active)?active:null;
+    const key=held?JSON.stringify([held.tagName,held.className,held.dataset?.filter??'',
+      held.dataset?.topic??'',held.getAttribute?.('aria-label')||'',held.title||'',
+      held.textContent.trim().slice(0,120)]):null;
+    const loose=held?[held.tagName,held.className,held.dataset?.filter??'',held.dataset?.topic??'']:null;
+    drawView();
+    if(!held||document.activeElement!==document.body)return;
+    const options=[...body.querySelectorAll('button,select,input,a[href],summary')].filter(n=>!n.disabled);
+    const exact=options.find(n=>JSON.stringify([n.tagName,n.className,n.dataset?.filter??'',
+      n.dataset?.topic??'',n.getAttribute?.('aria-label')||'',n.title||'',
+      n.textContent.trim().slice(0,120)])===key);
+    const near=exact||options.find(n=>JSON.stringify([n.tagName,n.className,
+      n.dataset?.filter??'',n.dataset?.topic??''])===JSON.stringify(loose));
+    const more=held.classList.contains('ix-more')
+      ?options.find(n=>n.classList.contains('ix-more'))||
+        options.filter(n=>n.classList.contains('ix-key')||n.classList.contains('ix-transfer-topic')).at(-1)
+      :null;
+    (near||more)?.focus({preventScroll:true});
+  }
+  function drawView(){
     const stats=el('ix-stats');stats.replaceChildren();
     const weak=report.tracking.filter(t=>t.rows.some(x=>x.status==='Needs Review')).length;
     const pending=assignments.filter(x=>x.active).length;

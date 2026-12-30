@@ -282,7 +282,7 @@ window.SkillProgress=(()=>{
     if(t.prior&&!shown(t.prior))line('Previous',t.prior);
     if(t.latest&&!shown(t.latest))line('Latest',t.latest);
     if(!t.latest&&!t.history)add(box,'p','','Evidence appears after marking.');
-    add(box,'p','','Whole questions use the overall mark. Each relevant part of a mixed question must reach '+data.percent+'%. A missed target restarts the sequence at your next pass.');
+    add(box,'p','','Whole questions use the overall mark. Each relevant part of a mixed question must reach '+(Number.isFinite(data.percent)?data.percent:'—')+'%. A missed target restarts the sequence at your next pass.');
     return box;
   }
   function card(p,t,opened){
@@ -326,7 +326,9 @@ window.SkillProgress=(()=>{
     const expanded=new Set([...root.querySelectorAll('.gp-unit[open]')].map(n=>n.dataset.unit));
     const opened=new Set([...root.querySelectorAll('.gp-proof[open]')].map(n=>n.closest('article').dataset.topic));
     const focused=document.activeElement,prev=focused?.closest('.gp-card')?.dataset.topic;
-    const s=data.summary,all=data.topics.filter(t=>t&&typeof t==='object'&&typeof t.topic==='string');
+    const s=data.summary,all=data.topics.filter(t=>t&&typeof t==='object'&&typeof t.topic==='string')
+      .map(t=>({...t,chain:Array.isArray(t.chain)?t.chain.filter(e=>e&&typeof e==='object'):[],
+        options:Array.isArray(t.options)?t.options:[]}));
     const count=v=>Number.isFinite(v)?Math.max(0,Math.trunc(v)):0;
     const passed=count(s.verified)+count(s.retained);
     const infoOpen=root.querySelector('.gp-info')?.open;
@@ -344,14 +346,14 @@ window.SkillProgress=(()=>{
     }
     heading(root,'Exam skill checks',count(s.ready)?count(s.ready)+' ready':'');
     const steps=div(root,'gp-steps');
-    for(const [title,n,rule] of [['First pass',count(s.building)+passed,'Score at least '+data.percent+'%'],['Next-day check',passed,'Pass on your first attempt the next day'],['7-day check',count(s.retained),'Repeat on a new question 7 days later']]){
+    for(const [title,n,rule] of [['First pass',count(s.building)+passed,'Score at least '+(Number.isFinite(data.percent)?data.percent:'—')+'%'],['Next-day check',passed,'Pass on your first attempt the next day'],['7-day check',count(s.retained),'Repeat on a new question 7 days later']]){
       const tile=div(steps,'gp-step'+(n?' has':''));
       add(tile,'b','',n);add(tile,'strong','',title);add(tile,'small','',rule);
     }
     const info=add(root,'details','gp-info');
     info.open=!!infoOpen;
     add(info,'summary','','How does progress work?');
-    add(info,'p','','A single exam question can cover several topics. A topic counts once per stage. Every relevant part must reach '+data.percent+'%. The next check unlocks the next day, then 7 days after a pass, using Shanghai dates. Old submissions, archived questions and related variants do not count as fresh questions.');
+    add(info,'p','','A single exam question can cover several topics. A topic counts once per stage. Every relevant part must reach '+(Number.isFinite(data.percent)?data.percent:'—')+'%. The next check unlocks the next day, then 7 days after a pass, using Shanghai dates. Old submissions, archived questions and related variants do not count as fresh questions.');
     add(info,'p','','A teacher mark replaces an AI estimate on the same answer. An unmarked answer pauses checks. Flashcard ratings and short exercises never add marks here.');
     const tabs=div(root,'gp-filters');
     for(const [k,[label,test]] of Object.entries(filters)){

@@ -599,8 +599,10 @@ window.Revision=(()=>{
     entry.hidden=false;
     let generation=0;
     async function updateRoster(background=false){
-      const load=++generation;
+      // Check before bumping the generation: a skipped poll must not cancel
+      // a foreground load already in flight.
       if(background && (document.hidden || el('revision').hidden || !el('rv-roster') || el('rv-roster').querySelector('.invite-action:disabled')))return;
+      const load=++generation;
       if(el('revision').hidden){
         display('class-link');
         el('revision').replaceChildren();
@@ -609,6 +611,10 @@ window.Revision=(()=>{
       }
       const latest=await api('/v1/teacher/revision').catch(()=>null);
       if(load!==generation || el('revision').hidden)return;
+      // An invite started while this load was in flight would finish into a
+      // detached container if the roster were replaced now, hiding the new
+      // code. Keep the current roster; the next poll refreshes it.
+      if(el('rv-roster')?.querySelector('.invite-action:disabled'))return;
       if(!latest){if(!background)inform('Could not load the class list. Try again later.');return;}
       const current=el('rv-roster');
       const changed=JSON.stringify(people)!==JSON.stringify(latest);
@@ -624,6 +630,14 @@ window.Revision=(()=>{
       const summary=el('revision').querySelector('.rv-top p');
       const active=people.filter(p=>p.passed>0||p.understanding?.attempted>0).length;
       if(summary)summary.textContent=people.length+(people.length===1?' student · ':' students · ')+people.filter(p=>p.registered).length+' registered · '+active+' started practice';
+      // Rebuilding the roster would drop keyboard focus; remember the focused
+      // control (identical labels are told apart by position) and refocus it.
+      const held=current?.contains(document.activeElement)?document.activeElement:null;
+      const heldKey=held?JSON.stringify([held.tagName,held.className,
+        held.getAttribute?.('aria-label')||'',held.textContent.trim().slice(0,80)]):null;
+      const heldIndex=held?[...current.querySelectorAll('button,a[href],summary,input,select')]
+        .filter(n=>JSON.stringify([n.tagName,n.className,n.getAttribute?.('aria-label')||'',
+          n.textContent.trim().slice(0,80)])===heldKey).indexOf(held):-1;
       el('rv-roster')?.remove();
       const roster=section(el('revision'),'card rv-archive');roster.id='rv-roster';
       for(const row of latest){
@@ -636,7 +650,7 @@ window.Revision=(()=>{
         const identity=section(r,'roster-name');
         node(identity,'strong',displayName(row.name));
         node(identity,'small',row.registered?'Registered · '+row.username:'Not registered');
-        if(row.registered&&row.last_login)node(identity,'small','Last login · '+new Date(row.last_login).toLocaleDateString('en-GB',{timeZone:'Asia/Shanghai'}));
+        if(row.registered&&row.last_login&&!Number.isNaN(Date.parse(row.last_login)))node(identity,'small','Last login · '+new Date(row.last_login).toLocaleDateString('en-GB',{timeZone:'Asia/Shanghai'}));
         const study=section(r,'roster-score');
         const u=row.understanding;
         const label=node(study,'strong','Paper 1');
@@ -675,6 +689,12 @@ window.Revision=(()=>{
           }catch{tab.location=link.href;}
           tab.focus();
         });
+      }
+      if(held&&document.activeElement===document.body){
+        const matches=[...roster.querySelectorAll('button,a[href],summary,input,select')]
+          .filter(n=>!n.disabled&&JSON.stringify([n.tagName,n.className,
+            n.getAttribute?.('aria-label')||'',n.textContent.trim().slice(0,80)])===heldKey);
+        matches[Math.min(heldIndex,matches.length-1)]?.focus({preventScroll:true});
       }
     }
     entry.onclick=()=>{

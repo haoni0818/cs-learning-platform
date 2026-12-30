@@ -65,9 +65,9 @@ window.LessonPath=(()=>{
   }
   function hero(p,j,play,overview,review,open,chapter=1){
     const network=chapter===2,last=network?10:7,limit=network?36:30;
+    j=j&&typeof j==='object'?j:{};
     const el=add(p,'article','lp-hero');
     el.id='sp-hero';el.dataset.kind='lesson';el.dataset.unit=Number.isInteger(j.unit)?j.unit:1;el.dataset.chapter=chapter;
-    j=j&&typeof j==='object'?j:{};
     const progress=(Array.isArray(j.progress)?j.progress:[]).slice(0,last);
     const total=progress.reduce((a,b,i)=>{
       const cap=network?(i===9?9:3):(i===6?6:4);
@@ -98,7 +98,7 @@ window.LessonPath=(()=>{
       icon(action,'arrow-right');
     }
     const route=btn(el,'lp-overview','',overview);
-    route.setAttribute('aria-label','Chapter '+chapter+' path. Passed '+total+' of '+limit+'. Current set '+j.unit+'');
+    route.setAttribute('aria-label','Chapter '+chapter+' path. Passed '+total+' of '+limit+'. Current set '+(Number.isInteger(j.unit)?j.unit:1)+'');
     const heading=add(route,'span','lp-route-head');
     add(heading,'strong','',review&&!j.finished?'Chapter '+chapter+' · '+(network?j.title:j.topic):'Chapter '+chapter+' path');
     const caption=add(heading,'span','',total+' / '+limit);icon(caption,'chevron-right');

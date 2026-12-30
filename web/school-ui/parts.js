@@ -7,7 +7,9 @@ function el(tag,cls,label){
   return node;
 }
 const validPart=p=>p&&typeof p==='object'&&typeof p.part==='string'&&
-  Number.isFinite(p.score)&&Number.isFinite(p.max_marks);
+  Number.isFinite(p.score)&&Number.isFinite(p.max_marks)&&
+  p.max_marks>=1&&p.score>=0&&p.score<=p.max_marks;
+const sourceName=(source,fallback)=>Object.hasOwn(names,source)?names[source]:fallback;
 function badges(host,parts){
   if(!Array.isArray(parts))return;
   parts=parts.filter(validPart);
@@ -15,7 +17,7 @@ function badges(host,parts){
   const list=el('div','part-awards');
   list.setAttribute('aria-label','Relevant parts');
   for(const p of parts){
-    const label=(names[p.source]||'Marked')+' '+p.part+'  '+p.score+'/'+p.max_marks;
+    const label=sourceName(p.source,'Marked')+' '+p.part+'  '+p.score+'/'+p.max_marks;
     list.append(el('span',p.weak?'part-mark':p.score===p.max_marks?'part-full':'part-strong',label));
   }
   host.append(list);
@@ -71,7 +73,7 @@ function render(root,data,scope,{qname,title,launch,topic,choose}){
     a.dataset.state=p.pending_id?'pending':p.revisited?'revisited':p.weak?'weak':'ok';
     a.dataset.question=p.question_id;a.dataset.part=p.part;
     const cap=el('div','pm-caption');
-    cap.append(el('span','',qname(p.question_id)),el('small','',names[p.source]||''));
+    cap.append(el('span','',qname(p.question_id)),el('small','',sourceName(p.source,'')));
     a.append(cap);
     const main=el('div','pm-main');
     main.append(el('b','pm-label',p.part),el('h3','',p.topic?title(p.topic):'Past papers'));

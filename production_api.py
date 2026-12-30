@@ -115,6 +115,26 @@ class RequestLimits:
                 digits = 0
         return True
 
+    @staticmethod
+    def _json_no_duplicates(data):
+        """Reject duplicate object keys: json.loads silently keeps the last
+        value, so {"score":0,"score":5} or a repeated consent flag would be
+        ambiguous. Unparseable bodies pass through to the usual error path."""
+        class DuplicateKey(ValueError):
+            pass
+        def unique(pairs):
+            keys = [key for key, _ in pairs]
+            if len(set(keys)) != len(keys):
+                raise DuplicateKey
+            return dict(pairs)
+        try:
+            json.loads(data, object_pairs_hook=unique)
+        except DuplicateKey:
+            return False
+        except (ValueError, RecursionError):
+            return True  # malformed/deep bodies keep the downstream 422 path
+        return True
+
     async def __call__(self,scope,receive,send):
         if scope['type']!='http':
             return await self.app(scope,receive,send)
@@ -143,6 +163,11 @@ class RequestLimits:
                              if name.lower() == b'content-type'), '')
         if parts and (not content_type or 'json' in content_type) \
                 and not self._json_shape_ok(b''.join(parts)):
+            return await JSONResponse({'detail':'Invalid request fields'},422)(scope,receive,send)
+        # request.json() ignores Content-Type, so check every body that
+        # parses as JSON; binary uploads fail parsing and pass through.
+        if parts and not content_type.startswith('application/octet-stream') \
+                and not self._json_no_duplicates(b''.join(parts)):
             return await JSONResponse({'detail':'Invalid request fields'},422)(scope,receive,send)
         async def replay():
             if parts:
@@ -453,8 +478,8 @@ async def questions(request:Request, after:str=Query('',max_length=120),limit:in
 @app.get('/v1/questions/{question_id}')
 async def question(question_id:str,request:Request,identity=Depends(principal),reading:bool=False):
     row=await request.app.state.pool.fetchrow("""SELECT id,prompt,topic,task_type,max_marks,paper,fingerprint,
-        coalesce((provenance->>'question_image')::boolean,false) AS has_image,
-        coalesce((provenance->>'full_bank')::boolean,false) AS full_bank
+        (provenance->'question_image'='true'::jsonb) IS TRUE AS has_image,
+        (provenance->'full_bank'='true'::jsonb) IS TRUE AS full_bank
         FROM school_questions WHERE id=$1""",question_id)
     if not row:
         raise HTTPException(404,'Unknown question')

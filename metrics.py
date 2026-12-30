@@ -194,7 +194,12 @@ class Counters:
 
     @classmethod
     def from_json(cls, text):
-        payload = json.loads(text)
+        def unique(pairs):
+            keys = [key for key, _ in pairs]
+            if len(set(keys)) != len(keys):
+                raise ValueError("duplicate key in metrics counters file")
+            return dict(pairs)
+        payload = json.loads(text, object_pairs_hook=unique)
         if not isinstance(payload, dict) or type(payload.get("version")) is not int \
                 or payload.get("version") != 1 \
                 or not isinstance(payload.get("counters"), dict):
@@ -203,7 +208,11 @@ class Counters:
         # value means a damaged file and must not reach dashboard maths.
         # record() only ever writes ints, except backlog_median_sum.
         def valid(k, v):
-            if not isinstance(k, str) or len(k) > 200:
+            # Keys are "<ISO week>|<counter>"; anything else (including
+            # lone-surrogate weeks) is damage and must not reach the
+            # dashboard, where it would break response encoding.
+            if not isinstance(k, str) or len(k) > 200 \
+                    or not valid_week(k.split("|", 1)[0]):
                 return False
             if type(v) is int:
                 return 0 <= v <= 10 ** 9

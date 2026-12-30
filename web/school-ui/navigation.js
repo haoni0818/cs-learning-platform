@@ -254,11 +254,11 @@ window.SchoolNavigation = (() => {
     for (const id of ['paper','year','chapter','search-questions']) el(id).value='';
   }
   function resultLabel(row) {
-    if (row.revision) return 'Teacher · '+row.score+' / '+row.max_marks+' marks';
+    if (row.revision && Number.isInteger(row.score) && Number.isInteger(row.max_marks) && row.score>=0 && row.score<=row.max_marks) return 'Teacher · '+row.score+' / '+row.max_marks+' marks';
     if (Number.isInteger(row.ai_score) && row.ai_score>=0 && row.ai_score<=row.max_marks) {
       return 'AI · '+row.ai_score+' / '+row.max_marks+' marks';
     }
-    return row.status_message;
+    return typeof row.status_message==='string'?row.status_message:'';
   }
   function adjacent(step){
     // Unflagging the middle question leaves the paper open. The two arrows
@@ -351,7 +351,7 @@ window.SchoolNavigation = (() => {
     }
     el('title').textContent=meta.title;
     el('series').textContent=meta.series;
-    el('marks').textContent=q.max_marks+' marks';
+    el('marks').textContent=(Number.isInteger(q.max_marks)&&q.max_marks>=0?q.max_marks:'—')+' marks';
     el('view-scan').disabled=!q.has_image;
     el('viewer-title').textContent=meta.label;
     el('question').hidden=false;
@@ -498,7 +498,7 @@ window.SchoolNavigation = (() => {
       info.className='journal-meta';
       const q=index.get(id);
       text(info,'strong',q ? q.title : describe({id}).label);
-      text(info,'small',describe({id}).label+' · '+new Date(row.created_at).toLocaleDateString('en-GB',{timeZone:'Asia/Shanghai'}));
+      const when=new Date(row.created_at);text(info,'small',describe({id}).label+' · '+(Number.isNaN(when.getTime())?'—':when.toLocaleDateString('en-GB',{timeZone:'Asia/Shanghai'})));
       if (unread.has(row.id)||newMarks.has(row.id)) text(info,'span','New feedback').className='new-tag';
       text(button,'span',resultLabel(row)).className='journal-result';
       const chevron=text(button,'i','');chevron.className='ti ti-chevron-right';chevron.setAttribute('aria-hidden','true');

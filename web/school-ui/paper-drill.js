@@ -143,6 +143,9 @@ window.PaperDrill=(()=>{
       return problem(s,'Unable to load progress. Please try again.','Retry',()=>load(s,unit,correction));
     }
     if(!current(s,id))return;
+    if(!data||typeof data!=='object'||!Array.isArray(data.units))
+      return problem(s,'Unable to load progress. Please try again.','Retry',()=>load(s,unit,correction));
+    data={...data,units:data.units.filter(g=>g&&typeof g==='object')};
     s.body.replaceChildren();
     if(!unit)return topics(s,data);
     if(correction&&!data.item?.tries){
@@ -350,7 +353,7 @@ window.PaperDrill=(()=>{
     const task=add(root,'h3','pd-task',q.task);task.id='pd-task';
     paper(s,root,q,image);
     const form=add(root,'form','pd-form');
-    const choice=q.format==='choice'&&q.options?.length===3;
+    const choice=q.format==='choice'&&Array.isArray(q.options)&&q.options.length===3&&q.options.every(o=>typeof o==='string');
     const label=add(form,choice?'div':'label','pd-label',choice?'Choose one · Practice options':'Your answer');
     if(!choice)label.htmlFor='pd-answer';
     const row=box(form,choice?'pd-choices':'pd-input');
@@ -449,7 +452,7 @@ window.PaperDrill=(()=>{
       busy=true;lock(true);go.disabled=true;go.textContent='Checking…';
       // A retry of the same value after a lost response must use the same ID.
       let reply;
-      try{reply=await api(path+'/check','POST',pending);}
+      try{reply=await api(path+'/check','POST',pending);if(!reply||typeof reply!=='object')throw Error('Empty reply');}
       catch(e){
         if(!current(s,id))return;
         if(e.status===403||e.status===401)return close(s);

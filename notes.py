@@ -30,13 +30,24 @@ def _validate(data, chapter):
         if not condition:
             raise ValueError('invalid notes data')
 
+    def text(value):
+        # Lone surrogates from JSON escapes pass isinstance but explode
+        # when the response is encoded; treat them as corrupt data (503).
+        if not isinstance(value, str):
+            return False
+        try:
+            value.encode('utf-8')
+        except UnicodeEncodeError:
+            return False
+        return True
+
     def strings(values):
-        return isinstance(values, list) and all(isinstance(v, str) for v in values)
+        return isinstance(values, list) and all(text(v) for v in values)
 
     def fields(row, required, optional=()):
         require(isinstance(row, dict))
-        require(all(isinstance(row.get(key), str) for key in required))
-        require(all(isinstance(row.get(key, ''), str) for key in optional))
+        require(all(text(row.get(key)) for key in required))
+        require(all(text(row.get(key, '')) for key in optional))
 
     require(isinstance(data, dict) and type(data.get('chapter')) is int
             and data['chapter'] == chapter)
