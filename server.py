@@ -78,7 +78,8 @@ def handler(default_db, port, gateway=None, identity=None):
                             if a:
                                 ids={q['question_id'] for q in a['questions']}
                                 v={'learner':role,'questions':[q for q in v['questions'] if q['id'] in ids] if a['started'] is not None else [],'attempts':[],'topics':[],'untagged_count':0}
-                            return self.respond(200,{'role':role,'activity':a,'live_available':gateway is not None,'tutor_mode':'openai_synthetic_demo' if gateway else 'scripted_demo','drafts':drafts.get(db_path,role,a['id'] if a else None) if not a or a['started'] is not None else {},**v})
+                            saved=drafts.get(db_path,role,a['id'] if a else None,include_recovery=True) if not a or a['started'] is not None else {}
+                            return self.respond(200,{'role':role,'activity':a,'live_available':gateway is not None,'tutor_mode':'openai_synthetic_demo' if gateway else 'scripted_demo','drafts':saved,**v})
                     return self.respond(200,{'role':None})
                 if path=='/api/teaching-strategies':
                     if self.role()!='teacher':return self.respond(403,{'error':'Teacher only'})

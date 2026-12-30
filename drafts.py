@@ -89,13 +89,15 @@ def save(path,learner,qid,activity_id,payload,revision,*,replace_incompatible=Fa
         return {'revision':current+1}
 
 
-def get(path,learner,activity_id=None):
+def get(path,learner,activity_id=None,*,include_recovery=False):
+    """Return editable rows. Only the owner's recovery UI opts into read-only snapshots."""
     from platform_core import db
     with db(path) as c:
         out={}
         for r in c.execute('SELECT question_id,revision,payload FROM answer_drafts WHERE learner=? AND scope=?',(learner,activity_id or '')):
             saved=read_saved(c,r['question_id'],r['payload'])
-            if saved is not None:out[r['question_id']]={'revision':r['revision'],**saved}
+            if saved is None or ('recovery' in saved and not include_recovery):continue
+            out[r['question_id']]={'revision':r['revision'],**saved}
         return out
 
 
