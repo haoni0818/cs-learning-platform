@@ -24,7 +24,7 @@ class LiveTutorTransport {
   }catch(e){if(!this.closed)await this.finish(e.message);}
  }
  receive(e){
-  if(this.closed)return;
+  if(this.closed||!e||typeof e!=='object')return;
   if(e.type==='session.started'&&!this.ready){this.ready=true;this.stages.ready=Math.round(performance.now()-this.started);clearTimeout(this.timer);this.sessionTimer=setTimeout(()=>this.stop(),this.maxSessionMs);this.onState(`Live · ready in ${(this.stages.ready/1000).toFixed(1)}s · speak naturally; you can interrupt.`);}
   if(e.type==='session.delegation.created'&&typeof e.delegation?.id==='string'&&this.delegated.size<100){this.delegated.add(e.delegation.id);this.onState('Live · checking the question; you can keep speaking.');}
   if(e.type==='response.event'&&['response.completed','response.failed','response.incomplete'].includes(e.event?.type)){this.delegated.delete(e.delegation_id);if(!this.delegated.size)this.onState('Live · speak naturally; you can interrupt.');}
@@ -41,6 +41,6 @@ class LiveTutorTransport {
  transcript(){const events=this.events.map((e,i)=>({...e,i})).sort((a,b)=>a.start-b.start||a.i-b.i);let result='',prev=null;for(const e of events){if(e.speaker!==prev)result+=(result?'\n':'')+e.speaker+': ';result+=e.delta;prev=e.speaker;}return result.slice(-8000);}
  stop(){if(this.closed||this.stopping)return;this.stopping=true;this.onState('Ending voice session…');if(this.stream)for(const track of this.stream.getTracks())track.enabled=false;if(this.channel?.readyState==='open'){try{this.channel.send(JSON.stringify({type:'session.close'}));this.closeTimer=setTimeout(()=>this.finish('Closed locally; provider finalization unconfirmed'),5000);return;}catch{}}this.finish('Closed locally; provider finalization unconfirmed');}
  cleanup(){clearTimeout(this.timer);clearTimeout(this.closeTimer);clearTimeout(this.sessionTimer);if(this.stream)for(const track of this.stream.getTracks())track.stop();if(this.channel)this.channel.close();if(this.pc)this.pc.close();if(this.audio){this.audio.pause();this.audio.srcObject=null;}}
- async save(){if(!this.id||this.saved)return;this.saved=true;const duration=Math.min(3600000,Math.round(performance.now()-this.started));await this.request('/api/live/save',{session_id:this.id,transcript:this.transcript(),closed:this.confirmed,duration_ms:duration,first_caption_ms:this.firstCaption===null?null:Math.min(this.firstCaption,duration)});}
+ async save(){if(!this.id||this.saved)return;const duration=Math.min(3600000,Math.round(performance.now()-this.started));await this.request('/api/live/save',{session_id:this.id,transcript:this.transcript(),closed:this.confirmed,duration_ms:duration,first_caption_ms:this.firstCaption===null?null:Math.min(this.firstCaption,duration)});this.saved=true;}
  async finish(message){if(this.closed)return;this.closed=true;this.cleanup();let saved=true;try{await this.save();}catch{saved=false;}const metrics=this.stages.ready===undefined?'':` · local connection ${(this.stages.ready/1000).toFixed(1)}s · first caption ${this.firstCaption===null?'not observed':(this.firstCaption/1000).toFixed(1)+'s from Start'}`;this.onFinish(message+metrics+(saved?'':' · transcript save failed'));}
 }

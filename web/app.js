@@ -13,7 +13,8 @@ function learningPreferences(data){const p=el('section',undefined,'panel');p.app
 function drawPlan(data){const p=$('learning-plan');if(p){p.replaceChildren(el('h3','General recommendation and daily progress'));if(data.next){const q=data.next;add(p,el('strong',q.topic+' · '+q.title),el('p',q.reason+' Try this new variant independently first.'),action('Go to recommended question',()=>{openPracticeQuestion(q.question_id);}));}else p.append(el('p','No new eligible question is currently recommended. Check pending reviews or ask your teacher for more variants.'));const g=data.progress;if(g){const bar=el('progress');bar.max=g.goal;bar.value=Math.min(g.verified_today,g.goal);bar.setAttribute('aria-label','Daily verified practice target');const daily=el('div',undefined,'daily-goal');add(daily,el('strong',`Daily goal · ${g.verified_today}/${g.goal} independent passes`),bar,el('small',`${g.goal_streak_days} goal day(s) in a row · ${data.due_count} spaced review(s) due`),el('p',g.note,'muted'));p.append(daily);}if(data.inventory_gaps)p.append(el('p',`${data.inventory_gaps} type(s) need additional unseen variants.`,'muted'));p.append(el('small','Independent target: two distinct teacher-confirmed candidates at 80% or above. A provisional target, not proof of exam readiness.','muted'));}
  updateStudentOverview(data);const byId=new Map(data.types.map(t=>[t.type_id,t]));for(const node of document.querySelectorAll('[data-learning-type]')){const t=byId.get(node.dataset.learningType);if(t){setTypeEvidence(node,t);node.textContent=`${t.reviewed_variants}/${t.available_variants} variants reviewed · ${t.independent_variants} independent variant(s) · ${t.unseen_variants} new variant(s)${t.retention?.due?' · REVIEW DUE':t.retention?.due_at?' · review '+new Date(t.retention.due_at*1000).toLocaleDateString('en-GB',{timeZone:'Asia/Shanghai'}):''}${t.inventory_gap?' · more questions needed':''}`;}}
  for(const node of document.querySelectorAll('[data-independent-types]')){const ids=node.dataset.independentTypes.split(',').filter(Boolean);const count=ids.filter(id=>byId.get(id)?.state==='independent_target_met').length;const progress=node.querySelector('progress');progress.value=count;node.querySelector('small').textContent=`${count}/${ids.length} types meeting independent target`;} $('pane-map')?.dispatchEvent(new Event('learning-updated'));}
-async function refreshPlan(autoAdvance=false){const learning=await api('/api/learning-plan');drawPlan(learning);await refreshStudy(learning,autoAdvance);}
+let planGen=0,planAuto=false;
+async function refreshPlan(autoAdvance=false){planAuto=planAuto||autoAdvance;const gen=++planGen;const learning=await api('/api/learning-plan');if(gen!==planGen)return;const advance=planAuto;planAuto=false;drawPlan(learning);await refreshStudy(learning,advance);}
 const studyGoals=[['balanced','Balanced revision'],['weaknesses','Fix weak question types'],['due_review','Spaced review first'],['coverage','Cover unassessed types first']];
 const studyReasons={reviewed_weakness:'Review your previous teacher feedback first.',verify_after_weakness:'Try a different variant to check your understanding.',spaced_review_due:'A spaced review is due. Try a new variant.',independent_evidence_needed:'Collect more independent evidence on a new variant.',unassessed_type:'Start with a diagnostic question.'};
 const studyOutcomes={review_acknowledged:'Reviewed feedback (not a mastery check)',student_skipped:'Skipped',submitted_awaiting_review:'Submitted — awaiting teacher review',reviewed_below_target:'Reviewed — below practice target',reviewed_independent_pass:'Teacher-confirmed independent pass',reviewed_pass_not_independent:'Reviewed pass — independent evidence not established',session_ended:'Session ended',unavailable:'Evidence unavailable'};
@@ -48,21 +49,63 @@ function classOverview(data){
 }
 let activityTimer;
 const draftControllers=new Map();
+let draftEdits=0;
+const draftConflict=e=>/^Draft changed in another tab\b/.test(e?.message);
 function bindDraft(q,ed,help,saved,activity,status){
  let revision=saved?.revision??0, last='', timer, chain=Promise.resolve(), disposed=false, clean=saved?'Saved on server':'No unsaved changes', failed='';
  if(saved){ed.restore(saved);help.value=saved.help_report;}
  const snapshot=()=>({answer:ed.payload()===null?ed.draft.value:'',structured:ed.payload(),help_report:help.value});
  last=JSON.stringify(snapshot());status.textContent=clean;
- function flush(){clearTimeout(timer);const run=async()=>{if(disposed)return;const payload=JSON.parse(JSON.stringify(snapshot())), raw=JSON.stringify(payload);if(raw===last){if(status.textContent==='Unsaved changes')status.textContent=failed||clean;return;}status.textContent='Saving…';try{const res=await api('/api/drafts/save',{question_id:q.id,activity_id:activity?.id??null,payload,revision});revision=res.revision;last=raw;failed='';clean=status.textContent='Saved on server';}catch(e){failed=status.textContent='Not saved: '+e.message;throw e;}};chain=chain.catch(()=>{}).then(run);return chain;}
- function changed(){if(disposed)return;status.textContent='Unsaved changes';clearTimeout(timer);timer=setTimeout(()=>flush().catch(()=>{}),400);}
+ function flush(){
+  clearTimeout(timer);
+  const run=async()=>{
+   if(disposed)return;
+   const raw=JSON.stringify(snapshot());
+   if(raw===last){if(status.textContent==='Unsaved changes')status.textContent=failed||clean;return;}
+   status.textContent='Saving…';
+   try{
+    const res=await api('/api/drafts/save',{question_id:q.id,activity_id:activity?.id??null,payload:JSON.parse(raw),revision});
+    revision=res.revision;last=raw;failed='';clean=status.textContent='Saved on server';
+    if(JSON.stringify(snapshot())!==last)status.textContent='Unsaved changes';
+   }catch(e){failed=status.textContent='Not saved: '+e.message;throw e;}
+  };
+  chain=chain.catch(()=>{}).then(run);
+  return chain;
+ }
+ function changed(){if(disposed)return;draftEdits++;status.textContent='Unsaved changes';clearTimeout(timer);timer=setTimeout(()=>flush().catch(()=>{}),400);}
  ed.node.addEventListener('input',changed);ed.node.addEventListener('change',changed);ed.node.addEventListener('draftchange',changed);help.addEventListener('change',changed);
  const controller={flush,get revision(){return revision;},dirty:()=>!disposed&&JSON.stringify(snapshot())!==last,reset:r=>{clearTimeout(timer);ed.clear();ed.node.dispatchEvent(new Event('draftchange'));help.value='unknown';clearTimeout(timer);revision=r;failed='';last=JSON.stringify(snapshot());clean=status.textContent='Submitted';},dispose:()=>{disposed=true;clearTimeout(timer);}};draftControllers.set(q.id,controller);return controller;
 }
-async function flushDrafts(){await Promise.all([...draftControllers.values()].map(c=>c.flush()));}
+async function flushDrafts(){
+ const results=await Promise.allSettled([...draftControllers.values()].map(c=>c.flush()));
+ const errors=results.filter(r=>r.status==='rejected');
+ // A conflict can be resolved by reloading. A failed save on a different
+ // question must keep the editors open, regardless of question order.
+ const failed=errors.find(r=>!draftConflict(r.reason))||errors[0];
+ if(failed)throw failed.reason;
+}
 function clearDrafts(){for(const d of draftControllers.values())d.dispose();draftControllers.clear();}
 window.addEventListener('beforeunload',e=>{if([...draftControllers.values()].some(c=>c.dirty())){e.preventDefault();e.returnValue='';}});
 
-async function render(){await flushDrafts();const data=await api('/api/view');clearDrafts();clearInterval(activityTimer);resetVoice();tutorInstances.clear();content.replaceChildren();resetWorkspace(data.role);document.body.dataset.role=data.role==='teacher'?'teacher':data.role?'student':'guest';if(!data.role)return;
+let renderGen=0;
+async function render(){const gen=++renderGen;planGen++;planAuto=false;
+ const before=draftEdits;
+ let conflict=false;
+ try{await flushDrafts();}catch(e){
+  if(gen!==renderGen)return;
+  if(!draftConflict(e))throw e;
+  conflict=true;
+ }
+ if(gen!==renderGen)return;
+ const data=await api('/api/view');if(gen!==renderGen)return;
+ // A pending request must never remove a newer edit from a visible editor.
+ if(before!==draftEdits)return notice('You edited an answer during refresh. Your work is still here. Refresh again when ready.');
+ if(conflict){
+  if(!window.confirm('Another tab saved a different version. Load the saved answers and discard conflicting edits in this tab? Choose Cancel to keep your edits here.'))
+   return notice('Your edits are still here. Copy any unsaved answers before refreshing again.');
+  notice('The latest saved version is shown.');
+ }
+ clearDrafts();clearInterval(activityTimer);resetVoice();tutorInstances.clear();content.replaceChildren();resetWorkspace(data.role);document.body.dataset.role=data.role==='teacher'?'teacher':data.role?'student':'guest';if(!data.role)return;
  if(data.role==='teacher'){
   $('heading').textContent='Teacher review';$('subtitle').textContent='Review submissions and publish marks. Agent suggestions are not grades.';
   const pending=data.attempts.filter(a=>a.score===null).length;
@@ -88,7 +131,7 @@ async function render(){await flushDrafts();const data=await api('/api/view');cl
  }
  $('heading').textContent='Your revision journey';$('subtitle').textContent=`${data.role} · Practise, submit, and collect verified evidence.`;
  if(data.activity){renderActivity(data);return;}
- const learning=await api('/api/learning-plan');const ws=mountWorkspace(data.role,[['today','Today'],['map','Learning map'],['practice','Practice'],['history','My answers'],['preferences','Tutor settings']]);const today=ws.pane('today'),map=ws.pane('map'),practice=ws.pane('practice'),historyPane=ws.pane('history');
+ const learning=await api('/api/learning-plan');if(gen!==renderGen)return;const ws=mountWorkspace(data.role,[['today','Today'],['map','Learning map'],['practice','Practice'],['history','My answers'],['preferences','Tutor settings']]);const today=ws.pane('today'),map=ws.pane('map'),practice=ws.pane('practice'),historyPane=ws.pane('history');
  const planPanel=el('section',undefined,'panel');planPanel.id='learning-plan';const studyPanel=el('section',undefined,'panel');studyPanel.id='study-session';today.append(studentOverview(learning),studyPanel,planPanel);ws.pane('preferences').append(learningPreferences(learning));
  map.append(sectionTitle('Your learning map','Every exam question type matters. Coverage and independent evidence are different.'));const filters=mapControls(map);map.append(filters.node);
  for(const t of data.topics){const p=el('article',undefined,'panel topic');p.dataset.title=t.title;const covered=el('progress');covered.max=t.total_types||1;covered.value=t.covered_types;covered.setAttribute('aria-label','Question types covered');const mastery=el('progress');mastery.max=t.total_types||1;mastery.value=t.target_met_types;mastery.setAttribute('aria-label','Question types meeting target');
@@ -117,7 +160,7 @@ function teacherActivities(data){const p=el('section',undefined,'panel');p.appen
  if(!data.roster?.length){p.append(el('p','No enrolled learners.','muted'));return p;}
  if(!data.activities_available){p.append(el('p','Assigned activities require local-only mode in this prototype.','muted'));return p;}
  const [tl,title]=field('Activity title','input','Paper 1 practice'),[ll,learner]=choiceField('Learner',data.roster.map(x=>[x,x]),data.roster[0]),[ml,mode]=choiceField('Mode',[['homework','Homework'],['exam','Timed mock exam']],'homework'),[dl,duration]=field('Exam minutes','input','20');duration.type='number';duration.min=1;duration.max=180;const check=el('input');check.type='checkbox';check.checked=true;const hl=el('label','Allow question tutor during homework','speech-option');hl.prepend(check);const fields=[];const options=el('fieldset');options.append(el('legend','Questions'));for(const q of data.questions){const c=el('input');c.type='checkbox';const l=el('label',q.prompt,'speech-option');l.prepend(c);options.append(l);fields.push([q.id,c]);}
- const sync=()=>{dl.hidden=mode.value!=='exam';check.disabled=mode.value==='exam';};mode.onchange=sync;sync();add(p,tl,ll,ml,hl,dl,options,action('Assign activity',async()=>{await api('/api/activities/create',{title:title.value,learner:learner.value,mode:mode.value,tutor_allowed:mode.value==='homework'&&check.checked,duration_seconds:mode.value==='exam'?Number(duration.value)*60:null,questions:fields.filter(([,c])=>c.checked).map(([id])=>id)});notice('Activity assigned.');await render();}));return p;
+ const sync=()=>{dl.hidden=mode.value!=='exam';check.disabled=mode.value==='exam';};mode.onchange=sync;sync();add(p,tl,ll,ml,hl,dl,options,action('Assign activity',async()=>{if(p.dataset.assigned)throw Error('This activity was already assigned. Refresh to see it before assigning another.');await api('/api/activities/create',{title:title.value,learner:learner.value,mode:mode.value,tutor_allowed:mode.value==='homework'&&check.checked,duration_seconds:mode.value==='exam'?Number(duration.value)*60:null,questions:fields.filter(([,c])=>c.checked).map(([id])=>id)});p.dataset.assigned='1';notice('Activity assigned.');await render();}));return p;
 }
 function renderActivity(data){const a=data.activity;const p=el('section',undefined,'panel');$('heading').textContent=a.title;$('subtitle').textContent=`${a.mode==='exam'?'Timed mock exam':'Homework'} · ${a.tutor_allowed?'Tutor allowed':'Tutor disabled'} · Local demo`;
  const done=a.questions.filter(q=>q.attempt_id).length;const count=el('p',`${a.questions.length} questions · ${done} previously submitted`);count.id='activity-count';add(p,count);content.append(p);
@@ -130,7 +173,7 @@ function renderActivity(data){const a=data.activity;const p=el('section',undefin
 }
 
 function drawHistory(data){const history=$('history');if(!history)return;history.replaceChildren(action('Refresh history and progress',render,'secondary'));for(const a of data.attempts){const q=data.questions.find(q=>q.id===a.question_id);const p=el('div',undefined,'panel');p.id='attempt-'+a.id;add(p,el('h3',q?.prompt||a.question_id),el('p',status(a),'meta'),el('pre',a.answer));if(a.score!==null)add(p,el('strong',`${a.score}/${q.max_marks} marks`),el('p',a.feedback||'No written feedback.'));p.append(action('Discuss with question tutor',()=>{openPracticeQuestion(a.question_id,{tutor:true});},'secondary'));p.append(tutorPanel(a));history.append(p);}}
-async function refreshHistory(){const data=await api('/api/view');drawHistory(data);await refreshPlan(true);}
+async function refreshHistory(){const gen=renderGen;const data=await api('/api/view');if(gen!==renderGen)return;drawHistory(data);await refreshPlan(true);}
 
 function tutorPanel(a){
  const details=el('details',undefined,'tutor');const summary=el('summary','Discuss this answer · Tutor demo');const body=el('div');const messages=el('div');const [label,input]=field('Ask a question about your submitted answer','textarea','');input.maxLength=2000;

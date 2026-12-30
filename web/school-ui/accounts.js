@@ -117,11 +117,12 @@ window.Accounts = (() => {
       event.preventDefault();
       if (busy) return;
       const register=registration.checked;
-      const access=register||accountOnly ? '' : token.value.trim();
-      const username=name.value.trim(), secret=password.value;
+      const access=register||accountOnly ? '' : token.value.normalize('NFKC').trim();
+      const username=name.value.normalize('NFKC').trim(), secret=password.value;
+      const inviteCode=invite.value.normalize('NFKC').trim();
       if (access && (username || secret)) return warn(token,'Clear your username and password to use a token.');
       if (!access) {
-        if (register && !inviteRule.test(invite.value.trim())) return warn(invite,'Enter the 24-character code from your teacher.');
+        if (register && !inviteRule.test(inviteCode)) return warn(invite,'Enter the 24-character code from your teacher.');
         if (!usernameRule.test(username)) return warn(name,'Use 3–32 characters, starting with a letter or digit. Dots, underscores and hyphens are allowed.');
         if (!secret) return warn(password,'Enter your password.');
         if (register && (!secret.trim() || Array.from(secret).length<10 || Array.from(secret).length>128 ||
@@ -134,7 +135,7 @@ window.Accounts = (() => {
       let who;
       try {
         who=access ? await authenticateToken(access) : await api('/v1/auth/'+(register?'register':'login'),'POST',
-          register ? {username,password:secret,invite:invite.value.trim()} : {username,password:secret});
+          register ? {username,password:secret,invite:inviteCode} : {username,password:secret});
       } catch (err) {
         lock(false);
         password.value='';
@@ -189,7 +190,7 @@ window.Accounts = (() => {
     else lock(false);
   }
 
-  function invitation(container, result) {
+  function invitation(container, result, trigger) {
     const url=new URL('/?login=1',location.origin);
     url.hash=new URLSearchParams({invite:result.invite}).toString();
     const panel=text(container,'div','');
@@ -198,7 +199,8 @@ window.Accounts = (() => {
     meta.className='invite-meta';
     text(meta,'strong','Share only with this student');
     const expiry=new Date(result.expires_at);
-    const expiryTime=text(meta,'time','Expires '+expiry.toLocaleString('en-GB',{dateStyle:'short',timeStyle:'short',timeZone:'Asia/Shanghai'})+' (Shanghai)');
+    const expiryTime=text(meta,'time',Number.isNaN(expiry.getTime())?'Expiry unavailable':
+      'Expires '+expiry.toLocaleString('en-GB',{dateStyle:'short',timeStyle:'short',timeZone:'Asia/Shanghai'})+' (Shanghai)');
     if(!Number.isNaN(expiry.getTime()))expiryTime.dateTime=expiry.toISOString();
     const status=text(panel,'p','');
     status.setAttribute('role','status');
@@ -235,7 +237,7 @@ window.Accounts = (() => {
     }
     const close=text(meta,'button','Close');
     close.type='button';
-    close.addEventListener('click',()=>panel.remove());
+    close.addEventListener('click',()=>{panel.remove();trigger?.focus({preventScroll:true});});
   }
 
   function inviteControls(container,row) {
@@ -256,7 +258,7 @@ window.Accounts = (() => {
         const result=await api('/v1/teacher/invites','POST',{view:row.view,reset:registered});
         if (!inviteRule.test(result.invite)) throw Error();
         container.querySelector('.account-invite')?.remove();
-        invitation(container,result);
+        invitation(container,result,command);
         const nameBox=container.closest('.rv-person')?.querySelector('.roster-name');
         const status=nameBox?.querySelector('small');
         if (status) {

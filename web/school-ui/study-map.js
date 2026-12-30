@@ -330,7 +330,7 @@ window.StudyMap=(()=>{
     if(mode==='parts'){
       const launch=(p,feedback)=>{
         if(!visible()||!bank.has(p.question_id))return;
-        const clue=p.focus.split(' · ').slice(1).join(' · ');
+        const clue=(p.focus||'').split(' · ').slice(1).join(' · ');
         guide(p.topic||'Past paper',{...p,focus:p.part+(clue?' · '+clue:'')},true);
         if(feedback||p.pending_id)return navigation.openAttempt(p.question_id,feedback?p.attempt_id:p.pending_id);
         navigation.openPractice(null,p.question_id);

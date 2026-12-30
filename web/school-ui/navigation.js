@@ -137,6 +137,7 @@ window.SchoolNavigation = (() => {
     el('feedback-tab').classList.toggle('has-update',rows.some(r=>r.question_id===current && unread.has(r.id)));
   }
   function describe(q) {
+    if(!q||typeof q!=='object'||typeof q.id!=='string')return {label:'',series:'Cambridge 9618',title:'Past papers',topic:'Past papers'};
     const parts = /^9618_([msw])(\d\d)_(\d\d)_q(\d+)$/i.exec(q.id);
     const topic = window.CSEnglish.text(q.topic)?.split(' · ').pop() || q.task_type || 'Past papers';
     if (!parts) return {label:q.id, series:'Cambridge 9618', title:topic, topic};
@@ -147,12 +148,13 @@ window.SchoolNavigation = (() => {
       series:'9618/'+component+'  ·  20'+year+'/'+Number(month)+'',
       title:'Q'+n+'  ·  '+topic};
   }
-  function drawer(open) {
+  function drawer(open, moveFocus = true) {
     if (!narrow.matches) el('study').classList.toggle('no-rail',!open);
     el('study').classList.toggle('drawer-visible',open && narrow.matches);
     el('drawer-mask').hidden = !(open && narrow.matches);
     el('expand').setAttribute('aria-expanded',String(open));
     el('desk').inert = el('topbar').inert = open && narrow.matches;
+    if (!moveFocus) return;
     if (open) {
       el('collapse').focus();
       elements.get(current)?.button.scrollIntoView({block:'nearest'});
@@ -161,7 +163,7 @@ window.SchoolNavigation = (() => {
   function setItems(data,preferred) {
     index.clear();
     const chapterNumbers = new Set(), years = new Set();
-    bank = data.map(q=>{
+    bank = (Array.isArray(data)?data:[]).filter(q=>q&&typeof q==='object'&&typeof q.id==='string').map(q=>{
       const meta = describe(q);
       const chapter = String(q.chapter || /^Chapter\s+(\d+)\b/i.exec(q.topic)?.[1] || '');
       const year = String(q.year || /^20\d\d/.exec(meta.label)?.[0] || '');
@@ -224,7 +226,7 @@ window.SchoolNavigation = (() => {
     const paper = el('paper').value, year=el('year').value, chapter=el('chapter').value;
     const words = term.replace(/\bch(?:apter|\.)?\s*(\d+)\b/g,(_,n)=>'chapter'+Number(n))
       .replace(/第\s*(\d+)\s*章/g,(_,n)=>'chapter'+Number(n))
-      .replace(/paper\s*([1-4])\b/g,'paper$1').split(/\s+/);
+      .replace(/paper\s*0*([1-4])\b/g,'paper$1').split(/\s+/);
     const exact = /^9618_[msw]\d{2}_\d{2}_q\d+$/.test(term);
     // "9618_s22_13_q01" must find q1, like the words path below does.
     const exactId = term.replace(/_q0+(\d+)$/, '_q$1');
@@ -564,7 +566,9 @@ window.SchoolNavigation = (() => {
       if(!document.hidden&&(!el('study').hidden||document.querySelector('.fr-book')))readFlags();
     });
     el('collapse').onclick=el('drawer-mask').onclick=()=>drawer(false);
-    narrow.addEventListener('change',()=>drawer(!narrow.matches));
+    // Crossing the breakpoint (rotate/resize) syncs the drawer only;
+    // it must not pull focus out of the answer being typed.
+    narrow.addEventListener('change',()=>drawer(!narrow.matches,false));
     document.addEventListener('keydown',e=>{if(e.key==='Escape' && !document.querySelector('dialog[open]') && !el('drawer-mask').hidden) drawer(false);});
     el('practice-link').onclick=()=>{
       if(history.state?.csHomework&&!location.hash.startsWith('#view=')){

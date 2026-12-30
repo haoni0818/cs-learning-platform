@@ -73,8 +73,15 @@ class DemoDraftAndTutorTests(unittest.TestCase):
 
     def test_failed_refresh_keeps_draft_controllers(self):
         js = read("web", "app.js")
-        self.assertIn("await flushDrafts();const data=await api('/api/view');"
-                      "clearDrafts();clearInterval(activityTimer);", js)
+        # Allow the newer concurrent-render guards between these steps.
+        render = js.split("async function render()", 1)[1].split("if(!data.role)return;", 1)[0]
+        flush = render.index("await flushDrafts()")
+        request = render.index("await api('/api/view')")
+        clear = render.index("clearDrafts()")
+        self.assertLess(flush, request)
+        self.assertLess(request, clear)
+        self.assertLess(clear, render.index("clearInterval(activityTimer)"))
+        self.assertNotIn(".dispose()", render[:clear])
 
     def test_tutor_composers_only_clear_the_sent_text(self):
         js = read("web", "app.js")
