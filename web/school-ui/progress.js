@@ -23,9 +23,9 @@ window.SkillProgress=(()=>{
       add(parent,'span','gp-point',(part.part||'Full question')+' '+points(part));
     }
   }
-  const due=t=>t.due&&t.target;
-  const retry=t=>t.stage==='retry'||(t.stage==='history'&&t.history?.weak);
-  const earned=t=>['verified','retained'].includes(t.stage);
+  const due=t=>!!t?.due&&!!t?.target;
+  const retry=t=>t?.stage==='retry'||(t?.stage==='history'&&t.history?.weak);
+  const earned=t=>['verified','retained'].includes(t?.stage);
   const filters={all:['All',()=>true],due:['Ready',due],retry:['To review',retry],earned:['Rechecked',earned]};
   const rank=t=>due(t)?0:retry(t)?1:t.stage==='pending'?2:t.stage==='history'?3:t.next_on?4:5;
   const name=t=>window.StudyPlan.topicName(t.topic);
@@ -49,9 +49,11 @@ window.SkillProgress=(()=>{
     try{
       const value=await api('/v1/transfer?activity=true');
       if(!visible())return;
+      if(!value||typeof value!=='object'||!Array.isArray(value.topics)||
+         !value.summary||typeof value.summary!=='object')throw new Error('Malformed progress response');
       const next=JSON.stringify(value);
       root.querySelector('.gp-note')?.remove();
-      if(stamp!==next||wanted){data=value;stamp=next;render();}
+      if(stamp!==next||wanted){data=value;render();stamp=next;}
     }catch{if(visible())notice('Reconnecting to your progress…');}
     finally{loading=null;if(job.again)refresh();}
   }
@@ -86,37 +88,38 @@ window.SkillProgress=(()=>{
     window.StudyPlan.tab('chapter1',{unit,fromProgress:true});
   }
   function suggested(activity){
-    for(const t of activity.topics){
-      const s=t.skills.find(k=>k.check?.status==='pending');
+    const topics=Array.isArray(activity.topics)?activity.topics:[];
+    for(const t of topics){
+      const s=(Array.isArray(t?.skills)?t.skills:[]).find(k=>k?.check?.status==='pending');
       if(s&&window.QuickCheck)return ['From your teacher',s.label,'One new question on a skill you corrected.','Start check',()=>window.QuickCheck.open(s.check)];
     }
     const n=activity.next;
-    const other=activity.networks;
+    const other=activity.networks?.next?activity.networks:null;
     if(other?.active&&(other.next.resumed||n?.kind!=='recall')){
       const j=other.next;
       return ['Chapter 2',j.skill,j.title+' · Question '+(j.step+1)+' of '+j.count,
         j.resumed?'Continue set':j.unit===10?'Start challenge':'Start set',()=>goToSet(j.unit,true)];
     }
     const exam=data.topics.find(t=>due(t)&&bank.has(t.target.question_id));
-    const spot=n&&activity.topics.find(t=>t.topic===n.topic);
+    const spot=n?topics.find(t=>t?.topic===n.topic):null;
     if(n?.kind==='recall'){
-      const worked=spot?.skills[n.skill];
+      const worked=Array.isArray(spot?.skills)?spot.skills[n.skill]:undefined;
       const why=worked?.review?.source==='daily'?'You missed this in the daily three.':worked?.state==='retry'?'You corrected this in practice.':'This skill is due for review.';
       return [other?.active?'Review due · Chapter 1':'Review due',n.label,why+' Try a fresh question from memory.','Review one question',()=>recall(n.topic,n.skill)];
     }
-    if(n?.kind==='chapter'&&spot?.skills[n.skill]?.state==='pending'&&n.unit!==7)
+    if(n?.kind==='chapter'&&spot&&Array.isArray(spot.skills)&&spot.skills[n.skill]?.state==='pending'&&n.unit!==7)
       return ['Try again',n.label,'Pick up the step you missed in '+name(spot)+'.','Try again',()=>goToSet(n.unit)];
     if(exam){
       return ['Past papers',name(exam),'A fresh exam question is ready for your '+(exam.stage==='verified'?'7-day':'next-day')+' check.',
         'Start check',b=>start(exam,b)];
     }
-    if(n?.kind==='chapter'){
+    if(n?.kind==='chapter'&&(spot||n.unit===7)){
       const mixed=n.unit===7,started=mixed?activity.mixed.passed:spot.checked.first+spot.checked.retry;
       const where=mixed?'Mixed challenge':name(spot);
       return [mixed?'Mixed challenge':'Chapter 1',n.label,where+' · Question '+(started+1)+' of '+(mixed?activity.mixed.total:spot.checked.total),
         started?'Continue set':mixed?'Start challenge':'Start set',()=>goToSet(n.unit)];
     }
-    if(n?.kind==='cards'){
+    if(n?.kind==='cards'&&spot){
       return ['Self-review',name(spot),'A short round of flashcards is due.','Review cards',()=>window.Community.reviewDue()];
     }
     const retryPaper=data.topics.find(t=>retry(t)&&bank.has(t.target?.question_id));
@@ -323,7 +326,9 @@ window.SkillProgress=(()=>{
     const expanded=new Set([...root.querySelectorAll('.gp-unit[open]')].map(n=>n.dataset.unit));
     const opened=new Set([...root.querySelectorAll('.gp-proof[open]')].map(n=>n.closest('article').dataset.topic));
     const focused=document.activeElement,prev=focused?.closest('.gp-card')?.dataset.topic;
-    const s=data.summary,all=data.topics,passed=s.verified+s.retained;
+    const s=data.summary,all=data.topics.filter(t=>t&&typeof t==='object'&&typeof t.topic==='string');
+    const count=v=>Number.isFinite(v)?Math.max(0,Math.trunc(v)):0;
+    const passed=count(s.verified)+count(s.retained);
     const infoOpen=root.querySelector('.gp-info')?.open;
     root.replaceChildren();
     const top=div(root,'gp-progress-top');
@@ -337,9 +342,9 @@ window.SkillProgress=(()=>{
         return;
       }
     }
-    heading(root,'Exam skill checks',s.ready?s.ready+' ready':'');
+    heading(root,'Exam skill checks',count(s.ready)?count(s.ready)+' ready':'');
     const steps=div(root,'gp-steps');
-    for(const [title,n,rule] of [['First pass',s.building+passed,'Score at least '+data.percent+'%'],['Next-day check',passed,'Pass on your first attempt the next day'],['7-day check',s.retained,'Repeat on a new question 7 days later']]){
+    for(const [title,n,rule] of [['First pass',count(s.building)+passed,'Score at least '+data.percent+'%'],['Next-day check',passed,'Pass on your first attempt the next day'],['7-day check',count(s.retained),'Repeat on a new question 7 days later']]){
       const tile=div(steps,'gp-step'+(n?' has':''));
       add(tile,'b','',n);add(tile,'strong','',title);add(tile,'small','',rule);
     }

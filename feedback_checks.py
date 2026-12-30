@@ -49,7 +49,7 @@ def _losses(qid, fingerprint, maximum, score, parts):
         return {None: (score, maximum)} if caps == {} else {}
     try:
         scores = part_marks.validated(json.loads(parts), caps, score)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, RecursionError):
         return None
     if not scores:
         return None

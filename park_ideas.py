@@ -212,9 +212,10 @@ def _check_image_size(content, mime):
         while i + 9 <= len(content):
             if content[i] != 0xFF:
                 raise ValueError
-            while i + 1 < len(content) and content[i + 1] == 0xFF:
-                i += 1  # marker fill bytes
             marker = content[i + 1]
+            if marker == 0xFF:
+                i += 1  # Recheck the remaining header length after each fill byte.
+                continue
             if marker in (0xC0, 0xC1, 0xC2):
                 height, width = struct.unpack_from(">HH", bytes(content[i + 5:i + 9]))
                 break
@@ -242,8 +243,11 @@ def _check_accessors(doc, views):
             continue  # sparse/zero-filled accessor holds no buffer data
         view = views[_integer(accessor["bufferView"], 0, len(views) - 1)]
         offset = _integer(accessor.get("byteOffset", 0), 0, view["byteLength"])
-        stride = view.get("byteStride", element)
-        _integer(stride, 1, 252)
+        stride = element
+        if "byteStride" in view:
+            stride = _integer(view["byteStride"], element, 252)
+            if stride % 4:
+                raise ValueError
         needed = 0 if count == 0 else offset + (count - 1) * stride + element
         if needed > view["byteLength"]:
             raise ValueError

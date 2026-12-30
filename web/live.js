@@ -24,7 +24,7 @@ class LiveTutorTransport {
   }catch(e){if(!this.closed)await this.finish(e.message);}
  }
  receive(e){
-  if(this.closed)return;
+  if(this.closed||!e||typeof e!=='object')return;
   if(e.type==='session.started'&&!this.ready){this.ready=true;this.stages.ready=Math.round(performance.now()-this.started);clearTimeout(this.timer);this.sessionTimer=setTimeout(()=>this.stop(),this.maxSessionMs);this.onState(`Live · ready in ${(this.stages.ready/1000).toFixed(1)}s · speak naturally; you can interrupt.`);}
   if(e.type==='session.delegation.created'&&typeof e.delegation?.id==='string'&&this.delegated.size<100){this.delegated.add(e.delegation.id);this.onState('Live · checking the question; you can keep speaking.');}
   if(e.type==='response.event'&&['response.completed','response.failed','response.incomplete'].includes(e.event?.type)){this.delegated.delete(e.delegation_id);if(!this.delegated.size)this.onState('Live · speak naturally; you can interrupt.');}

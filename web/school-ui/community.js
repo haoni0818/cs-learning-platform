@@ -51,6 +51,8 @@ window.Community=(()=>{
     alertTimer=setTimeout(()=>{toast.hidden=true;document.body.append(toast);},3600);
   }
   function errorText(e){return e.status===422&&e.message.includes('object Object')?'Check the length and content of each field, then try again.':en(e.message);}
+  const unavailable=e=>[401,403,404,410].includes(e.status);
+  const streamFilterId='co-stream-filter';
   const sections={cards:'#flashcards',feed:'#community',badges:'#achievements',creator:'#creator',mine:'#impact',
     relay:'#relay',checkpoint:'#checkpoint'};
   function address(hash){
@@ -244,7 +246,7 @@ window.Community=(()=>{
           menu.addEventListener('focusout',e=>{
             if(!menu.contains(e.relatedTarget))menu.open=false;
           });
-          menu.onkeydown=e=>{if(e.key==='Escape'){menu.open=false;menu.querySelector('summary').focus();}};
+          menu.onkeydown=e=>{if(e.key==='Escape'&&!e.isComposing){menu.open=false;menu.querySelector('summary').focus();}};
         }
         holder=menu.querySelector('.co-more-list');
         if(view===key||(key==='mine'&&view==='returned'))menu.querySelector('summary').textContent=label;
@@ -335,7 +337,7 @@ window.Community=(()=>{
         const signature=JSON.stringify([data,personal]);
         if(silent&&signature===last)return;
         const focus=pane.querySelector('input:focus,select:focus');
-        const caret=focus?.selectionStart;
+        const caret=focus?.selectionStart,caretEnd=focus?.selectionEnd;
         const y=root.scrollTop;
         pane.replaceChildren();
         window.CardStudio.draw(pane,data,shareCard,t=>open(null,t,'creator'));
@@ -346,7 +348,7 @@ window.Community=(()=>{
         if(focus){
           const fresh=pane.querySelector(focus.matches('input')?'.cs-search input':'.cs-select');
           fresh.focus({preventScroll:true});
-          if(caret!=null)fresh.setSelectionRange(caret,caret);
+          if(caret!=null)fresh.setSelectionRange(caret,caretEnd??caret);
         }
         if(silent)root.scrollTop=y;
         last=signature;return;
@@ -375,10 +377,21 @@ window.Community=(()=>{
       if(offset>0&&!data.items.length)return change(view,kind,Math.max(0,offset-size));
       const y=root.scrollTop;
       const focus=pane.querySelector('.cp-search input:focus,.cp-select:focus,.cp-chapter:focus,.cp-node:focus');
-      const caret=focus?.selectionStart;
+      const caret=focus?.selectionStart,caretEnd=focus?.selectionEnd;
+      // Silent poll re-renders must not drop keyboard focus or the reading
+      // position: remember the focused control inside its post (or the
+      // stream filter) and the top visible post as a scroll anchor.
+      const active=document.activeElement;
+      const activePost=silent&&pane.contains(active)?active.closest('.co-post'):null;
+      const activeKey=activePost?{post:activePost.dataset.post,
+        index:[...activePost.querySelectorAll('button,summary,select,input,a[href]')].indexOf(active)}:
+        silent&&active?.id===streamFilterId&&pane.contains(active)?{filter:true}:null;
+      const anchor=silent?[...pane.querySelectorAll('.co-post')].find(p=>p.getBoundingClientRect().bottom>root.getBoundingClientRect().top):null;
+      const anchorTop=anchor?.getBoundingClientRect().top;
       const expanded=new Set([...pane.querySelectorAll('.co-post details[open]')].map(n=>n.closest('.co-post').dataset.post));
       const preserve=view==='badges'&&window.ExamBadges.before(pane);
       const previous=view==='mine'&&window.WriterImpact.before(pane);
+      last='';
       pane.replaceChildren();
       if(view==='cards'){
         library(data,g);
@@ -386,7 +399,7 @@ window.Community=(()=>{
           const target=[...pane.querySelectorAll('.cp-search input,.cp-select,.cp-chapter,.cp-node')].find(
             n=>n.tagName===focus.tagName&&n.dataset.chapter===focus.dataset.chapter&&n.dataset.topic===focus.dataset.topic);
           target?.focus({preventScroll:true});
-          if(caret!=null)target?.setSelectionRange(caret,caret);
+          if(caret!=null)target?.setSelectionRange(caret,caretEnd??caret);
         }
       }
       else if(view==='topic')topicFeed(data);
@@ -399,9 +412,27 @@ window.Community=(()=>{
         if(expanded.has(detail.closest('.co-post').dataset.post))detail.open=true;
       }
       last=signature;
-      if(silent)root.scrollTop=y;
+      if(silent){
+        root.scrollTop=y;
+        if(anchor&&y>0){
+          const match=[...pane.querySelectorAll('.co-post')].find(p=>p.dataset.post===anchor.dataset.post);
+          if(match)root.scrollTop+=match.getBoundingClientRect().top-anchorTop;
+        }
+        if(activeKey&&document.activeElement===document.body){
+          const target=activeKey.filter?pane.querySelector('#'+streamFilterId):
+            [...pane.querySelectorAll('.co-post')].find(p=>p.dataset.post===activeKey.post)
+              ?.querySelectorAll('button,summary,select,input,a[href]')[activeKey.index];
+          target?.focus({preventScroll:true});
+        }
+      }
     }catch(e){
       if(version!==epoch||root.hidden||leaving)return;
+      // Only a transient failure can keep an unchanged page visible.
+      if(unavailable(e)){
+        last='';
+        if(dialog.open&&(dialog.classList.contains('co-confirm')||dialog.classList.contains('co-reference')))dialog.close();
+      }
+      if(silent&&last&&!(dialog.open&&topicDeck)){message(errorText(e));return;}
       if(dialog.open&&topicDeck)dialog.close();
       last='';pane.replaceChildren();node(pane,'p','co-warn',errorText(e));
       button(pane,'Reconnect',()=>load(),'co-plain','refresh');
@@ -433,7 +464,7 @@ window.Community=(()=>{
     node(link,'strong','',d.reputation);node(link,'span','','Contribution points');icon(link,'chevron-right');
     link.setAttribute('aria-label','View my posts and contributions, '+d.reputation+' points');
   }
-  function reviewDate(iso){return new Date(iso.slice(0,10)+'T00:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'});}
+  function reviewDate(iso){if(typeof iso!=='string')return '—';const d=new Date(iso.slice(0,10)+'T00:00:00Z');return Number.isNaN(d.getTime())?'—':d.toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'});}
   function library(d,g){
     const lead=box(pane,'co-lead');
     window.CardTrail.hero(lead,g,openCards);
@@ -571,7 +602,7 @@ window.Community=(()=>{
       if(view==='saved')choices.flashcard='Saved cards';
       node(row,'p','co-sub',description||'Your posts and their review status');
       description=null;
-      const filter=select(row,'co-stream-filter',choices,kind);
+      const filter=select(row,streamFilterId,choices,kind);
       filter.setAttribute('aria-label','Filter posts');
       filter.onchange=()=>change(view,filter.value);
     }
@@ -671,6 +702,8 @@ window.Community=(()=>{
       'Class average '+average.toFixed(1)+' / 5 · '+count+(count===1?' rating':' ratings'):'No ratings yet';
   }
   function lockThread(t){
+    // The feed behind a discussion can contain the same restricted posts.
+    if(pane.querySelector('.co-post')){last='';pane.replaceChildren();}
     t.tools.hidden=true;
     t.feed.replaceChildren();
     node(t.feed,'p','co-sub','A mark on this question unlocks ratings and discussion.');
@@ -688,7 +721,7 @@ window.Community=(()=>{
       message('Rating saved · '+data.mine+' / 5');
     }catch(e){
       if(t!==thread||leaving)return;
-      if(e.status===403)lockThread(t);
+      if(unavailable(e))lockThread(t);
       else{paintStars(t,t.mine);message(errorText(e));}
     }finally{
       t.saving=false;t.stars.removeAttribute('aria-busy');
@@ -738,7 +771,7 @@ window.Community=(()=>{
       }
     }catch(e){
       if(!current())return;
-      if(e.status===403)return lockThread(t);
+      if(unavailable(e))return lockThread(t);
       if(t.signature)return message(errorText(e));
       t.feed.replaceChildren();
       node(t.feed,'p','co-warn',errorText(e));
@@ -764,6 +797,7 @@ window.Community=(()=>{
       if(item.previous)node(meta,'span','rv-tag','Revised');
       if(!discussion)node(meta,'small','',item.question_id?describe(item.question_id):en(window.CardStudio.label(item.topic,true)));
       if(item.reply_to){
+        p.dataset.replyTo=item.reply_to;
         p.classList.add('co-response');
         const context=node(p,'small','co-reply-context',item.reply_title?'Reply to “'+item.reply_title+'”':'Reply · Original comment unavailable');
         context.prepend(icon(context,'corner-down-left'));
@@ -846,19 +880,35 @@ window.Community=(()=>{
       node(scheme,'pre','',q.rubric);
     }catch(e){content.textContent=errorText(e);}
   }
-  async function mutate(btn,request,done){
+  function invalidatePost(id){
+    // A dialog close and a mutation can both request a refresh. Invalidate
+    // both snapshots before either read and remove replies quoting the post.
+    last='';
+    if(thread)thread.signature=null;
+    if(!id)return;
+    for(const host of [pane,thread?.feed]){
+      for(const post of host?.querySelectorAll('.co-post')||[]){
+        if(post.dataset.post===id||post.dataset.replyTo===id)post.remove();
+      }
+    }
+  }
+  async function mutate(btn,request,done,item,hide=false){
     const origin=thread;
     btn.disabled=true;epoch++;
     if(origin)origin.version++;
     try{
       await request();
+      invalidatePost(hide?item.id:null);
       if(origin!==thread||leaving)return;
       if(dialog.open&&dialog.contains(btn))dialog.close();
       message(done);
       if(origin)await readThread(origin,origin.offset,true);
       else await load(true);
     }catch(e){
+      // A write may have reached the server before its response was lost.
+      if(hide||unavailable(e))invalidatePost(item.id);
       if(origin!==thread||leaving)return;
+      if(unavailable(e)&&dialog.open&&dialog.contains(btn))dialog.close();
       if(dialog.contains(btn)&&dialog.open)dialog.querySelector('.co-warn').textContent=errorText(e);
       else{message(errorText(e));if(origin)readThread(origin,origin.offset,true);else await load(true);}
     }finally{btn.disabled=false;}
@@ -868,11 +918,11 @@ window.Community=(()=>{
     return mutate(e.currentTarget,async()=>{
       await action(item,type,active);
       if(type==='helpful')thanked=active?item.id:null;
-    },{save:active?'Saved':'Removed from saved items',helpful:active?'Thanks for the feedback!':'Helpful vote removed',withdraw:'Post withdrawn',report:'Hidden pending teacher review'}[type]);
+    },{save:active?'Saved':'Removed from saved items',helpful:active?'Thanks for the feedback!':'Helpful vote removed',withdraw:'Post withdrawn',report:'Hidden pending teacher review'}[type],item,type==='report'||type==='withdraw');
   }
   function review(e,item,type,reason){
     return mutate(e.currentTarget,()=>api('/v1/teacher/community/'+item.id,'PUT',{action:type,reason,revision:item.revision}),
-      {approve:'Published',reject:'Returned',remove:'Removed',feature:'Featured',unfeature:'No longer featured'}[type]);
+      {approve:'Published',reject:'Returned',remove:'Removed',feature:'Featured',unfeature:'No longer featured'}[type],item,['approve','remove','reject'].includes(type));
   }
   function modal(title,cls=''){
     clearDeck();
@@ -992,6 +1042,7 @@ window.Community=(()=>{
     const drafts=new Map();
     for(const n of [title,body])n.addEventListener('input',()=>{agree.checked=false;});
     function choose(next){
+      const refocus=types.contains(document.activeElement);
       editor.pause();
       if(type!==next){
         drafts.set(type,[title.value,body.value]);
@@ -1000,6 +1051,7 @@ window.Community=(()=>{
       type=next;types.replaceChildren();target.replaceChildren();agree.checked=false;msg.textContent='';
       types.hidden=!!origin;
       if(!origin)for(const [k,v] of Object.entries(kinds))button(types,v,()=>choose(k),'co-filter').setAttribute('aria-pressed',k===type);
+      if(refocus)types.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
       const card=type==='flashcard';
       dialog.classList.toggle('cs-compose',card);
       preview.aside.hidden=!card;
@@ -1298,7 +1350,7 @@ window.Community=(()=>{
       render();
     }
     dialog.onkeydown=e=>{
-      if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||!submit||e.target.closest('.co-example'))return;
+      if(e.isComposing||e.repeat||e.ctrlKey||e.metaKey||e.altKey||!submit||e.target.closest('.co-example'))return;
       if(e.code==='Space'&&e.target.classList.contains('co-flip')){e.preventDefault();flip();}
       // Arrow rating only from the card face or rating buttons: on
       // Save/Helpful/Close an arrow key must not write a review.
