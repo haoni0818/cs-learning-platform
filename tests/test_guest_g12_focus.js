@@ -11,7 +11,7 @@ const window={G12Week:{items},GuestNetworks:{topics:Array(18),links:new Map([[23
 for(const file of ['recall','paper-focus','g12-focus']){
   vm.runInNewContext(readFileSync(join(__dirname,'../deploy/vercel/'+file+'.js'),'utf8'),{window});
 }
-const {pick,resume,recent}=window.G12Focus;
+const {pick,resume,recent,accept,related}=window.G12Focus;
 const grade=(gaps={program:0})=>({version:1,graded:1,returnedDay:100,
   marks:{...Object.fromEntries(items.map(q=>[q.id,5])),...gaps}});
 const progress=()=>({chapter:3,sessions:{},days:[],logs:{},tries:{94:10}});
@@ -22,7 +22,7 @@ function log(s,day,index,correct=true,hintUsed=false){
 }
 
 test('one related programming example for each question without changing progress or the original plan',()=>{
-  for(const [i,ids] of [[84,85],[86],[88],[89,90],[93,92],[94]].entries()){
+  for(const [i,ids] of [[84,85],[86],[88,89],[90,89],[93,92],[94]].entries()){
     const s=progress(),g=grade({[items[i].id]:0}),copy=JSON.stringify([g,s,plan]);
     const match=pick(g,s,101,plan);
     assert.equal(match.number,i+1);
@@ -33,6 +33,77 @@ test('one related programming example for each question without changing progres
   assert.equal(pick(grade({log:4,program:0}),progress(),107,plan).id,94);
   assert.equal(window.PaperFocus.name(94),'');
   assert.equal(pick(grade(),{...progress(),chapter:2},101,plan),null);
+});
+
+test('each homework operation pins only its own variants, including the teacher example',()=>{
+  for(const [i,rows] of [
+    [[84,'012'],[85,'013']],[[86,'0123']],[[88,'012'],[89,'01']],
+    [[90,'0123'],[89,'23']],[[93,'013'],[92,'23']],[[94,'0123']]
+  ].entries()){
+    const question=items[i].id,g=grade({[question]:0});
+    assert.deepEqual([...related(question)],rows.map(([id])=>id));
+    assert.ok(accept(i+1,related(question)[0],0));
+    for(const [id,expected] of rows){
+      const seen=new Set();
+      for(let k=0;k<4;k++){
+        const s=progress();
+        s.tries=Object.fromEntries(rows.map(([other])=>[other,id===other?k:10]));
+        const chosen=pick(g,s,101,plan);
+        assert.equal(chosen.id,id);
+        assert.equal(chosen.index===undefined,expected.length===4);
+        const index=chosen.index??window.PaperFocus.example(s,id,101,4);
+        seen.add(index);
+        const round={day:101,ids:[60,id,64],variants:{[id]:k}};
+        assert.equal(resume(g,round,101)?.number,expected.includes(k)?i+1:undefined);
+      }
+      assert.equal([...seen].sort().join(''),expected);
+    }
+  }
+});
+
+test('clause identification and rule construction do not share recall credit',()=>{
+  const s=progress(),g=grade({clauses:0,rules:0});
+  s.reviews={88:{due:108},90:{due:108}};
+  function record(day,index){
+    s.days.push(day);
+    s.logs[day]=[60,89,64].map(id=>({id,index,correct:true,hintUsed:false}));
+  }
+  record(101,1);
+  assert.equal(recent(g,items[2],s,101),89);
+  assert.equal(recent(g,items[3],s,101),null);
+  // A later success on rule construction cannot retire clause counting.
+  record(104,3);
+  const chosen=pick(g,s,106,plan);
+  assert.equal(chosen.number,3);
+  assert.equal(chosen.index,0);
+  const round={day:106,ids:[60,89,64],pos:1,variants:{89:3},item:3};
+  assert.equal(resume(g,round,106).number,4);
+  assert.equal(resume(g,{...round,item:1},106),null);
+  assert.equal(resume(grade({clauses:0}),round,106),null);
+});
+
+test('three wins shared between clauses and rules leave the untested operation eligible',()=>{
+  const s={...progress(),reviews:{88:{due:108}},skillWins:{89:[0,2,3]}};
+  const g=grade({clauses:0});
+  assert.equal(window.GuestRecall.mastered(s,89),true);
+  const next=pick(g,s,101,plan);
+  assert.equal(next.id,89);
+  assert.equal(next.index,1);
+  s.skillWins[89]=[0,1,3];
+  assert.equal(pick(g,s,101,plan),null);
+});
+test('chapter holds cannot force a different operation into a Week 1 review',()=>{
+  const original=window.GuestRecall;
+  const s={...progress(),reviews:{88:{due:108}}},g=grade({clauses:0});
+  const held=new Set([0,1]);
+  try{
+    window.GuestRecall={...original,chapterHolds:()=>held};
+    assert.equal(pick(g,s,101,plan),null);
+    held.delete(1);
+    assert.equal(pick(g,s,101,plan).index,1);
+    held.add(1);held.add(2);held.add(3);
+    assert.equal(pick(grade({log:0}),s,101,plan),null);
+  }finally{window.GuestRecall=original;}
 });
 
 test('only a current complete grade on the following seven Shanghai dates is eligible',()=>{
@@ -92,17 +163,23 @@ test('Week 1 feedback survives the real mixed G12 rotation and a saved Daily rou
       .replace('/*NETWORK_TOPICS*/[]',()=>early).replace('/*EXAM_BANK*/null',()=>exams);
     vm.runInNewContext(source,{window},{filename:file+'.js'});
   }
-  const {GuestNetworks:net,G12Focus:focus,PaperFocus,CleanProfile}=window;
+  const {GuestNetworks:net,G12Focus:focus,CleanProfile}=window;
   const s=progress(),day=20812,g={...grade({book:0}),returnedDay:day-1};
   const ids=net.mixG12(s,net.cycle(s,day),day,[]);
   assert.deepEqual([...ids],[68,92,332]);
   const chosen=focus.pick(g,s,day,ids);
-  assert.deepEqual({...chosen},{id:84,slot:1,number:1});
-  const variant=PaperFocus.example(s,chosen.id,day,net.variantCount(chosen.id));
+  assert.deepEqual({...chosen},{id:84,slot:1,number:1,index:0});
+  const variant=chosen.index;
   const round={day,ids:[68,84,332],variants:{84:variant},pos:0,results:[],scheduled:[]};
   const saved=CleanProfile.copy({...s,sessions:{daily:round}}).sessions.daily;
   assert.equal(saved.variants[84],variant);
   assert.deepEqual({...focus.resume(g,saved,day)},{id:84,number:1,returnedDay:day-1});
+  const trace=focus.pick({...grade({trace:0}),returnedDay:day-1},{...s,tries:{93:1}},day,ids);
+  assert.equal(trace.id,92);
+  assert.match(net.topics[17].skills[0].items[trace.index].prompt,/LDX/);
+  const rules={...grade({rules:0}),returnedDay:day-1};
+  const stale=CleanProfile.copy({...s,sessions:{daily:{...round,ids:[68,89,332],variants:{89:1}}}});
+  assert.equal(focus.resume(rules,stale.sessions.daily,day),null);
   // One programming review is due. Prefer the spare legacy theory slot,
   // keeping the added exam topic. Don't replace the only theory question.
   assert.equal(focus.pick(g,s,day,[92,332,68],[92]).slot,2);

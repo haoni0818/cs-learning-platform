@@ -1134,11 +1134,12 @@
   }
   // Keep lesson evidence separate from the grade. A dated attempt can only
   // describe this skill, never the student's performance on a whole paper.
-  function paperCheck(host,skill,returnedDay,place){
+  function paperCheck(host,skill,returnedDay,place,paper,number){
     const programming=window.ClassCloud?.g12&&skill>=84&&skill<96;
     const name=programming?skillFor(skill)?.name:window.PaperFocus.name(skill);
     if(!profiles.cloud||!name)return;
-    const today=day(),report=window.PaperFocus.recall(state,skill,returnedDay,today);
+    const accept=programming&&number?index=>window.G12Focus.accept(number,skill,index):undefined;
+    const today=day(),report=window.PaperFocus.recall(state,skill,returnedDay,today,paper,accept);
     if(!report||(!report.day&&(place!=='paper'||today!==returnedDay))||place==='finish'&&report.day!==today)return;
     const {status}=report;
     const date=report.day===today?'Today':report.day===today-1?'Yesterday':
@@ -1185,7 +1186,8 @@
         practice:(row,data,q)=>{
           offerExample(row,q,{refresh:refreshQuick,review:()=>openG12({id:q.id,version:data.version,book:true})});
           const skill=window.G12Focus.recent(data,q,state,day());
-          if(skill!==null)paperCheck(row,skill,data.returnedDay,'book');
+          if(skill!==null)paperCheck(row,skill,data.returnedDay,'book',undefined,
+            window.G12Week.items.findIndex(item=>item.id===q.id)+1);
         }});
       window.P3Round?.mount(wrap,{state,save,today:day,report:report('round')});
       const reportCards=report('cards');
@@ -1972,7 +1974,7 @@
       if(ids.length===3)break;
       if(!ids.includes(id)){ids.push(id);due.push(id);}
     }
-    let pick=null,number;
+    let pick=null,number,index;
     if(!extra&&profiles.cloud&&!scope.chapter&&homePaper?.summary?.gaps?.length&&!guideStep()){
       const blocked=new Set(followRows().filter(row=>row.status!=='kept').map(row=>row.skill));
       for(const id of cycle)if(mastered(id))blocked.add(id);
@@ -1982,14 +1984,14 @@
     }
     if(!extra&&profiles.cloud&&state.chapter===3&&window.ClassCloud?.g12&&homePaper?.summary){
       const follow=window.G12Focus.pick(homePaper.summary,state,today,ids,due);
-      if(follow){ids[follow.slot]=pick=follow.id;number=follow.number;}
+      if(follow){ids[follow.slot]=pick=follow.id;number=follow.number;index=follow.index;}
     }
     // Both the preview and the live round reserve teacher feedback and
     // scheduled checks before selecting a weak skill from this chapter.
     if(!extra)window.PersonalReview?.personalise({state:scope,today,ids,due,pool,pick,skip:work?.skill});
     const focus=extra||pick!==null||work?null:window.PersonalReview?.focus(scope,today,ids);
     const lesson=planned&&ids.some(id=>planned.ids.includes(id))?planned.label:'';
-    return {ids,due,pick,number,focus,lesson};
+    return {ids,due,pick,number,focus,lesson,index};
   }
   function rebuildSession(key,ids,title,scheduled=[],cards=false,optional=false,variants,plan){
     if(!ids.length)return choosePractice();
@@ -2041,7 +2043,7 @@
     }
     const plan=skillPlan(today,false);
     const {ids,due,pick}=plan;
-    const variants=pick===null?undefined:{[pick]:window.PaperFocus.example(state,pick,today,skillFor(pick).items.length)};
+    const variants=pick===null?undefined:{[pick]:plan.index??window.PaperFocus.example(state,pick,today,skillFor(pick).items.length)};
     rebuildSession('daily',ids,'Daily three',due,false,false,variants,plan);
   }
   function start(key,i,fromToday=false){
@@ -2556,7 +2558,7 @@
     if(slot==='daily')window.EvidenceSignal?.dailySummary(end,
       {firstTry:ids.length-missed.length,corrected:0});
     const pick=teacherPicks.get(session);
-    if(slot==='daily'&&pick&&results[ids.indexOf(pick.id)])paperCheck(end,pick.id,pick.returnedDay,'finish');
+    if(slot==='daily'&&pick&&results[ids.indexOf(pick.id)])paperCheck(end,pick.id,pick.returnedDay,'finish',undefined,pick.number);
     if(slot==='daily'&&!pick){
       const focus=personalPicks.get(session);
       const item=session.history?.find(row=>row?.correct&&Number.isInteger(row.id)&&(focus?row.id===focus.id:row.scheduled));
