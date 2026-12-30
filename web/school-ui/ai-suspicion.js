@@ -18,12 +18,44 @@
     'secondly,', 'thirdly,', 'on the other hand', "in today's world",
     '综上所述', '总而言之', '值得注意的是', '此外，', '首先，', '其次，', '最后，'
   ];
+  var LABELS = new Set(['Arrays · Trace', 'Arrays', 'Loops', 'Daily practice',
+    'Chapter practice', 'Homework', 'Paper practice', 'Programming']);
   var FIELDS = ['answer_chars', 'paste_chars', 'paste_events', 'duration_s',
     'idle_before_input_s', 'markdown_markers', 'structured_lines',
-    'ai_phrase_hits', 'edit_events', 'run_events', 'hint_events',
-    'first_try_full_marks'];
+    'ai_phrase_hits', 'edit_events', 'run_events', 'hint_events'];
 
   function enabled() { return window.CS_AI_SUSPICION_ENABLED === true; }
+
+  var active = new Set();
+  // Watch only an explicitly enabled, writable page flag. Switching off
+  // closes existing attempts even if switched on again before the next edit.
+  function watchFlag() {
+    var flag = Object.getOwnPropertyDescriptor(window, 'CS_AI_SUSPICION_ENABLED');
+    if (flag && flag.set === setFlag) return true;
+    if (!flag || !flag.configurable || !flag.writable || flag.value !== true) return false;
+    Object.defineProperty(window, 'CS_AI_SUSPICION_ENABLED', {
+      configurable: true, enumerable: flag.enumerable, get: getFlag, set: setFlag
+    });
+    allowed = true;
+    return true;
+  }
+  var allowed = false;
+  function getFlag() { return allowed; }
+  function setFlag(value) {
+    allowed = value === true;
+    if (!allowed) active.forEach(function (cancel) { cancel(); });
+  }
+  // Preview roles and untagged cookies do not identify an individual session.
+  function identity() {
+    try {
+      var headers = window.SchoolSession.headers();
+      var tag = headers['X-CS-Session-Tag'];
+      if (typeof tag === 'string' && tag.trim()) return {'X-CS-Session-Tag': tag};
+      var token = headers.Authorization;
+      if (typeof token === 'string' && /^Bearer \S+$/.test(token)) return {Authorization: token};
+    } catch (e) { /* No signed-in session. */ }
+    return null;
+  }
 
   /* Style-marker counts, computed locally; mirrors ai_suspicion.py
      style_features(). The text itself is never sent or kept. */
@@ -49,9 +81,7 @@
     FIELDS.forEach(function (name) {
       if (!features || !Object.prototype.hasOwnProperty.call(features, name)) return;
       var value = features[name];
-      if (name === 'first_try_full_marks') {
-        if (typeof value === 'boolean') out[name] = value;
-      } else if (typeof value === 'number' && Number.isFinite(value) && value >= 0) {
+      if (typeof value === 'number' && Number.isFinite(value) && value >= 0) {
         out[name] = Math.round(value);
       }
       // Anything else (strings, objects) is dropped here, on-device,
@@ -60,68 +90,77 @@
     return out;
   }
 
-  function send(label, features) {
-    if (!enabled()) return false;
-    var endpoint = window.CS_AI_SUSPICION_ENDPOINT || '/v1/ai-suspicion/features';
-    var body = JSON.stringify(Object.assign({ label: label || '' }, sanitise(features)));
+  function send(label, features, owner) {
+    if (!enabled() || !LABELS.has(label) || !owner ||
+        JSON.stringify(owner) !== JSON.stringify(identity())) return false;
+    var body = JSON.stringify(Object.assign({label: label}, sanitise(features)));
     try {
-      // Same auth headers as the app's api(): without them a stale page
-      // could attribute evidence to whoever signed in next on a shared
-      // browser, and bearer/preview sessions would silently fail.
-      var headers = { 'Content-Type': 'application/json' };
-      if (window.SchoolSession && window.SchoolSession.headers) {
-        Object.assign(headers, window.SchoolSession.headers());
-      }
-      fetch(endpoint, {
-        method: 'POST', credentials: 'same-origin', keepalive: true,
-        headers: headers, body: body
+      fetch('/v1/ai-suspicion/features', {
+        method: 'POST', mode: 'same-origin', credentials: 'same-origin',
+        redirect: 'error', cache: 'no-store', referrerPolicy: 'no-referrer',
+        headers: Object.assign({'Content-Type': 'application/json'}, owner), body: body
       }).catch(function () { /* hints must never break study */ });
     } catch (e) { /* ignore */ }
     return true;
   }
 
-  /* Watch one answer field. Returns a session with finish(answerText,
-     opts) to call on submit; opts may carry run_events, hint_events and
-     first_try_full_marks from the surrounding surface. While disabled,
-     no listeners are registered and finish() is a no-op returning null.
-     Only lengths and counts are recorded -- never typed content. */
+  var inactive = Object.freeze({
+    finish: function () { return null; }, cancel: function () {},
+    _counts: function () { return {paste_chars: 0, paste_events: 0, edit_events: 0}; }
+  });
+  /* Only attach to a recognised surface in a signed-in session. Call
+     finish(answerText, opts) once on submission, or cancel() on abandonment.
+     The client can report runs and hints, never marks. */
   function attach(field, label) {
+    if (!enabled() || !LABELS.has(label) || !field || !field.addEventListener ||
+        !field.removeEventListener || field.isConnected === false) return inactive;
+    var owner = identity();
+    if (!owner || !watchFlag()) return inactive;
     var startedAt = Date.now();
     var firstInputAt = null;
     var pasteChars = 0;
     var pasteEvents = 0;
     var editEvents = 0;
     var seenInput = false;
+    function cancel() {
+      if (!owner) return;
+      owner = null;
+      field.removeEventListener('paste', onPaste);
+      field.removeEventListener('input', onInput);
+      if (window.removeEventListener) window.removeEventListener('pagehide', cancel);
+      active.delete(cancel);
+      pasteChars = pasteEvents = editEvents = 0;
+    }
+    function current() {
+      if (owner && enabled() && field.isConnected !== false &&
+          JSON.stringify(owner) === JSON.stringify(identity())) return true;
+      cancel();
+      return false;
+    }
     function onPaste(event) {
+      if (!current()) return;
       var text = event.clipboardData && event.clipboardData.getData('text');
       pasteEvents++;
       pasteChars += text ? text.length : 0; // length only, content discarded
       if (firstInputAt === null) firstInputAt = Date.now();
     }
     function onInput() {
+      if (!current()) return;
       if (firstInputAt === null) firstInputAt = Date.now();
       if (seenInput) editEvents++;
       seenInput = true;
     }
-    var listening = false;
-    var finished = false;
-    if (enabled() && field && field.addEventListener) {
-      field.addEventListener('paste', onPaste);
-      field.addEventListener('input', onInput);
-      listening = true;
-    }
+    active.add(cancel);
+    field.addEventListener('paste', onPaste);
+    field.addEventListener('input', onInput);
+    if (window.addEventListener) window.addEventListener('pagehide', cancel);
     return {
+      cancel: cancel,
       finish: function (answerText, opts) {
-        if (!enabled() || finished) return null;
-        finished = true;
-        if (listening && field.removeEventListener) {
-          field.removeEventListener('paste', onPaste);
-          field.removeEventListener('input', onInput);
-          listening = false;
-        }
+        if (!current()) return null;
         opts = opts || {};
         var now = Date.now();
-        var features = Object.assign({
+        var features = sanitise(Object.assign({
           answer_chars: typeof answerText === 'string' ? answerText.length : 0,
           paste_chars: pasteChars,
           paste_events: pasteEvents,
@@ -130,13 +169,15 @@
             : Math.max(0, Math.round((firstInputAt - startedAt) / 1000)),
           edit_events: editEvents,
           run_events: opts.run_events || 0,
-          hint_events: opts.hint_events || 0,
-          first_try_full_marks: opts.first_try_full_marks === true
-        }, styleFeatures(answerText));
-        send(label, features);
+          hint_events: opts.hint_events || 0
+        }, styleFeatures(answerText)));
+        var signed = owner;
+        cancel();
+        if (!send(label, features, signed)) return null;
         return features;
       },
       _counts: function () {
+        if (!current()) return inactive._counts();
         return { paste_chars: pasteChars, paste_events: pasteEvents, edit_events: editEvents };
       }
     };

@@ -36,8 +36,18 @@ rejected with 422, not stripped (`ai_suspicion.py` is the allowlist):
 | `duration_s`, `idle_before_input_s` | open→submit seconds; idle before first input |
 | `markdown_markers`, `structured_lines`, `ai_phrase_hits` | style-marker counts from the answer text, counted locally |
 | `edit_events`, `run_events`, `hint_events` | process counters |
-| `first_try_full_marks` | boolean from the marking surface |
-| `label` | short topic label, tight charset (e.g. `Arrays · Trace`) |
+| `label` | one of the fixed surface labels below |
+
+The only accepted labels are `Arrays · Trace`, `Arrays`, `Loops`, `Daily practice`,
+`Chapter practice`, `Homework`, `Paper practice` and `Programming`. The browser
+uses a fixed same-origin endpoint and checks the session at attachment and
+before sending. Turning collection off discards unfinished counts. A new
+session requires a new attachment.
+
+The server ignores client claims about full marks and sudden changes in
+attainment. Both signals require separate server-side evidence. The global
+switches alone do not record consent. Keep the collector disconnected until
+the school has reviewed collection, retention and individual withdrawal.
 
 Never collected: answer text, keystroke content, question content,
 names, free text, device/session identifiers, timestamps finer than a

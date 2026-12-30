@@ -47,7 +47,8 @@ window.Insights=(()=>{
   const flag=(p,state,str)=>node(p,'span','ix-tag '+state,str);
   function mount(isTeacher){
     teacher=isTeacher;
-    if(!teacher||page)return;
+    if(!teacher){hide();return;}
+    if(page)return;
     const nav=el('staff-nav');
     link=btn(nav,'Class insights',open,'','report-analytics');link.id='insights-link';
     nav.insertBefore(link,el('class-link'));
@@ -90,15 +91,15 @@ window.Insights=(()=>{
     previous='';report=null;assignments=[];impact=null;
     transferRequest++;transferData=null;transferError=false;
     queueRequest++;queueData=null;queueError=false;queueLoading=false;
-    chatRequest++;chatData=null;chatError=false;chatLoading=false;
+    resetChat();
     body.replaceChildren();el('ix-stats').replaceChildren();el('ix-new').disabled=true;
   }
   function open(section){
     if(!teacher||!page||leaving||el('navigator').inert)return;
+    const clearHints=section==='chat'||tab==='chat';
     if(section==='transfer'||section==='daily'||section==='verification'||section==='chat'){
       clearBrief();showTopics=false;transferRequest++;queueRequest++;
       queueData=null;queueError=false;queueLoading=false;
-      chatRequest++;chatData=null;chatError=false;chatLoading=false;
       tab=section;topicKey='';filter='';learner='';limit=12;page.scrollTop=0;
     }
     window.Materials?.hide();window.Community?.hide();
@@ -106,7 +107,10 @@ window.Insights=(()=>{
     document.querySelectorAll('.top-links button').forEach(b=>b.removeAttribute('aria-current'));
     link.setAttribute('aria-current','page');page.hidden=false;
     rememberSection();
-    if(!report&&!briefing()){body.replaceChildren();node(body,'p','ix-sub','Loading class records…');}
+    if(clearHints){
+      resetChat();el('ix-stats').replaceChildren();el('ix-stats').hidden=true;
+    }
+    if((!report||clearHints)&&!briefing()){body.replaceChildren();node(body,'p','ix-sub','Loading class records…');}
     load();
   }
   async function load(soft=false){
@@ -115,13 +119,19 @@ window.Insights=(()=>{
     if(briefing())return loadBrief(run);
     if(soft&&tab==='transfer'&&report)loadTransfer();
     if(soft&&tab==='verification'&&report)loadQueue();
-    if(soft&&tab==='chat'&&report)loadChat();
     try{
       const [d,f,s]=await Promise.all(['diagnostics','followups','peer-progress'].map(x=>api('/v1/teacher/'+x)));
       if(run!==sequence||leaving||page.hidden||dialog.open)return;
-      const sign=JSON.stringify([d,f,s]);if(soft&&sign===previous)return;
+      const sign=JSON.stringify([d,f,s]);
+      if(soft&&sign===previous){
+        if(tab==='chat')loadChat();
+        return;
+      }
       const first=!report;
       const scroll=page.scrollTop;
+      // A view code can refer to a different student after a roster change.
+      // Never re-label hints from the previous diagnostic snapshot.
+      if(tab==='chat')resetChat();
       report=d;assignments=f.items;impact=s;
       if(learner&&!d.members.some(m=>m.view===learner))learner='';
       if(first&&!d[tab]?.length&&tab==='tracking')tab=['questions','history','daily'].find(k=>d[k].length)||'tasks';
@@ -130,9 +140,10 @@ window.Insights=(()=>{
       draw();if(soft)page.scrollTop=scroll;
       if(tab==='transfer'&&(first||!soft))loadTransfer();
       if(tab==='verification'&&(first||!soft))loadQueue();
-      if(tab==='chat'&&(first||!soft))loadChat();
+      if(tab==='chat')loadChat();
     }catch(e){
       if(run!==sequence||page.hidden||leaving)return;
+      if(tab==='chat')resetChat();
       previous='';report=null;body.replaceChildren();el('ix-stats').replaceChildren();el('ix-new').disabled=true;
       node(body,'p','ix-error',failure(e));btn(body,'Retry',()=>load(),'ix-quiet','refresh');
     }
@@ -143,7 +154,7 @@ window.Insights=(()=>{
   }
   function highlight(){
     const view=briefing();
-    el('ix-stats').hidden=view;el('ix-new').hidden=view;
+    el('ix-stats').hidden=view||chatUnavailable();el('ix-new').hidden=view;
     page.classList.toggle('ix-briefing',view);
     el('ix-mobile').value=tab;
     for(const b of tabs.children){
@@ -200,7 +211,7 @@ window.Insights=(()=>{
     if(wasBrief)clearBrief();
     transferRequest++;transferData=null;transferError=false;
     queueRequest++;queueData=null;queueError=false;queueLoading=false;
-    chatRequest++;chatData=null;chatError=false;chatLoading=false;
+    resetChat();
     tab=k;showTopics=topics;topicKey='';filter='';limit=12;learner='';page.scrollTop=0;
     rememberSection();
     if(briefing())return load();
@@ -210,10 +221,9 @@ window.Insights=(()=>{
       return load();
     }
     draw();
-    if(wasBrief)load(true);
+    if(wasBrief||tab==='chat')load(true);
     else if(tab==='transfer')loadTransfer();
     else if(tab==='verification')loadQueue();
-    else if(tab==='chat')loadChat();
   }
   async function loadTransfer(){
     if(!report?.members.length)return;
@@ -324,14 +334,20 @@ window.Insights=(()=>{
       queueRows(fold,group);
     }
   }
+  function resetChat(){
+    chatRequest++;chatData=null;chatError=false;chatLoading=false;
+  }
+  const chatUnavailable=()=>tab==='chat'&&chatData?.enabled!==true;
   async function loadChat(){
-    if(!report?.members.length||chatLoading)return;
+    if(!teacher||tab!=='chat'||!report?.members.length||chatLoading)return;
     chatLoading=true;
-    const run=++chatRequest;
-    const current=()=>run===chatRequest&&tab==='chat'&&report&&!leaving&&!page.hidden&&!dialog.open;
+    const run=++chatRequest,roster=report;
+    const current=()=>run===chatRequest&&teacher&&tab==='chat'&&report===roster&&!leaving&&!page.hidden&&!dialog.open;
     try{
-      const next=await api(chatURL);
-      if(!current()||JSON.stringify(next)===JSON.stringify(chatData))return;
+      const response=await api(chatURL);
+      if(!current())return;
+      const next=chatSnapshot(response,roster.members);
+      if(JSON.stringify(next)===JSON.stringify(chatData))return;
       chatData=next;chatError=false;
     }catch{
       if(!current()||chatError)return;
@@ -344,6 +360,29 @@ window.Insights=(()=>{
   // bad payload shows less, never something invented.
   const chatLevels={low:['none','Low possibility'],medium:['mid','Medium possibility'],
     high:['risk','High possibility']};
+  // Match the report's fixed surface list. Discard every field not used by
+  // this view, including any unsolicited scores, names or answer text.
+  const chatLabels=new Set(['Arrays · Trace','Arrays','Loops','Daily practice',
+    'Chapter practice','Homework','Paper practice','Programming']);
+  const chatDay=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&
+    Number.isFinite(Date.parse(value))&&new Date(value).toISOString().slice(0,10)===value;
+  function chatSnapshot(data,members){
+    if(data?.enabled===false)return {enabled:false};
+    if(data?.enabled!==true||!Array.isArray(data.rows)||!chatDay(data.day))
+      throw Error('Unavailable hints');
+    const views=new Set(members.map(m=>m.view)),rows=[];
+    const cutoff=Date.parse(data.day)-90*86400000;
+    for(const row of data.rows){
+      if(!row||!views.has(row.view)||typeof row.level!=='string'||!Object.hasOwn(chatLevels,row.level)||
+         !chatLabels.has(row.label)||!chatDay(row.day)||row.day>data.day||Date.parse(row.day)<cutoff||
+         !Array.isArray(row.reasons_en)||!row.reasons_en.length||
+         !row.reasons_en.every(s=>typeof s==='string'&&s.trim())||typeof row.action_en!=='string')continue;
+      const {view,level,label,day,reasons_en,action_en}=row;
+      rows.push({view,level,label,day,reasons_en,action_en});
+    }
+    if(data.rows.length&&!rows.length)throw Error('Unavailable hints');
+    return {enabled:true,day:data.day,rows};
+  }
   function chatGroups(rows,members,only=''){
     const names=new Map((members||[]).map(m=>[m.view,m.name]));
     const students=new Map();
@@ -370,7 +409,7 @@ window.Insights=(()=>{
     if(!chatData){
       node(body,'p','ix-sub','Checking possibility hints…').setAttribute('role','status');return;
     }
-    if(!chatData.enabled){
+    if(chatData.enabled!==true){
       empty(body,'Not switched on. Hints stay off until the privacy review approves collection; nothing is being recorded.');
       return;
     }
@@ -403,7 +442,7 @@ window.Insights=(()=>{
     const stats=el('ix-stats');stats.replaceChildren();
     const weak=report.tracking.filter(t=>t.rows.some(x=>x.status==='Needs Review')).length;
     const pending=assignments.filter(x=>x.active).length;
-    const metrics=[[report.members.length,'school','Students',''],[weak,'bulb','Topics to review',''],
+    const metrics=chatUnavailable()?[]:[[report.members.length,'school','Students',''],[weak,'bulb','Topics to review',''],
       [report.questions.length,'clipboard-check','Questions marked',''],[pending,'clock','Open follow-ups','']];
     if(tab==='transfer'&&transferData){
       const roster=new Set(report.members.map(m=>m.view)),due=new Set(),ready=new Set();
@@ -423,12 +462,11 @@ window.Insights=(()=>{
       metrics[2]=[count(['due']),'clipboard-check','Due this week',''];
       metrics[3]=[count(['passed']),'clock','Passed independently',''];
     }
-    if(tab==='chat'&&chatData){
-      const roster=new Set(report.members.map(m=>m.view));
-      const rows=(chatData.rows||[]).filter(r=>r&&roster.has(r.view)&&Object.hasOwn(chatLevels,r.level));
+    if(tab==='chat'&&chatData?.enabled===true){
+      const rows=chatData.rows;
       metrics[1]=[new Set(rows.map(r=>r.view)).size,'bulb','Students to chat with',''];
       metrics[2]=[rows.length,'clipboard-check','Hints',''];
-      metrics[3]=[chatData.enabled?90:'—','clock','Hint expiry (days)',''];
+      metrics[3]=[90,'clock','Hint expiry (days)',''];
     }
     for(const [value,key,caption,unit] of metrics){
       const m=box(stats,'ix-stat');icon(m,key);const copy=box(m,'');
@@ -442,11 +480,13 @@ window.Insights=(()=>{
     if(tab==='tasks'){tasks();return;}
     const top=box(body,'ix-line ix-description');
     const t=box(top,'');if(tab!=='daily')node(t,'h2','',heading[tab]);node(t,'p','ix-sub',guides[tab]);
-    const select=node(top,'select','ix-select');select.setAttribute('aria-label','Filter by student');
-    select.add(new Option('All students',''));
-    for(const m of report.members)select.add(new Option(m.name,m.view));
-    select.value=learner;
-    select.onchange=()=>{learner=select.value;topicKey='';limit=12;draw();};
+    if(!chatUnavailable()){
+      const select=node(top,'select','ix-select');select.setAttribute('aria-label','Filter by student');
+      select.add(new Option('All students',''));
+      for(const m of report.members)select.add(new Option(m.name,m.view));
+      select.value=learner;
+      select.onchange=()=>{learner=select.value;topicKey='';limit=12;draw();};
+    }
     if(tab==='transfer'){transferPanel();return;}
     if(tab==='verification'){queuePanel();return;}
     if(tab==='chat'){chatPanel();return;}
