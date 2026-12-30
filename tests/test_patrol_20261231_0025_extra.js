@@ -200,7 +200,7 @@ test('daily validates reload/check payloads and review dates', () => {
   assert.match(src, /if\(!validPath\(v\)\)throw Error\('Daily unavailable'\);/);
   assert.match(src, /if\(!reply\|\|typeof reply!=='object'\|\|!validPath\(reply\.path\)\)/);
   // Malformed review dates never print Invalid Date / Step NaN.
-  assert.match(src, /if\(Number\.isNaN\(when\.getTime\(\)\)\)return 'Review soon';/);
+  assert.match(src, /if\(Number\.isNaN\(when\.getTime\(\)\)\|\|when\.toISOString\(\)\.slice\(0,10\)!==d\)return 'Review soon';/);
   assert.match(src, /Number\.isInteger\(item\.step_index\)/);
   // Prototype keys never become glyphs, source labels or paper kinds.
   assert.match(src, /Object\.hasOwn\(extra,topic\)/);

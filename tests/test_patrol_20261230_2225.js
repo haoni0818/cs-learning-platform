@@ -111,7 +111,7 @@ test('today-focus normalises tallies, level and next_on', () => {
   const src = school('today-focus.js');
   assert.match(src, /cards:tally\(t\.cards\),peers:tally\(t\.peers\)/);
   assert.match(src, /Math\.min\(earned\.length-1,count\(t\.level\)\)/);
-  assert.match(src, /typeof day==='string'&&day\.length>=10/);
+  assert.match(src, /typeof day!=='string'\|\|day\.length<10/);
   assert.match(src, /Array\.isArray\(point\.parts\)/);
 });
 

@@ -5,7 +5,9 @@ window.TodayFocus=(()=>{
   const url=t=>'/v1/student-path?'+new URLSearchParams(t?{view:'today',topic:t}:{view:'today'});
   const label=t=>window.CardStudio.label(t);
   const exam=q=>navigation.describe({id:q}).label;
-  const when=day=>typeof day==='string'&&day.length>=10&&/^\d{4}-\d{2}-\d{2}/.test(day)&&!Number.isNaN(Date.parse(day.slice(0,10)))?day.slice(5,10).replace('-','/')+' onwards':'Awaiting review';
+  const when=day=>{if(typeof day!=='string'||day.length<10||!/^\d{4}-\d{2}-\d{2}/.test(day))return 'Awaiting review';
+    const s=day.slice(0,10),d=new Date(s+'T00:00:00Z');
+    return !Number.isNaN(d.getTime())&&d.toISOString().slice(0,10)===s?s.slice(5).replace('-','/')+' onwards':'Awaiting review';};
   const earned=['Not yet passed','First pass','Next-day check','7-day review'];
   const paperNames={begin:'Start paper',history:'Redo question',retry:'Correct answer',transfer:'Next-day check',retained:'7-day review'};
   const reasons={assigned:'Assignment',set:'Personal set',history:'Past mistakes',retry:'Last attempt',due:'New question due',cards:'Cards due',

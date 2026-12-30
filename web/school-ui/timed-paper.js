@@ -295,6 +295,7 @@ window.TimedPaper=(()=>{
           scale=Math.max(1,Math.min(4,next));img.style.width=(100*scale)+'%';
           host.scrollTo(img.offsetWidth*x-host.clientWidth/2,img.offsetHeight*y-host.clientHeight/2);
           down.disabled=scale===1;up.disabled=scale===4;fit.textContent=Math.round(scale*100)+'%';
+          if(document.activeElement===document.body&&(down.disabled||up.disabled))fit.focus({preventScroll:true});
         }
         const down=tool(zoom,'Zoom out','minus',()=>resize(scale-.5));down.disabled=true;
         const fit=button(zoom,'tp-fit','100%',()=>resize(1));fit.title='Fit width';

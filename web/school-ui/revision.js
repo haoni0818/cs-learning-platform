@@ -313,6 +313,7 @@ window.Revision=(()=>{
         working=submit.disabled=false;
         input.disabled=submit.hidden;
         if(!input.disabled){input.focus();input.select();}
+        else if(!next.hidden&&document.activeElement===document.body)next.focus({preventScroll:true});
       }
     };
   }

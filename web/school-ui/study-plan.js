@@ -625,7 +625,10 @@ window.StudyPlan=(()=>{
   function progress(){
     const num=v=>Number.isFinite(v)&&v>0?Math.trunc(v):0;
     const cleanDays=(Array.isArray(week?.days)?week.days:[])
-      .filter(d=>d&&typeof d==='object'&&typeof d.day==='string'&&!Number.isNaN(Date.parse(d.day)))
+      .filter(d=>{if(!d||typeof d!=='object'||typeof d.day!=='string'||
+        !/^\d{4}-\d{2}-\d{2}$/.test(d.day))return false;
+        const t=new Date(d.day+'T00:00:00Z');
+        return !Number.isNaN(t.getTime())&&t.toISOString().slice(0,10)===d.day;})
       .map(d=>({...d,daily:num(d.daily),chapter:num(d.chapter),recall:num(d.recall),
         paper:num(d.paper),cards:num(d.cards),questions:num(d.questions),xp:num(d.xp)}));
     week={...week,days:cleanDays,week_xp:num(week?.week_xp),

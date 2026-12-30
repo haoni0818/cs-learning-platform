@@ -17,6 +17,10 @@ window.Recall=(()=>{
   function art(p){const n=node(p,'img','rc-art');n.src='/ui/recall-book.svg';n.alt='';n.width=210;n.height=156;}
   function current(id){return id===seq&&root&&root.isConnected&&!root.hidden&&!el('revision').hidden&&!leaving&&role==='student';}
   function dateLabel(d,day){
+    const real=s=>{if(typeof s!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(s))return false;
+      const t=new Date(s+'T00:00:00Z');
+      return !Number.isNaN(t.getTime())&&t.toISOString().slice(0,10)===s;};
+    if(!real(d)||!real(day))return '—';
     const diff=(Date.parse(d)-Date.parse(day))/86400000;
     if(Number.isNaN(diff))return '—';
     return diff===1?'Tomorrow':diff===0?'Today':diff===-1?'Yesterday':new Date(d).toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'});

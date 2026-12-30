@@ -82,7 +82,7 @@ window.NetworkRun=(()=>{
       pane.replaceChildren();heading(pane,true);
       const fail=box(pane,'cr-paper cr-oops');
       node(fail,'p','','Could not load this lesson. Check your connection and try again.');
-      button(fail,'cr-btn','Reload',()=>load(unit),'refresh');
+      button(fail,'cr-btn','Reload',()=>load(unit),'refresh').focus({preventScroll:true});
     }finally{if(active(id))pane.removeAttribute('aria-busy');}
   }
   // A missing bank or an older API must never prevent the next lesson.
@@ -255,10 +255,12 @@ window.NetworkRun=(()=>{
         if(err.status===409||err.status===422){
           ended=true;
           error.textContent='Your question has changed. Reopen the lesson to continue.';
-          foot.replaceChildren();button(foot,'cr-btn','View progress',()=>load(q.unit),'refresh');
+          foot.replaceChildren();
+          button(foot,'cr-btn','View progress',()=>load(q.unit),'refresh').focus({preventScroll:true});
         }else{
           error.textContent='We couldn’t confirm this answer. Retry to check whether it was saved.';
           submit.disabled=false;submit.textContent='Retry';
+          if(document.activeElement===document.body)submit.focus({preventScroll:true});
         }
       }finally{awaiting=false;}
       if(active(id))foot.scrollIntoView({block:'nearest'});

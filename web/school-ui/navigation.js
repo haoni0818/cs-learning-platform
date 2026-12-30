@@ -21,7 +21,10 @@ window.SchoolNavigation = (() => {
   const canFlag=id=>/^9618_[sw]\d{2}_[1-4][1-3]_q[1-9]\d?$/.test(id);
   const savingFlags=new Set(),failedFlags=new Set();
   let flags=null,onlyFlags=false,readingFlags=false,flagRevision=0,hasPapers=false,removedAt=null;
+  let strandedFlag=null;
   function paintFlags(){
+    if(['question-flag','flagged-only','flagged-shortcut'].includes(document.activeElement?.id))
+      strandedFlag=document.activeElement.id;
     const button=el('question-flag');
     const marked=!!flags?.has(current);
     const failed=failedFlags.has(current)||(!flags&&!readingFlags);
@@ -45,6 +48,12 @@ window.SchoolNavigation = (() => {
     const message=failed?'Could not confirm your flag. Tap the flag to retry.':
       !flags?'':marked?'Flagged for review.':'Not flagged.';
     if(note.textContent!==message)note.textContent=message;
+    if(strandedFlag&&document.activeElement===document.body){
+      const target=el(strandedFlag);
+      if(target&&!target.disabled&&!target.hidden){
+        target.focus({preventScroll:true});strandedFlag=null;
+      }
+    }
   }
   function syncFlagList(){
     // Never pick a different paper in response to a network reply, even
