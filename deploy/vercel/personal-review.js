@@ -359,7 +359,13 @@ window.PersonalReview=(()=>{
       // topic first to avoid presenting two closely related prompts.
       const match=ids.find(other=>topic(other)===topic(id));
       const programming=n=>window.GuestNetworks?.isProgramming?.(topic(n))??n>=84;
-      const replace=match??free.findLast(other=>other!==planned?.point&&programming(other)===programming(id));
+      const sameStrand=other=>other!==planned?.point&&programming(other)===programming(id);
+      let replace=match??free.findLast(sameStrand);
+      // Keep a lone exam point in G12 when a basic question in the same
+      // strand can make room instead. A review still fits without a spare.
+      const exam=n=>window.GuestNetworks?.topics?.[topic(n)-6]?.examChapter;
+      if(state.chapter===3&&exam(replace)&&!exam(id)&&ids.filter(exam).length===1)
+        replace=free.findLast(other=>sameStrand(other)&&!exam(other))??replace;
       if(!free.includes(replace)||replace===planned?.point)continue;
       if(planned?.ids.includes(replace)&&!planned.ids.includes(id)&&
         !ids.some(other=>other!==replace&&planned.ids.includes(other)))continue;
