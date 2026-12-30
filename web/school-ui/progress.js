@@ -59,6 +59,7 @@ window.SkillProgress=(()=>{
   }
   async function start(t,b){
     if(!visible()||!t.target||b.disabled)return;
+    const hadFocus=document.activeElement===b;
     b.disabled=true;
     try{
       const value=await api('/v1/transfer?activity=true');
@@ -70,7 +71,11 @@ window.SkillProgress=(()=>{
       window.StudyMap.guide(t.topic,current.target,false,true);
       await navigation.openPractice(null,current.target.question_id);
     }catch{if(visible())notice('Question unavailable. Try again later.');}
-    finally{b.disabled=false;}
+    finally{
+      b.disabled=false;
+      if(hadFocus&&document.activeElement===document.body&&b.isConnected&&visible())
+        b.focus({preventScroll:true});
+    }
   }
   const checkedName={first:'First try',retry:'Corrected',pending:'Try again',unseen:'Not started'};
   const examiner={teacher:'Teacher',ai:'AI practice',history:'Past work',memory:'Reviewed record'};

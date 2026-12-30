@@ -31,7 +31,7 @@ window.CardDrafts=(()=>{
     if(!items.length)return;
     const list=box(area,'df-list');
     for(const d of items){
-      const slot=node(list,'article','df-item');
+      const slot=node(list,'article','df-item');slot.dataset.draft=d.id;
       const info=box(slot,'df-info');
       node(info,'strong','',(typeof d.title==='string'?d.title.trim():'')||'Untitled card');
       node(info,'small','',(d.parent_id?'Revision · ':'')+window.CardStudio.label(d.topic)+' · '+(Number.isNaN(Date.parse(d.updated_at))?'—':fmt.format(new Date(d.updated_at))));
@@ -189,6 +189,7 @@ window.CardDrafts=(()=>{
       const payload={...value(),revision:newCopy?0:revision};
       if(origin)payload.parent_id=origin.id;
       const enabled=[...form.elements].filter(n=>!n.disabled);
+      const origin=form.contains(document.activeElement)?document.activeElement:null;
       enabled.forEach(n=>n.disabled=true);busy=true;exit.hidden=true;
       warn.textContent='';feedback('Saving…');
       let failure;
@@ -203,6 +204,12 @@ window.CardDrafts=(()=>{
         if(form.isConnected&&dialog.open){
           enabled.forEach(n=>n.disabled=false);update();
           if(failure)interrupted(failure);
+          // Saving disables the whole form, and a saved draft disables Save
+          // itself: land back on the origin or the next usable control.
+          if(origin&&document.activeElement===document.body){
+            const target=[origin,copy,submit,title].find(n=>n.isConnected&&!n.disabled&&!n.hidden);
+            target?.focus({preventScroll:true});
+          }
         }
       }
     }

@@ -2,7 +2,8 @@
 window.CardTrail=(()=>{
   const params={chapter:1,term:''};
   let redraw;
-  const chapter=n=>'Chapter '+n+' · '+navigation.chapterTitle(n);
+  const chapter=n=>{const title=navigation.chapterTitle(n);
+    return 'Chapter '+n+(title?' · '+title:'');};
   const label=t=>window.CardStudio.label(t);
   function add(p,tag,c='',text){
     const el=document.createElement(tag);

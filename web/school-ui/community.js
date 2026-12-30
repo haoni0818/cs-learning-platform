@@ -349,6 +349,9 @@ window.Community=(()=>{
         const signature=JSON.stringify([data,personal]);
         if(silent&&signature===last)return;
         const focus=pane.querySelector('input:focus,select:focus');
+        const draftFocus=document.activeElement?.closest?.('.df-item');
+        const draftKey=draftFocus&&pane.contains(draftFocus)?
+          {id:draftFocus.dataset.draft,cls:document.activeElement.className}:null;
         const caret=focus?.selectionStart,caretEnd=focus?.selectionEnd;
         const y=root.scrollTop;
         pane.replaceChildren();
@@ -361,6 +364,13 @@ window.Community=(()=>{
           const fresh=pane.querySelector(focus.matches('input')?'.cs-search input':'.cs-select');
           fresh.focus({preventScroll:true});
           if(caret!=null)fresh.setSelectionRange(caret,caretEnd??caret);
+        }else if(draftKey&&document.activeElement===document.body){
+          // A draft save/delete refresh replaces the shelf: return to the
+          // same draft's button, or the first remaining draft after a delete.
+          const slot=[...pane.querySelectorAll('.df-item')].find(n=>n.dataset.draft===draftKey.id);
+          const target=slot?.querySelector('button.'+draftKey.cls)||slot?.querySelector('button')||
+            pane.querySelector('.df-resume,.cs-search input');
+          target?.focus({preventScroll:true});
         }
         if(silent)root.scrollTop=y;
         last=signature;return;
@@ -1282,6 +1292,7 @@ window.Community=(()=>{
         row.classList.add('tf-vote-line');
         helpful=button(row,'',async()=>{
           if(front||saveBusy||locked||!alive())return;
+          const hadFocus=document.activeElement===helpful;
           saveBusy=true;msg.textContent='';
           save.disabled=helpful.disabled=face.disabled=true;
           helpful.textContent='Saving…';
@@ -1294,6 +1305,8 @@ window.Community=(()=>{
             saveBusy=false;updateHelpful();
             save.disabled=helpful.disabled=face.disabled=false;
             for(const b of actions.children)b.disabled=false;
+            if(hadFocus&&document.activeElement===document.body&&helpful.isConnected)
+              helpful.focus({preventScroll:true});
           }
         },'co-plain tf-helpful');
         updateHelpful();
@@ -1306,6 +1319,7 @@ window.Community=(()=>{
       }
       const save=button(row,card.saved?'Saved':'Save',async()=>{
         if(saveBusy||locked)return;
+        const hadFocus=document.activeElement===save;
         saveBusy=true;save.disabled=true;msg.textContent='';
         if(helpful)helpful.disabled=true;
         const label=save.textContent;
@@ -1320,6 +1334,8 @@ window.Community=(()=>{
           saveBusy=false;save.disabled=false;
           if(helpful)helpful.disabled=false;
           for(const b of actions.children)b.disabled=false;
+          if(hadFocus&&document.activeElement===document.body&&save.isConnected)
+            save.focus({preventScroll:true});
         }
       },'co-plain','bookmark');
       save.setAttribute('aria-pressed',card.saved);
@@ -1350,6 +1366,7 @@ window.Community=(()=>{
       submit=async known=>{
         if(front||locked||saveBusy||!alive())return;
         if(pending&&pending.known!==known){msg.textContent='Your last review was not confirmed. Choose the same option to retry.';return;}
+        const origin=actions.contains(document.activeElement)?document.activeElement:null;
         if(!pending)pending={request_id:crypto.randomUUID(),known};
         locked=true;msg.textContent='';save.disabled=face.disabled=true;
         if(helpful)helpful.disabled=true;
@@ -1371,6 +1388,10 @@ window.Community=(()=>{
         finally{
           locked=false;buttons.forEach(b=>b.disabled=false);save.disabled=face.disabled=false;
           if(helpful)helpful.disabled=false;
+          // A failed rating re-enables the same buttons; a successful one
+          // redraws and focuses the next card face, so origin is gone then.
+          if(origin&&document.activeElement===document.body&&origin.isConnected&&!origin.disabled)
+            origin.focus({preventScroll:true});
         }
       };
       function render(){

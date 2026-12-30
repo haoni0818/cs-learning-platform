@@ -79,7 +79,14 @@ window.PracticeSets=(()=>{
       if(!optional&&!item.attempted&&!row.disabled)window.Insights?.draftAction(result,id);
       node(row,'i','','ti ti-chevron-right').setAttribute('aria-hidden','true');
     }
-    if(restore)Array.from(home.querySelectorAll('button')).find(b=>b.dataset.task===restore)?.focus({preventScroll:true});
+    if(restore){
+      const buttons=Array.from(home.querySelectorAll('button'));
+      // The restored row may now be unavailable (disabled): fall back to the
+      // first usable control instead of dropping focus to the page body.
+      const target=buttons.find(b=>b.dataset.task===restore&&!b.disabled)||
+        buttons.find(b=>!b.disabled);
+      target?.focus({preventScroll:true});
+    }
   }
   function mount(parent,model){
     home=node(parent,'section','','card personal-set');

@@ -37,8 +37,17 @@ window.Insights=(()=>{
     if(glyph)b.prepend(icon(b,glyph));return b;
   }
   const label=id=>navigation.describe({id}).label;
-  const fmt=iso=>{const d=new Date(iso);return Number.isNaN(d.getTime())?'—':
-    d.toLocaleDateString('en-GB',{month:'short',day:'numeric',timeZone:'Asia/Shanghai'});};
+  const fmt=iso=>{
+    // new Date(null) is the epoch, not invalid: missing days must not
+    // render as 1 Jan, and overflow days must not roll into next month.
+    if(!iso||typeof iso==='boolean')return '—';
+    if(typeof iso==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(iso)){
+      const day=new Date(iso+'T00:00:00Z');
+      if(Number.isNaN(day.getTime())||day.toISOString().slice(0,10)!==iso)return '—';
+    }
+    const d=new Date(iso);return Number.isNaN(d.getTime())?'—':
+      d.toLocaleDateString('en-GB',{month:'short',day:'numeric',timeZone:'Asia/Shanghai'});
+  };
   const describe=(v,max)=>v==null?'—':v+' / '+max;
   const name=view=>report.members.find(x=>x.view===view)?.name||'Student';
   const failure=e=>e.status===422?'Check the question and the student list.':en(e.message);

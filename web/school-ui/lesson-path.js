@@ -12,6 +12,7 @@ window.LessonPath=(()=>{
   function btn(p,style,name,fn){
     const b=add(p,'button',style,name);b.type='button';b.onclick=fn;return b;
   }
+  const str=v=>typeof v==='string'&&v.trim()?v:'';
   function reviewCard(el,item,open){
     const correction=item.kind==='paper';
     el.dataset.kind=correction?'correction':'warmup';
@@ -42,20 +43,20 @@ window.LessonPath=(()=>{
       }
       const first=add(text,'p','lp-now');
       add(first,'span','',round.done?'Up next':'First up');
-      add(first,'strong','',item.label);
+      add(first,'strong','',str(item.label)||'Next skill');
       const main=btn(text,'sp-primary lp-play',round.done?'Continue':'Start review',()=>open(item,main));
       icon(main,'arrow-right');
       return;
     }
     icon(tag,correction?'pencil':'history');
     add(tag,'span','',correction?'Paper practice · In progress':'Daily warm-up · 1 question');
-    add(text,'h2','',item.title);
+    add(text,'h2','',str(item.title)||(correction?'Paper practice':'Daily warm-up'));
     const step=add(text,'p','lp-next');
     if(correction){
       add(step,'strong','',(Number.isInteger(item.pending)&&item.pending>0?item.pending:0)+' to correct');
     }else{
       add(step,'span','','Round '+((Number.isInteger(item.stage)&&item.stage>=0?item.stage:0)+1)+'');
-      if(item.label!==item.title)add(step,'strong','',item.label);
+      if(str(item.label)&&item.label!==item.title)add(step,'strong','',item.label);
     }
     const tip=correction?'Use your hint to finish this question.':
       item.source==='paper'?'You corrected this skill last time. Try it with new details.':'Try a new question on the same skill.';
@@ -82,10 +83,10 @@ window.LessonPath=(()=>{
       icon(tag,j.completed_today?'circle-check':'book-2');
       add(tag,'span','',network?'Chapter 2 · Communication':'Chapter 1 · Information representation');
       const final=j.unit===last;
-      add(text,'h2','',network?j.title:j.topic);
+      add(text,'h2','',str(network?j.title:j.topic)||'Next lesson');
       const step=add(text,'p','lp-next');
       add(step,'span','','Question '+((Number.isInteger(j.step)&&j.step>=0?j.step:0)+1)+'');
-      add(step,'strong','',j.skill);
+      if(str(j.skill))add(step,'strong','',j.skill);
       const reason=j.completed_today&&!j.resumed?j.completed_today+(j.completed_today===1?' set finished today.':' sets finished today.')+' Keep going when ready.':
         final&&!j.resumed?'One question per topic.':
         j.resumed?'Pick up where you left off.':
@@ -100,7 +101,9 @@ window.LessonPath=(()=>{
     const route=btn(el,'lp-overview','',overview);
     route.setAttribute('aria-label','Chapter '+chapter+' path. Passed '+total+' of '+limit+'. Current set '+(Number.isInteger(j.unit)?j.unit:1)+'');
     const heading=add(route,'span','lp-route-head');
-    add(heading,'strong','',review&&!j.finished?'Chapter '+chapter+' · '+(network?j.title:j.topic):'Chapter '+chapter+' path');
+    const headingTitle=str(network?j.title:j.topic);
+    add(heading,'strong','',review&&!j.finished&&headingTitle?
+      'Chapter '+chapter+' · '+headingTitle:'Chapter '+chapter+' path');
     const caption=add(heading,'span','',total+' / '+limit);icon(caption,'chevron-right');
     const track=add(route,'span','lp-track');
     track.setAttribute('aria-hidden','true');

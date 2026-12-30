@@ -21,7 +21,7 @@ window.SchoolNavigation = (() => {
   const canFlag=id=>/^9618_[sw]\d{2}_[1-4][1-3]_q[1-9]\d?$/.test(id);
   const savingFlags=new Set(),failedFlags=new Set();
   let flags=null,onlyFlags=false,readingFlags=false,flagRevision=0,hasPapers=false,removedAt=null;
-  let strandedFlag=null;
+  let strandedFlag=null,strandedNav=null;
   function paintFlags(){
     if(['question-flag','flagged-only','flagged-shortcut'].includes(document.activeElement?.id))
       strandedFlag=document.activeElement.id;
@@ -195,6 +195,7 @@ window.SchoolNavigation = (() => {
     return go(target,saved?.csHomework&&saved.csAssigned===false&&target===preferred?saved.csAttempt:null);
   }
   function displayPage(number) {
+    const stranded=['catalog-prev','catalog-next'].includes(document.activeElement?.id);
     const total = Math.ceil(visible.length/pageSize);
     page = Math.max(0,Math.min(number,total-1));
     elements.clear();
@@ -222,6 +223,10 @@ window.SchoolNavigation = (() => {
     el('catalog-next').disabled=page>=total-1;
     el('catalog-page').textContent='Page '+(page+1)+' / '+total+'';
     update();
+    if(stranded&&document.activeElement===document.body){
+      const target=['catalog-next','catalog-prev'].map(id=>el(id)).find(n=>!n.disabled);
+      (target||el('search-questions')).focus({preventScroll:true});
+    }
   }
   function filter(target=current,reveal=true,previousIndex=null) {
     if(activeSet){
@@ -276,6 +281,8 @@ window.SchoolNavigation = (() => {
     return visible[(positions.get(current)??-1)+step];
   }
   function update() {
+    if(['first','more'].includes(document.activeElement?.id))
+      strandedNav=document.activeElement.id;
     paintFlags();
     const position = positions.get(current) ?? -1;
     el('position').textContent = (position>=0 ? position+1 : '–')+' / '+visible.length;
@@ -321,6 +328,13 @@ window.SchoolNavigation = (() => {
     window.FeedbackCheck.watch();
     el('jump').textContent = pane==='feedback' ? 'See feedback ↓' : 'Answer ↓';
     showJump();
+    if(strandedNav&&document.activeElement===document.body){
+      // Boundary: hand over to the opposite arrow. Busy (submitting): both
+      // arrows are disabled, so keep the marker until they re-enable.
+      const target=[strandedNav,strandedNav==='more'?'first':'more']
+        .map(id=>el(id)).find(n=>!n.disabled);
+      if(target){target.focus({preventScroll:true});strandedNav=null;}
+    }else if(strandedNav&&document.activeElement!==document.body)strandedNav=null;
   }
   function showJump() {
     el('jump').hidden = !current || !compact.matches || el('desk').hidden ||
@@ -641,7 +655,7 @@ window.SchoolNavigation = (() => {
     split();
   }
   return {readFlags,removeFlag:id=>setFlag(id,false),describe,init,setItems,render,question,showPane,mode,answerChanged,openPractice,openAttempt,openSet,journal,homeworkAttempts,
-    chapterTitle:number=>chapters[number],
+    chapterTitle:number=>chapters[number]||'',
     resume(){
       const latest=rows.find(row=>index.has(row.question_id));
       if (!latest) return openPractice(1);

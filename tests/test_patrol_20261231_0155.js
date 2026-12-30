@@ -72,7 +72,7 @@ test('homework-editor hiding the focused draft button moves focus to answer', ()
 
 test('navigation flag controls regain focus after saving', () => {
   const src = ui('navigation.js');
-  assert.match(src, /let strandedFlag=null;/);
+  assert.match(src, /let strandedFlag=null(,strandedNav=null)?;/);
   assert.match(src, /strandedFlag=document\.activeElement\.id;/);
   assert.match(src, /if\(target&&!target\.disabled&&!target\.hidden\)\{\s*\n\s*target\.focus\(\{preventScroll:true\}\);strandedFlag=null;/);
 });
