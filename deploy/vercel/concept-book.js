@@ -244,7 +244,8 @@ window.ConceptBook=(()=>{
       const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
       let node;
       while((node=walker.nextNode())){
-        if(!approved(node))continue;
+        // Choices can be saved by hand, but a saved term must never single out an option.
+        if(!approved(node)||node.parentElement.closest('.network-text,.case-choice-text'))continue;
         for(const m of node.data.matchAll(pattern)){
           const range=new Range();
           range.setStart(node,m.index);range.setEnd(node,m.index+m[0].length);
