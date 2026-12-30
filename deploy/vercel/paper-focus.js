@@ -15,6 +15,28 @@ window.PaperFocus=(()=>{
   // Keep G11 teacher choices limited to the original Chapter 1 skills.
   const reviewable=id=>skill(id)||(id>=84&&id<96&&window.GuestRecall?.networks?.skills.includes(id));
   const name=id=>skill(id)?groups[Math.floor(id/4)].skills[id%4]:'';
+  // Each row identifies the operation on the printed paper, its first
+  // stable variant index and an optional separate step-by-step example.
+  // Use the question ID, not its position in the assigned paper.
+  const operations=new Map([
+    ['9618_w22_13_q9/2',[0,'8-bit binary to hex',1]],
+    ['9618_w23_12_q3/5',[16,'Write 12-bit two’s complement']],
+    ['9618_w23_12_q3/3',[16,'BCD to denary',2]],
+    ['9618_s25_12_q2/1',[16,'Write unsigned 12-bit binary',3]],
+    ['9618_s25_12_q2/6',[0,'Read signed 8-bit values']],
+    ['9618_s22_11_q1/5',[0,'Write 8-bit two’s complement',4]],
+    ['9618_s26_13_q6/6',[16,'Read positive 12-bit values',6]],
+    ['9618_w25_11_q1/2',[16,'12-bit binary to hex']],
+    ['9618_w25_11_q1/3',[20,'Denary to 12-bit BCD']],
+    ['9618_w25_11_q1/6',[20,'Read negative 12-bit values',7]]
+  ]);
+  const operation=(paper,id)=>typeof paper==='string'&&skill(id)?operations.get(paper+'/'+id):undefined;
+  const label=(paper,id)=>operation(paper,id)?.[1]??name(id);
+  const walkthrough=(paper,id)=>operation(paper,id)?.[2];
+  function matches(paper,id,index){
+    const row=operation(paper,id);
+    return !row||window.GuestRecall.sameOperation(id,row[0],index);
+  }
   // Week 1, indexed by the printed question and part, never by display order.
   // Values are [marks, Daily 3 skill]. A missing second value means the
   // exercise bank cannot test that task directly (e.g. describing BCD uses).
@@ -87,7 +109,7 @@ window.PaperFocus=(()=>{
         (row.hintUsed!==undefined&&typeof row.hintUsed!=='boolean')||
         (row.scheduled!==undefined&&typeof row.scheduled!=='boolean'))return false;
     const id=row.id;
-    if(skill(id))return row.index<(id===0||id===16?9:16);
+    if(skill(id))return row.index<window.GuestRecall.size(id);
     if(window.GuestRecall?.networks?.skills.includes(id))return row.index<4;
     const extra=window.GuestTransfer?.items;
     return typeof id==='string'&&extra&&Object.hasOwn(extra,id)&&row.index<extra[id].length;
@@ -100,7 +122,7 @@ window.PaperFocus=(()=>{
 
   // A check-in has a Shanghai date, not a time. A round on the day marks
   // were returned might precede the feedback. Only later dates qualify.
-  function recall(state,id,returnedDay,today){
+  function recall(state,id,returnedDay,today,paper){
     if(!reviewable(id)||!validDay(returnedDay)||!validDay(today)||today<returnedDay||
         !Array.isArray(state?.days)||!state.logs||typeof state.logs!=='object'||Array.isArray(state.logs))return null;
     const seen=new Set(),independent=new Set();
@@ -114,7 +136,7 @@ window.PaperFocus=(()=>{
         result=null;count=0;independent.clear();seen.clear();
         continue;
       }
-      const row=rows.find(r=>r.id===id);
+      const row=rows.find(r=>r.id===id&&matches(paper,id,r.index));
       if(!row)continue;
       const fresh=seen.size>0&&!seen.has(row.index);
       seen.add(row.index);
@@ -133,17 +155,18 @@ window.PaperFocus=(()=>{
   }
 
   // Keep a one-day cooldown even for a round on the return date.
-  function lastAttempt(state,id,today,returnedDay){
+  function lastAttempt(state,id,today,returnedDay,paper){
     for(let d=today-1;d>=returnedDay;d--){
       const rows=state.logs?.[d];
       if(!state.days?.includes(d)||!complete(rows))continue;
       const row=rows.find(r=>r.id===id);
       if(!row)continue;
       if(d===today-1)return null;
+      if(!matches(paper,id,row.index))continue;
       if(d>returnedDay&&row.correct&&row.hintUsed===false){
         // Leave two full days before a second independent check. Retire it
         // once the learner succeeds on different examples on separate days.
-        const report=recall(state,id,returnedDay,today);
+        const report=recall(state,id,returnedDay,today,paper);
         if(today-d<3||report?.status!=='independent')return null;
       }
       return d;
@@ -151,7 +174,7 @@ window.PaperFocus=(()=>{
     return -1;
   }
 
-  function choose(status,state,today,ids,due=[],blocked=new Set()){
+  function target(status,state,today,ids,due=[],blocked=new Set()){
     const {version,returnedDay,gaps}=status||{};
     if(!Number.isInteger(version)||version<1||version>10||!Number.isSafeInteger(returnedDay)||returnedDay<0||
         !Number.isSafeInteger(today)||today<returnedDay||today-returnedDay>6||
@@ -159,28 +182,32 @@ window.PaperFocus=(()=>{
         state.days?.includes(today)||state.sessions?.daily?.day===today||
         !Array.isArray(ids)||ids.length!==3||new Set(ids).size!==3)return null;
     // Use only skills on returned losses. A draft never changes a live round.
-    const assigned=new Set();
+    const assigned=new Map();
     for(const gap of gaps){
       if(!Number.isInteger(gap?.mark)||!Number.isInteger(gap.max)||gap.mark<0||gap.mark>=gap.max)continue;
       // A pre-existing return may have no link. Only use deductions that
       // its score alone proves, without fetching comments or changing history.
       const target=Object.hasOwn(gap,'skill')?gap.skill:recommend(gap.id,gap.mark,gap.max);
-      if(skill(target))assigned.add(target);
+      if(skill(target)){
+        const key=target+'/'+(operation(gap.id,target)?.[0]??'any');
+        if(!assigned.has(key))assigned.set(key,{id:target,paper:gap.id});
+      }
     }
-    const order=[...assigned],canInsert=slot(state,ids,due,blocked)>=0;
+    const order=[...assigned.values()],canInsert=slot(state,ids,due,blocked)>=0;
     let next=null,oldest=today;
     for(let i=0;i<order.length;i++){
-      const id=order[(today-returnedDay+i)%order.length];
+      const candidate=order[(today-returnedDay+i)%order.length],{id,paper}=candidate;
       if(!free(id,state,due,blocked))continue;
-      const last=lastAttempt(state,id,today,returnedDay);
+      const last=lastAttempt(state,id,today,returnedDay,paper);
       if(last===null)continue;
       // A natural match needs no substitution, even with two scheduled reviews.
-      if(ids.includes(id))return id;
-      if(canInsert&&last<oldest){next=id;oldest=last;}
+      if(ids.includes(id))return candidate;
+      if(canInsert&&last<oldest){next=candidate;oldest=last;}
     }
     return next;
   }
-  function example(state,id,today,count){
+  const choose=(...args)=>target(...args)?.id??null;
+  function example(state,id,today,count,paper){
     const first=window.GuestRecall.pick(state,id,today,count);
     if(!reviewable(id)||!Number.isInteger(first))return first;
     const seen=new Set([state.recent?.[id]]);
@@ -188,11 +215,14 @@ window.PaperFocus=(()=>{
       const rows=state.logs?.[d];
       if(complete(rows))seen.add(rows.find(r=>r.id===id)?.index);
     }
+    let fallback;
     for(let step=0;step<count;step++){
       const index=(first+step)%count;
+      if(!matches(paper,id,index))continue;
+      if(index!==state.recent?.[id])fallback??=index;
       if(!seen.has(index))return index;
     }
-    return first;
+    return operation(paper,id)?fallback??null:first;
   }
-  return Object.freeze({groups,name,recommend,choose,slot,recall,example,complete});
+  return Object.freeze({groups,name,label,walkthrough,matches,recommend,choose,target,slot,recall,example,complete});
 })();

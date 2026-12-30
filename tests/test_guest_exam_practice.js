@@ -120,7 +120,8 @@ test('the authored bank, warm-ups and follow-ups preserve all operands, source p
   for(const q of items){
     const stem=exam.stem(q.prompt);
     assert.match(stem,/\b(?:Give|Calculate|Convert|Identify|State)\b/,q.prompt);
-    const numbers=s=>(s.replace(/\b8421\b/g,'').match(/\d+/g)||[]).sort();
+    const numbers=s=>(s.replace(/\b8421\b/g,'').replace(/\b([01]{4}) ([01]{4}) ([01]{4})\b/g,'$1$2$3')
+      .match(/\d+/g)||[]).sort();
     assert.deepEqual(numbers(stem),numbers(q.prompt),q.prompt);
   }
   const extra=[...window.WeekOne.items,...window.Warmup.items.flat(),...Object.values(window.GuestTransfer.items).flat()];
@@ -134,7 +135,15 @@ test('the authored bank, warm-ups and follow-ups preserve all operands, source p
       assert.match(result,/\n[01]{8}(?:[01]{4})?$/);
     }
   }
-  for(const q of bank[1].skills[2].items)assert.match(exam.stem(q.prompt),/register.*\n[01]{8}\nConvert/);
+  const signed=bank[1].skills[2].items;
+  assert.equal(signed.length,24);
+  for(const q of signed.slice(0,16))assert.match(exam.stem(q.prompt),/register.*\n[01]{8}\nConvert/);
+  for(const q of signed.slice(16))assert.match(exam.stem(q.prompt),/12-bit two’s complement integer into denary\.\n[01]{12}$/);
+  for(const q of bank[1].skills[1].items.slice(16))assert.match(exam.stem(q.prompt),/12-bit two’s complement.*−\d+\.$/);
+  for(const q of bank[0].skills[2].items.slice(16))assert.match(exam.stem(q.prompt),/12-bit.*three digits\.\n[01]{12}$/);
+  const bcd=bank[0].skills[3].items;
+  for(const q of bcd.slice(16,20))assert.match(exam.stem(q.prompt),/BCD.*into denary\.\n[01]{12}$/);
+  for(const q of bcd.slice(20))assert.match(exam.stem(q.prompt),/denary number \d{3} into 12-bit Binary Coded Decimal/);
   for(const q of bank[2].skills[0].items)assert.match(q.answer,/^[01]{7}$/);
   const week=window.WeekOne.items.map(q=>exam.stem(q.prompt));
   assert.match(week[2],/\n100001100101$/);

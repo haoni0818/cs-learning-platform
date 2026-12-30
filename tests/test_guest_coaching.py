@@ -28,7 +28,9 @@ class GuestCoaching(unittest.TestCase):
                 total += 1
                 covered += bool(row)
                 pairs += len(row)
-        self.assertEqual((total, covered, pairs), (370, 369, 1042))
+        old = [row for skill in data["matches"] for row in skill[:16]]
+        self.assertEqual((len(old), sum(map(bool, old)), sum(map(len, old))), (370, 369, 1042))
+        self.assertEqual((total, covered, pairs), (398, 389, 1082))
         self.assertEqual(set(data["guides"]), used)
         for code, guide in data["guides"].items():
             self.assertEqual(set(guide), {"title", "tip", "prompt", "options", "key", "why"})
@@ -40,6 +42,22 @@ class GuestCoaching(unittest.TestCase):
         item = next(q for q in _examples(TOPICS[0][0], 3) if q.answer == "01010011")
         self.assertEqual(dict(item._mistakes), {"whole_bcd": "00110101", "swapped_bcd": "00110101"})
         self.assertEqual(_matches(item), {})
+
+    def test_twelve_bit_checks_do_not_reuse_incompatible_byte_diagnoses(self):
+        matches = coaching()["matches"]
+        for row in matches[3][16:20] + matches[6][16:20]:
+            self.assertEqual(row, {})  # decoding BCD and reading a positive value
+        for row in matches[2][16:]:
+            self.assertEqual(set(row.values()), {"swapped_nibbles", "reversed_hex"})
+        for row in matches[3][20:]:
+            self.assertIn("whole_bcd", row.values())
+        self.assertNotIn("swapped_bcd", matches[3][23].values())  # 700 ends in two identical groups
+        for row in matches[6][20:]:
+            self.assertEqual(set(row.values()), {"unsigned_register", "sign_only"})
+        for row in matches[5][16:]:
+            self.assertEqual(set(row.values()), {"missing_one", "sign_magnitude", "positive_bits"})
+        # Reversing this pattern produces the correct answer again.
+        self.assertNotIn("reverse_byte", matches[1][17].values())
 
     def test_collisions_are_checked_after_canonicalisation(self):
         item = daily_items.Item("", "%", "", "", "25", _mistakes=(

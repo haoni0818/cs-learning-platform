@@ -63,3 +63,22 @@ window.RepairBits=Object.freeze([
     why:'Two bytes hold only 16 bits. The remaining 5 bits need a third byte, with 3 bits left for padding.'
   }
 ].map(item=>Object.freeze({...item,options:Object.freeze(item.options)})));
+
+// A quick check should repeat the operation, not the answer. Keys combine
+// a skill with the first index of a four-question 12-bit group.
+window.RepairRegisters=Object.freeze(Object.fromEntries([
+  ['1/16','Which unsigned 12-bit pattern represents denary 257?',
+    ['0001 0000 0001','0000 1000 0001'],0,'257 = 256 + 1. Set just those positions and keep the full width.'],
+  ['2/16','Convert the unsigned binary integer 0000 1011 0101 to three hexadecimal digits.',
+    ['0B5','05B'],0,'The groups give 0, B and 5, in that order. Keep the first digit.'],
+  ['3/16','Convert the 8421 BCD value 0010 0000 0101 into denary.',
+    ['25','205'],1,'Each four-bit group gives one digit. The middle group gives the tens digit 0.'],
+  ['3/20','Which 12-bit pattern represents denary 302 in 8421 BCD?',
+    ['0001 0010 1110','0011 0000 0010'],1,'Write 3, 0 and 2 in separate groups of four bits. Keep the group for 0.'],
+  ['5/16','Which 12-bit two’s complement integer represents −16?',
+    ['1111 1111 0000','1111 1110 1111'],0,'Invert 0000 0001 0000 to get 1111 1110 1111, then add 1.'],
+  ['6/16','Convert the 12-bit two’s complement integer 0001 0000 0010 into denary.',
+    ['258','−258'],0,'The sign bit is 0. The set bits contribute 256 + 2.'],
+  ['6/20','Convert the 12-bit two’s complement integer 1111 1111 1010 into denary.',
+    ['−5','−6'],1,'Invert to get 0000 0000 0101 and add 1. The magnitude is 6 and the sign bit is 1.']
+].map(([id,prompt,options,key,why])=>[id,Object.freeze({prompt,options:Object.freeze(options),key,why})])));

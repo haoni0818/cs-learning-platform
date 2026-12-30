@@ -1343,7 +1343,7 @@ window.PaperPack=(()=>{
       if(partial&&typeof practise==='function'){
         // Keep focus on the trigger so the practice dialog can restore it.
         let pending=false;
-        const label=window.PaperFocus?.name(skill);
+        const label=window.PaperFocus?.label(item.id,skill);
         const related=button(panel,'pp-link pp-practise',label?'Practise · '+label:'Try a related question',async()=>{
           if(pending||!related.isConnected||(dirty&&!save(current)))return;
           pending=true;error.textContent='';
@@ -1399,7 +1399,7 @@ window.PaperPack=(()=>{
         const row=button(list,'pp-breakdown-row','',()=>markedQuestion(marked.version,i));
         add(row,'strong','','Q'+(i+1));
         add(row,'span','',mark===q.marks?'Full marks':path.edited.includes(i)?'Draft edited':
-          (window.PaperFocus?.name(skill)||'To review'));
+          (window.PaperFocus?.label(q.id,skill)||'To review'));
         add(row,'strong','',mark+' / '+q.marks);
       });
     }

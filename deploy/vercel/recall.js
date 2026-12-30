@@ -45,7 +45,15 @@
   const networks = () => banks.get(root.GuestNetworks?.topics?.length) ?? null;
   const skillIds = () => firstSkills.concat(networks()?.skills ?? []);
   const skill = id => natural(id) && (id<24 || networks()?.skills.includes(id));
-  const size = id => id>=24 ? (root.GuestNetworks?.variantCount?.(id)??4) : id===0 || id===16 ? 9 : 16;
+  // New number exercises are appended. The first 16 indices retain their
+  // original meaning in saved questions, drafts and dated attempts.
+  const size = id => id>=24 ? (root.GuestNetworks?.variantCount?.(id)??4) :
+    id===0 || id===16 ? 9 : id===3||id===6 ? 24 : [1,2,5].includes(id) ? 20 : 16;
+  function sameOperation(id,source,index){
+    if(id>=24||size(id)<=16)return true;
+    return source<16?index<16:Math.floor(source/4)===Math.floor(index/4);
+  }
+  const poolSize=(id,source)=>id>=24||size(id)<=16?size(id):source<16?16:4;
   const variant = (id,index) => natural(index) && index<size(id);
   const map = value => value !== null && typeof value === 'object' && !Array.isArray(value);
   const verified = row => natural(row?.independent) && row.independent <= row.stage ? row.independent : undefined;
@@ -65,8 +73,9 @@
   // only the last review and the original miss, which is never a new test.
   function rotation(id, row) {
     if (!skill(id) || !map(row) || !variant(id,row.lastItem) || !variant(id,row.sourceItem)) return [];
-    const list = Array.isArray(row.used) && row.used.length < size(id) ? row.used : [];
-    const used = new Set(list.filter(i=>variant(id,i) && i!==row.sourceItem && i!==row.lastItem));
+    const list = Array.isArray(row.used) && row.used.length < poolSize(id,row.sourceItem) ? row.used : [];
+    const used = new Set(list.filter(i=>variant(id,i) && sameOperation(id,row.sourceItem,i) &&
+      i!==row.sourceItem && i!==row.lastItem));
     if (row.lastItem!==row.sourceItem) used.add(row.lastItem);
     return [...used];
   }
@@ -81,7 +90,8 @@
     if (prior && prior.day > day) return false;
     if (scheduled) {
       // Includes duplicate submissions and a paused review superseded by a new miss.
-      if (!prior || prior.due === null || prior.due > day || inHoliday(day)) return false;
+      if (!prior || prior.due === null || prior.due > day || inHoliday(day) ||
+          !sameOperation(id,prior.sourceItem,itemIndex)) return false;
     } else if (correct) {
       return false;
     }
@@ -176,6 +186,10 @@
     const row = entry(state, id);
     const tries = state?.tries?.[id];
     let choices = Array.from({length:count},(_,i)=>i);
+    // A missed BCD decoding task must be checked by decoding again. The
+    // same distinction applies to signed registers of different widths.
+    if(row&&row.due!==null&&count===size(id))
+      choices=choices.filter(i=>sameOperation(id,row.sourceItem,i));
     // A three-item skill needs the original miss for the last independent
     // pass. Only revisit it once both alternative applications have passed.
     if(row&&count===3&&size(id)===count&&row.sourceItem!==row.lastItem){
@@ -189,7 +203,7 @@
     }
     // Rotation tracks the full skill bank. Try all eligible variants once
     // before reusing the oldest, including after a hint or a failed review.
-    if (row && count===size(id)) {
+    if (row && (count===size(id) || (count===16&&row.sourceItem<16))) {
       const used = rotation(id, row);
       const fresh = choices.filter(i=>!used.includes(i));
       if (!fresh.length) return used.find(i=>choices.includes(i));
@@ -276,7 +290,7 @@
     return rows;
   }
 
-  root.GuestRecall = Object.freeze({record, queue, pick, remember, book, rotation, inHoliday,recalledLater,resolvedCheck,
+  root.GuestRecall = Object.freeze({record, queue, pick, remember, book, rotation,size,sameOperation,inHoliday,recalledLater,resolvedCheck,
     variant:(id,index)=>!!skill(id)&&variant(id,index),
     dueFor:(day,stage,assisted)=>stage>=intervals.length?null:assisted===true?deferHoliday(day+1):nextWeekDue(day),
     legacyDueFor:(day,stage,assisted)=>stage>=intervals.length?null:day+(assisted===true?1:intervals[stage]),

@@ -60,6 +60,51 @@ test('no guesses from an ambiguous total, unrelated task, stale submark or wrong
   ])assert.equal(plan.recommend('9618_'+id,mark,max,text),undefined,id);
 });
 
+test('printed conversions keep their direction, digit count and sign across Daily and later reviews',()=>{
+  const r=window.GuestRecall;
+  for(const [paper,id,start,end] of [
+    ['w22_13_q9',2,0,16],['w23_12_q3',5,16,20],['w23_12_q3',3,16,20],
+    ['s25_12_q2',1,16,20],['s25_12_q2',6,0,16],['s22_11_q1',5,0,16],
+    ['s26_13_q6',6,16,20],['w25_11_q1',2,16,20],['w25_11_q1',3,20,24],['w25_11_q1',6,20,24]
+  ]){
+    const source='9618_'+paper;
+    const index=plan.example({},id,103,r.size(id),source);
+    assert.ok(index>=start&&index<end,source);
+    assert.ok(plan.label(source,id));
+    const state={};
+    assert.ok(r.record(state,id,index,103,false));
+    const seen=new Set([index]);
+    for(let i=0;i<3;i++){
+      const due=state.reviews[id].due;
+      const next=r.pick(state,id,due,r.size(id));
+      assert.ok(next>=start&&next<end&&!seen.has(next),source);
+      assert.ok(r.record(state,id,next,due,true,true,false));
+      seen.add(next);
+    }
+    assert.equal(state.reviews[id].due,null);
+    assert.deepEqual(Array.from(clean.copy(state).reviews[id].used),Array.from(seen).slice(1));
+  }
+});
+test('an independent BCD encoding does not retire a decoding gap, and vice versa',()=>{
+  const decode='9618_w23_12_q3',encode='9618_w25_11_q1';
+  const s={days:[101,102],logs:{101:[{total:1,id:3,index:20,correct:true,hintUsed:false}],
+    102:[{total:1,id:3,index:22,correct:true,hintUsed:false}]}};
+  const saved=clean.copy(s);
+  assert.equal(plan.recall(saved,3,100,104,decode).status,'none');
+  assert.equal(plan.recall(saved,3,100,104,encode).status,'retained');
+  const status={version:2,returnedDay:100,gaps:[
+    {id:encode,skill:3,mark:6,max:7},{id:decode,skill:3,mark:5,max:6}]};
+  assert.equal(plan.target(status,saved,104,mix).paper,decode);
+  assert.equal(plan.walkthrough(decode,3),2);
+  assert.equal(plan.walkthrough(encode,3),undefined);
+  assert.equal(plan.walkthrough(decode,5),undefined);
+  assert.equal(plan.walkthrough('9618_s26_13_q6',6),6);
+  assert.equal(plan.walkthrough('9618_w25_11_q1',6),7);
+  const wrong={};
+  window.GuestRecall.record(wrong,3,17,101,false);
+  assert.equal(window.GuestRecall.record(wrong,3,20,wrong.reviews[3].due,true,true,false),false);
+  assert.equal(wrong.reviews[3].stage,0);
+});
 test('older returns without a skill use only provable losses, without modifying past records',()=>{
   const gap={id:'9618_s24_13_q1',mark:3,max:9};
   const status={version:1,returnedDay:100,gaps:[gap]};

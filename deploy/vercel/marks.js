@@ -17,7 +17,7 @@ window.StudyMarks = (() => {
         networks?.cards.includes(id))) {
       return {kind,id};
     }
-    if (kind === 'practice' && ((valid(id,24) && valid(index,id === 0 || id === 16 ? 9 : 16)) ||
+    if (kind === 'practice' && ((valid(id,24) && valid(index,window.GuestRecall?.size?.(id)??(id===0||id===16?9:16))) ||
         (networks?.skills.includes(id) && valid(index,4)))) {
       return {kind,id,index};
     }

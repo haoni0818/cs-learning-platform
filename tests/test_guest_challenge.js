@@ -12,7 +12,7 @@ const base = 'https://haoni0818.github.io/cs-learning-platform/';
 function bank() {
   return Array.from({length:6},(_,t)=>({skills:Array.from({length:4},(_,i)=>{
     const skill = t*4+i;
-    const items = Array.from({length:[0,16].includes(skill)?9:16},(_,j)=>({
+    const items = Array.from({length:{0:9,1:20,2:20,3:24,5:20,6:24,16:9}[skill]??16},(_,j)=>({
       prompt:'Question '+skill+'.'+j,hint:'First suggestion',answer:'solution',explanation:'Reason'
     }));
     return {name:'Skill '+skill,items};
@@ -44,8 +44,25 @@ test('both hint choices round-trip all public skill and item positions without s
       }
     });
   }
-  assert.equal(count,740);
-  assert.equal(hints.size,24);
+  assert.equal(count,796);
+  assert.equal(hints.size,31);
+});
+
+test('alternative hints match conversion direction, width and sign for appended questions',()=>{
+  const topics=bank();
+  const hint=(skill,index)=>get(topics,skill,index,1).hint;
+  assert.match(hint(1,15),/eight bits/);
+  assert.match(hint(3,15),/byte/);
+  assert.match(hint(6,15),/256/);
+  for(let i=16;i<20;i++){
+    assert.match(hint(1,i),/12 bits/);
+    assert.match(hint(2,i),/three groups/);
+    assert.match(hint(3,i),/12 bits.*one denary digit/);
+    assert.match(hint(3,i+4),/12 bits.*per decimal digit/);
+    assert.match(hint(5,i),/12 bits/);
+    assert.match(hint(6,i),/leading 0.*12-bit/);
+    assert.match(hint(6,i+4),/12 bits.*leading 1.*4096/);
+  }
 });
 
 test('only canonical fragments select an existing question and one of the two hints',()=>{
@@ -57,7 +74,8 @@ test('only canonical fragments select an existing question and one of the two hi
     assert.equal(parse(topics,hash),null);
   }
   for (const [skill,index,style] of [['1',1,0],[3,0,true],[null,2,1],[8,5,'1'],[8,5.1,0],
-    [20,-1,0],[24,1,0],[16,9,1],[0,0,2],[0,'0?profile=private',1],[0,0,NaN]]) {
+    [20,-1,0],[24,1,0],[16,9,1],[0,0,2],[0,'0?profile=private',1],[0,0,NaN],
+    [1,20,0],[2,20,0],[3,24,1],[5,20,0],[6,24,1]]) {
     assert.equal(get(topics,skill,index,style),null);
     assert.equal(url({skill,index,style}),null);
   }

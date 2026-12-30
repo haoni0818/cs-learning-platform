@@ -15,7 +15,8 @@ window.CleanProfile = (() => {
   const firstCards = cardSizes.flatMap((n,i)=>Array.from({length:n},(_,j)=>10*i+j));
   const card = id => firstCards.includes(id) || window.GuestRecall?.networks?.cards.includes(id);
   const skill = id => int(id,24) || window.GuestRecall?.networks?.skills.includes(id);
-  const size = id => skill(id) ? (id>=24 ? (window.GuestNetworks?.variantCount?.(id)??4) : id === 0 || id === 16 ? 9 : 16) : window.GuestTransfer?.items[id]?.length;
+  const size = id => skill(id) ? (window.GuestRecall?.size?.(id) ??
+    (id>=24 ? (window.GuestNetworks?.variantCount?.(id)??4) : id===0||id===16 ? 9 : 16)) : window.GuestTransfer?.items[id]?.length;
   const set = (obj,key,value) => { if (value !== undefined) obj[key] = value; };
 
   // A task may be named "constructor". Read only own data properties and
