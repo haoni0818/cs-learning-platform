@@ -103,7 +103,16 @@ window.MasteryMap=(()=>{
     }
     return finish(chapters);
   }
+  // Chapter titles match navigation.js (9618 Ch1-20).
+  const CHAPTER_NAMES=['','Information representation','Communication','Hardware',
+    'Processor fundamentals','System software','Security & privacy','Ethics & ownership',
+    'Databases','Algorithm design','Data types & structures','Programming',
+    'Software development','Data representation','Communication & Internet',
+    'Hardware & virtual machines','System software','Security','Artificial intelligence',
+    'Computational thinking','Further programming'];
   function finish(chapters){
+    for(let chapter=1;chapter<=20;chapter++)
+      if(!chapters.has(chapter))chapters.set(chapter,{chapter,nodes:[]});
     const list=[...chapters.values()].sort((a,b)=>a.chapter-b.chapter);
     const nodes=list.flatMap(c=>c.nodes);
     const counts={unseen:0,completed:0,corrected:0,independent:0,delayed:0};
@@ -112,73 +121,80 @@ window.MasteryMap=(()=>{
     return {chapters:list,nodes,counts,total:nodes.length,current};
   }
   const ORDER=['delayed','independent','corrected','completed','unseen'];
-  // One segmented bar: one segment per topic, left to right in path
-  // order, coloured by evidence state; grey = not started. Chapters
-  // are groups with a tick label underneath. No text list.
-  function bar(host,model,{add,button,onPick,onPickChapter}={}){
-    const wrap=add(host,'div','mm-bar-wrap');
-    const track=add(wrap,'div','mm-track');
-    if(!onPick){track.setAttribute('role','img');
-      track.setAttribute('aria-label',model.total+' topics: '+ORDER.filter(s=>model.counts[s])
-        .map(s=>model.counts[s]+' '+META[s].label.toLowerCase()).join(', '));}
-    const labels=add(wrap,'div','mm-chapters');
-    let seen=0;
-    for(const {chapter,nodes} of model.chapters){
-      const group=add(track,'div','mm-group');
-      group.style.flex=nodes.length+' 1 0';
-      for(const node of nodes){
-        const seg=onPick?button(group,'mm-seg mm-'+node.state,'',()=>onPick(node))
-          :add(group,'span','mm-seg mm-'+node.state);
-        seg.title='Ch '+chapter+' · '+node.name+' — '+META[node.state].label;
-        if(model.current&&node.id===model.current.id)seg.classList.add('mm-current');
-        if(onPick)seg.setAttribute('aria-label',seg.title);
-      }
-      if(chapter===1||chapter%5===0){
-        const label=onPickChapter?button(labels,'mm-chapter-label','Ch '+chapter,()=>onPickChapter(chapter))
-          :add(labels,'span','mm-chapter-label','Ch '+chapter);
-        label.style.left=(100*seen/Math.max(1,model.total))+'%';
-      }
-      seen+=nodes.length;
-    }
-    return wrap;
+  // Per-chapter summary: counts per state, proven = independent or
+  // better (the x in "x/y topics").
+  function chapterSummary(entry){
+    const counts={unseen:0,completed:0,corrected:0,independent:0,delayed:0};
+    entry.nodes.forEach(n=>counts[n.state]++);
+    return {chapter:entry.chapter,name:CHAPTER_NAMES[entry.chapter]||'',
+      total:entry.nodes.length,counts,
+      proven:counts.independent+counts.delayed};
   }
-  function legend(host,model,add){
+  // One continuous bar per chapter: colour runs are proportional to
+  // topic counts per state, no segment lines. Grey = not started.
+  function chapterBar(host,entry,{add,button,onPickChapter,current}={}){
+    const sum=chapterSummary(entry);
+    const row=add(host,'span','mm-row'+(current?' mm-row-current':''));
+    const labelText='Ch '+sum.chapter+(sum.name?' · '+sum.name:'');
+    // onPickChapter(chapter,true) probes whether that chapter view
+    // exists on this surface (school: only Ch1-2 so far).
+    const pickable=onPickChapter&&onPickChapter(sum.chapter,true)!==false;
+    const label=pickable?button(row,'mm-row-label',labelText,()=>onPickChapter(sum.chapter))
+      :add(row,'span','mm-row-label',labelText);
+    label.title=labelText;
+    const track=add(row,'span','mm-track');
+    track.setAttribute('role','img');
+    track.setAttribute('aria-label',labelText+': '+sum.proven+' of '+sum.total+
+      ' topics independent or better'+(sum.total?', '+ORDER.filter(s=>sum.counts[s])
+      .map(s=>sum.counts[s]+' '+META[s].label.toLowerCase()).join(', '):''));
+    for(const state of ORDER){
+      if(!sum.counts[state])continue;
+      const fill=add(track,'span','mm-fill mm-'+state);
+      fill.style.width=(100*sum.counts[state]/sum.total)+'%';
+      fill.title=META[state].label+' '+sum.counts[state];
+    }
+    if(!sum.total)add(track,'span','mm-fill mm-unseen').style.width='100%';
+    add(row,'span','mm-row-count',sum.proven+'/'+sum.total+' topics');
+    return row;
+  }
+  function legend(host,add){
     const row=add(host,'span','mm-legend');
     for(const state of ORDER){
       const item=add(row,'span','mm-legend-item');
       add(item,'span','mm-swatch mm-'+state);
-      add(item,'span','',META[state].label+' '+model.counts[state]);
-      item.title=META[state].label;
+      add(item,'span','',META[state].label);
     }
-    add(row,'span','mm-legend-total','of '+model.total+' topics');
     return row;
   }
   function render(host,model,{add,button,onPickChapter}={}){
     const wrap=add(host,'div','mastery-map');
     const head=add(wrap,'div','mm-head');
     add(head,'h2','','Mastery map');
-    add(head,'p','mm-summary',model.total+' topics'+
-      (model.current?' · Now: Ch '+model.current.chapter+' '+model.current.name:model.total?' · All independent or better':''));
-    const detail=add(wrap,'p','mm-detail-line');
-    detail.setAttribute('aria-live','polite');
-    const show=node=>{detail.textContent='Ch '+node.chapter+' · '+node.name+' — '+META[node.state].label+(node.note?' · '+node.note:'');};
-    bar(wrap,model,{add,button,onPick:show,onPickChapter});
-    legend(wrap,model,add);
-    wrap.append(detail);
-    if(model.current)show(model.current);
+    add(head,'p','mm-summary',model.current?
+      'Now: Ch '+model.current.chapter+' '+model.current.name:
+      model.total?'All independent or better':'No topics yet');
+    const list=add(wrap,'div','mm-list');
+    for(const entry of model.chapters)
+      chapterBar(list,entry,{add,button,onPickChapter,
+        current:model.current&&entry.chapter===model.current.chapter});
+    legend(wrap,add);
     return wrap;
   }
-  // Homepage thumbnail: the same bar, tap to open the map.
+  // Homepage thumbnail: only the current chapter's bar, so the whole
+  // syllabus never looms as one long grey total. Tap to open the map.
   function thumbnail(host,model,{add,button,onOpen}={}){
+    const chapter=model.current?model.current.chapter:20;
+    const entry=model.chapters.find(c=>c.chapter===chapter)||model.chapters[0];
     const wrap=button(host,'mm-thumb','',()=>onOpen&&onOpen());
-    add(wrap,'span','mm-thumb-title','Mastery map · '+model.total+' topics');
-    bar(wrap,model,{add});
-    legend(wrap,model,add);
-    if(model.current)add(wrap,'span','mm-thumb-note','Now: Ch '+model.current.chapter+' '+model.current.name);
-    wrap.setAttribute('aria-label','Open mastery map. '+model.total+' topics, '+
-      (model.counts.delayed+model.counts.independent)+' independent or better'+
+    add(wrap,'span','mm-thumb-title','Mastery map');
+    if(entry)chapterBar(wrap,entry,{add,current:true});
+    if(model.current)add(wrap,'span','mm-thumb-note',
+      'Now: Ch '+model.current.chapter+' '+model.current.name+' · tap for all chapters');
+    wrap.setAttribute('aria-label','Open mastery map'+(entry?
+      '. Chapter '+entry.chapter+', '+chapterSummary(entry).proven+' of '+
+      entry.nodes.length+' topics independent or better':'')+
       (model.current?'. Now: '+model.current.name:''));
     return wrap;
   }
-  return {RANK,META,medianState,guestSkill,buildGuest,buildSchool,render,thumbnail};
+  return {RANK,META,CHAPTER_NAMES,medianState,guestSkill,buildGuest,buildSchool,chapterSummary,render,thumbnail};
 })();

@@ -23,7 +23,8 @@ test('guest aggregation is conservative: passed alone is only completed',()=>{
   assert.equal(model.nodes[0].skills[0].state,'completed');
   assert.equal(model.nodes[0].state,'unseen'); // median of 3 skills
   assert.equal(model.total,3);
-  assert.equal(JSON.stringify(model.chapters.map(c=>c.chapter)),'[1,2,19]');
+  assert.equal(model.chapters.length,20); // Ch1-20 all present, empty ones grey
+  assert.equal(JSON.stringify(model.chapters.filter(c=>c.nodes.length).map(c=>c.chapter)),'[1,2,19]');
 });
 
 test('corrected, independent and delayed need their own evidence',()=>{
@@ -80,4 +81,20 @@ test('school retry is a failed check, registry adds unseen topics',()=>{
     {Binary:[{chapter:1}],Logic:[{chapter:3}]});
   assert.equal(JSON.stringify(model.nodes.map(n=>[n.name,n.state])),
     JSON.stringify([['Binary','completed'],['Logic','unseen']]));
+});
+
+test('chapter summary counts states and proven for the chapter bar',()=>{
+  const map=load();
+  const entry={chapter:1,nodes:[
+    {state:'delayed'},{state:'independent'},{state:'corrected'},
+    {state:'completed'},{state:'unseen'},{state:'unseen'}]};
+  const sum=map.chapterSummary(entry);
+  assert.equal(sum.name,'Information representation');
+  assert.equal(sum.total,6);
+  assert.equal(sum.proven,2);
+  assert.equal(JSON.stringify(sum.counts),
+    JSON.stringify({unseen:2,completed:1,corrected:1,independent:1,delayed:1}));
+  const empty=map.chapterSummary({chapter:20,nodes:[]});
+  assert.equal(empty.total,0);
+  assert.equal(empty.proven,0);
 });
