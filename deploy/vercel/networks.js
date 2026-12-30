@@ -79,6 +79,41 @@ window.GuestNetworks=((topics)=>{
        items[original+4]?.parallelOf===original)return original;
   }
   const programmingOperation=(id,index)=>id>=84?choiceOperation(id,index):undefined;
+  // Each row follows the four original prompts. Use a short title for a
+  // group of examples, never the wording of a particular correct option.
+  const operations={
+    60:['Named values','Grouping fields','Unique collections','References to records'],
+    61:['File organisation','Finding a record','Hash collisions','Finding a free slot'],
+    62:['Reading floating point','Normalising a mantissa','Range and precision','Exponent limits'],
+    64:['Mailbox synchronisation','Sending email','File transfer','Sharing file pieces'],
+    65:['Ports and applications','Routing IP packets','Local frame delivery','TCP/IP layer order'],
+    66:['Reserved capacity','Sharing a link','Packet order','Changes of route'],
+    68:['Load and store instructions','Register use','Pipeline timing','Handling interrupts'],
+    69:['One instruction stream','Independent instruction streams','Guest operating systems','Virtual machine resources'],
+    70:['Full adder outputs','JK flip-flops','Rewriting logic expressions','Karnaugh map groups'],
+    72:['Process states','Round robin','Shortest remaining time','Shortest job first'],
+    73:['Paging and segmentation','Handling page faults','Page replacement','Frequent page faults'],
+    74:['Compiler stages','Checking syntax rules','Evaluating RPN','Optimising code'],
+    76:['Sending a private message','Shared keys','Encryption terminology','Key distribution'],
+    77:['Signing a message','Verifying a signature','Certificate checks','Identity and public keys'],
+    78:['Protecting data in transit','Checking the server name','Session encryption','What TLS guarantees'],
+    80:['Edge weights','Choosing the next vertex','Updating path costs','Comparing A* estimates'],
+    81:['Learning from labels','Finding groups','Learning from rewards','Predicting a number'],
+    82:['Weighted inputs','Hidden layers','Training with errors','Using a trained network'],
+    84:['Constructor arguments','Setting instance attributes','Tracing separate objects','Tracing object references'],
+    85:['Writing a getter','Calling a getter','Double underscores in Python','Printed and returned values'],
+    86:['Setter range checks','Tracing setter calls','Validation and assignment','Testing boundary values'],
+    88:['Identifying a predicate','Counting arguments','Writing a fact','Finding a variable'],
+    89:['Facts and rules','Counting clauses','Identifying the rule head','Completing the rule body'],
+    90:['Writing a goal','Order of matches','Testing rule conditions','Repeated variables in a goal'],
+    92:['Loading a constant','Reading a memory location','Indexed addresses and offsets','Loading a table entry'],
+    93:['Tracing the index register','Tracing ACC after a comparison','Tracing stores and subtraction','Tracing memory updates'],
+    94:['Following a branch','Choosing a jump instruction','Updating a memory value','Counting instructions in a loop']
+  };
+  function choiceLabel(id,index){
+    const op=choiceOperation(id,index);
+    if(op!==undefined)return operations[id]?.[op];
+  }
   const isProgramming=i=>i>=21&&i<24||exams[i-firstExam]?.examChapter>=19;
   const course=key=>courses.find(c=>c.key===(key||1));
   const labelFor=key=>course(key)?.label;
@@ -303,5 +338,5 @@ window.GuestNetworks=((topics)=>{
     if(!right&&answer!==undefined)picked(host,item,answer,{add,terms});
     if(!right&&item.check&&!reviewOnly)window.RepairCoach.step(host,item.check,{add,button,terms});
   }
-  return Object.freeze({topics,sketches,links,skills,course,inChapter,cycle,mixG12,heading,choices,read,explain,picked,labelFor,hashFor,fromHash,roundLabel,notesChapter,examSkills,variantCount,choiceOperation,programmingOperation,isProgramming,traceKind});
+  return Object.freeze({topics,sketches,links,skills,course,inChapter,cycle,mixG12,heading,choices,read,explain,picked,labelFor,hashFor,fromHash,roundLabel,notesChapter,examSkills,variantCount,choiceOperation,choiceLabel,programmingOperation,isProgramming,traceKind});
 })(/*NETWORK_TOPICS*/[]);

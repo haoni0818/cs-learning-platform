@@ -22,10 +22,15 @@ const ids=[60,61,62,64,65,66,68,69,70,72,73,74,76,77,78,80,81,82,84,85,86,88,89,
 test('the published and parallel prompts keep distinct links with two usable hints',()=>{
   for(const id of ids){
     assert.equal(net.variantCount(id),16);
+    const labels=[0,1,2,3].map(i=>net.choiceLabel(id,i));
+    assert.equal(new Set(labels).size,4);
+    assert.ok(labels.every(s=>s&&s.trim()===s&&s.length<=36));
     for(let index=0;index<16;index++){
       assert.equal(net.choiceOperation(id,index),index%4);
+      assert.equal(net.choiceLabel(id,index),labels[index%4]);
       assert.equal(net.programmingOperation(id,index),id>=84?index%4:undefined);
       const question=peer.get(topics,id,index,0);
+      assert.ok(question.item.options.every(o=>o.toLowerCase()!==labels[index%4].toLowerCase()));
       const alternatives=[0,4,8,12].map(n=>n+index%4).filter(n=>n!==index);
       assert.deepEqual([...peer.options(topics,id,index)],alternatives);
       for(const style of [0,1]){
@@ -38,8 +43,10 @@ test('the published and parallel prompts keep distinct links with two usable hin
     }
     assert.equal(peer.parse(topics,'#challenge/2/'+id+'/16/1'),null);
   }
-  for(const [id,index] of [[58,0],[63,0],[69,-1],[82,16],[90,'3'],[96,0]])
+  for(const [id,index] of [[58,0],[63,0],[69,-1],[82,16],[90,'3'],[96,0]]){
     assert.equal(net.choiceOperation(id,index),undefined);
+    assert.equal(net.choiceLabel(id,index),undefined);
+  }
   for(const [id,index] of [[60,1],[82,2],[87,1],[91,3],[95,0],[84,'0'],[84,-1],[84,16],[84,0.5]])
     assert.equal(net.programmingOperation(id,index),undefined);
 });
