@@ -67,7 +67,13 @@ WEEKLY = {
 def library_guides(path):
     """Bind a reviewed guide to these six questions, excluding unrelated sections."""
     try:
-        text = Path(path).read_text("utf-8-sig")
+        # Bounded read before the digest check: a mispointed huge file
+        # or FIFO must not be slurped whole first.
+        with Path(path).open("rb") as handle:
+            raw = handle.read(1_000_001)
+        if len(raw) > 1_000_000:
+            raise AssistError("materials")
+        text = raw.decode("utf-8-sig")
         if sha256(text.encode()).hexdigest() == LIBRARY_DIGEST:
             sections = text.split("\n## ")
             general = next(p for p in sections[0].split("\n\n") if p.startswith("Award each point"))

@@ -112,6 +112,17 @@ ORDER BY s.learner_id, i.position,
 """
 
 
+def _self_check(raw):
+    """A corrupt stored self-check degrades to none, not a 500 for the
+    whole set/roster (the column has no CHECK constraint)."""
+    if not raw:
+        return None
+    try:
+        return SelfCheck.model_validate(json.loads(raw)).model_dump()
+    except (ValueError, TypeError, RecursionError):
+        return None
+
+
 async def _read(pool, tenant, learner):
     rows = await pool.fetch(READ_SQL, str(tenant), learner)
     result = {}
@@ -121,7 +132,7 @@ async def _read(pool, tenant, learner):
         })
         plan["items"].append({
             "question_id": r["question_id"], "title": r["item_title"], "guide": r["guide"],
-            "optional": r["optional"], "check": json.loads(r["self_check"]) if r["self_check"] else None,
+            "optional": r["optional"], "check": _self_check(r["self_check"]),
             "max_marks": r["max_marks"], "attempted": r["attempted"], "score": r["score"],
         })
         if learner is not None:

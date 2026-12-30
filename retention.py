@@ -1,4 +1,5 @@
 """Transparent, replayable review scheduling; no inferred mastery probability."""
+import math
 from datetime import datetime,timedelta,timezone
 DAY=86400
 INTERVALS=(3,7,14,30)
@@ -32,7 +33,10 @@ def daily_progress(events,now,goal=2):
     today=datetime.fromtimestamp(now,SCHOOL_TZ).date()
     days={}
     for e in events:
-        if e['independent'] and e['ratio']>=.8:
+        # A corrupt stored timestamp (inf/NaN/out of range) is skipped,
+        # not a crash for the whole progress view.
+        if e['independent'] and e['ratio']>=.8 and isinstance(e['created'],(int,float)) \
+                and math.isfinite(e['created']) and abs(e['created'])<253402300800:
             date=datetime.fromtimestamp(e['created'],SCHOOL_TZ).date()
             if date<=today:days.setdefault(date,set()).add((e['type_id'],e['variant_id']))
     count=len(days.get(today,set()));streak=0

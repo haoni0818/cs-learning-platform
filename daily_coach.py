@@ -24,9 +24,11 @@ class Practice:
                     or self.seen.get(study_map.family(q),q)!=q):
                 continue
             row = attempts.get(q)
-            stamp = row["graded_day"] if row else date.min
+            # An ungraded submission has no graded_day yet; treat it like
+            # an imported observation instead of crashing on None.
+            stamp = row["graded_day"] if row and row["graded_day"] else date.min
             # Prefer a current marked practice to an older imported observation.
-            rank = (not bool(row), part["score"]/part["max_marks"], -stamp.toordinal(), q, part["part"])
+            rank = (stamp == date.min, part["score"]/part["max_marks"], -stamp.toordinal(), q, part["part"])
             if topic not in self.weak or rank < self.weak[topic][0]:
                 self.weak[topic] = rank,stamp,part
         self.due = {topic:s["due_on"] for topic,s in self.plan.schedules.items()

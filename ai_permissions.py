@@ -53,7 +53,10 @@ async def main(args):
     try:
         await set_permissions(conn,args.tenant,args.student,args.purposes)
     finally:
-        await conn.close()
+        try:
+            await conn.close()
+        except Exception:
+            pass
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='Replace OpenAI permissions for one school pseudonym. An empty list revokes all.')

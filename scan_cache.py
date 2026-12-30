@@ -72,6 +72,6 @@ def read_webp(catalog: str | None, png: bytes) -> bytes | None:
                              (key, len(png))).fetchone()
             if row and sha256(row[0]).hexdigest() == expected:
                 return row[0]
-    except (OSError, sqlite3.Error, TypeError, ValueError):
+    except (OSError, sqlite3.Error, TypeError, ValueError, RecursionError):
         pass
     return None
