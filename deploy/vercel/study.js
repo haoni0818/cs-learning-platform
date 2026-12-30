@@ -250,6 +250,7 @@
     if(rows)window.CSMetrics?.feedbackOpen();
     let correctionStarted=false,correctionCompleted=false;
     const origin=[...app.querySelectorAll('.goal-day')].indexOf(document.activeElement);
+    const fromRevision=document.activeElement?.classList?.contains('rev-recap');
     function record(row,correct,code){
       if(owner!==state||round&&(day()!==d||!pendingCorrection(row.id,row.index)))return false;
       if(!saveCorrection(row,correct,code,1))return false;
@@ -270,8 +271,9 @@
         const y=window.scrollY;
         home();window.scrollTo(0,y);
         if(onReturn)return onReturn();
-        const opener=focus==='week'?app.querySelectorAll('.goal-day')[origin]:
+        const opener=fromRevision?app.querySelector('.rev-recap'):focus==='week'?app.querySelectorAll('.goal-day')[origin]:
           app.querySelector('.goal-link[data-goal='+(focus==='card'?'card':'daily')+']')||app.querySelector('.tt-cta');
+        if(fromRevision&&opener)opener.closest('details').open=true;
         opener?.focus({preventScroll:true});
       }});
   }
@@ -1247,7 +1249,7 @@
     },{pythonProgress:pythonWorkspace(),openPython,
       dailyEvidence:(course,key,after)=>window.WeeklyDaily?.evidence?.(course,key,state,after,day())});
   }
-  function homeworkEntry(refreshPlan){
+  function homeworkEntry(refreshPlan,focus){
     const signed=profiles.cloud&&window.WeeklyStudent?.today;
     const holder=signed?add(app,'div','wk-home'):app;
     if(window.G12Homework&&(window.ClassCloud?.g12||!profiles.cloud&&state.chapter===3)){
@@ -1268,10 +1270,19 @@
     }
     const week=signed&&window.G11Plan?.current(day());
     const later=week&&week.week>1;
+    const revision=()=>{
+      if(!window.G11Revision)return;
+      const owner=state,today=day();
+      window.G11Revision.student(holder,state,today,id=>openBank(id),{focus,recapRows,review:d=>{
+        if(owner!==state||!holder.isConnected)return;
+        if(day()!==today||!state.days.includes(d)||!recapRows(d))return home();
+        openDay(d,'daily');
+      }});
+    };
     if(later){
       refreshWeeks=window.WeeklyStudent.today(holder,openWeekly,
         c=>refreshPlan?.('weekly',c));
-      window.G11Revision?.student(holder,state,day(),id=>openBank(id));
+      revision();
     }
     const archive=later&&add(holder,'details','rev-week');
     if(archive)add(archive,'summary','','Week 1 · Earlier homework');
@@ -1286,7 +1297,7 @@
     const action=button(row,'small-btn','Open homework →',()=>openPapers(false,null,resume));
     if(!profiles.cloud||!window.ClassCloud?.paperStatus)return;
     if(signed&&!later){
-      window.G11Revision?.student(holder,state,day(),id=>openBank(id));
+      revision();
       refreshWeeks=window.WeeklyStudent.today(holder,openWeekly,
         c=>refreshPlan?.('weekly',c));
     }
@@ -1889,6 +1900,7 @@
     linkNotes();
     const rows=reviewRows();
     const planToday=prepareToday(today,done);
+    const lessonFocus=profiles.cloud&&!done?window.G11Daily?.describe?.(state,today,planToday,skillFor):'';
     if(state.guide==='daily'&&!state.sessions.daily&&!window.FirstSteps.phase(state,'#today'))delete state.guide;
     const step=guideStep();
     reset.hidden=!!step||!!profiles.cloud||!state.days.length&&!Object.keys(state.tries).length&&!Object.keys(state.sessions).length&&
@@ -1920,7 +1932,7 @@
       }
       if(window.ConceptBook?.hasEntries())window.ConceptBook.button(app);
       if(profiles.cloud&&window.WeeklyGoal)checkInWeek(today,true);
-      homeworkEntry();
+      homeworkEntry(undefined,lessonFocus);
       bankLink(app,'today');
       return;
     }
@@ -1972,6 +1984,7 @@
         planSize:planToday?.ids?.length||0,completedSize:rows?.length,missedLeft,
         retrySkill:missedLeft===1?outstanding[0].skill?.name:undefined,
         cardDone:goalCard.done});
+      if(daily.candidate?.id==='daily'&&lessonFocus)daily.candidate.reason=lessonFocus;
       if(daily.candidate&&daily.candidate.id!=='goal-card')list.push({...daily.candidate,open:()=>
         daily.candidate.id==='retry'?openDay(today,'fix'):start('daily')});
       // Keep optional card reviews behind both required goals.
@@ -2079,7 +2092,7 @@
     }
     const signedWeek=profiles.cloud&&window.WeeklyGoal;
     if(signedWeek)checkInWeek(today,done||state.sessions.daily?.ids.length||planToday?.ids.length);
-    if(state.chapter!==3||profiles.cloud||window.G12Homework)homeworkEntry(refreshPlan);
+    if(state.chapter!==3||profiles.cloud||window.G12Homework)homeworkEntry(refreshPlan,lessonFocus);
     if(state.chapter===3)window.OOPPractice?.tile(app,{add,button,storageKey:profileKey(),pythonProgress:pythonWorkspace(),open:openPython});
     if(!signedWeek)checkInWeek(today,true);
     const plan=cardPlan(today);

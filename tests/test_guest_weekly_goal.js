@@ -184,7 +184,7 @@ test('late companion goals update one live receipt without replacing a result or
     window.RoundRating={mount:end=>add(end,'textarea','','unfinished')};
     const apply=vm.runInNewContext(result+'\nfinish(panel);acceptOtherGoal',{
       window,slot,state,session,add,backToToday,crypto,panel,topics,day:()=>api.today??today,
-      save(){},rewardPicture(){},roundActions(){},offerDailyFix:()=>false,skillPlan:()=>({ids:[]}),
+      save(){},rewardPicture(){},roundActions(){},offerDailyFix:()=>false,skillPlan:()=>({ids:[]}),dailyFocus:()=>null,
       button:(host,cls,label,fn)=>{add(host,'button',cls,label).onclick=fn;},
       app:{querySelector:()=>panel.children[0]},document:{querySelector:()=>null},
       teacherPicks:new WeakMap(),personalPicks:new WeakMap(),todayCard:()=>({done:state.goalCards[today]===0}),

@@ -2,7 +2,9 @@
 .rev-week summary,.rev-source summary{cursor:pointer;padding:13px 0;font-weight:650;color:#07674f;line-height:1.45}
 .rev-inside{padding:0 0 14px;max-width:70ch;line-height:1.5}
 .rev-inside p{margin:0 0 8px}
-.rev-spread{padding-left:22px;margin-block:10px}
+.rev-lesson{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 12px;padding:10px 0 0;border-top:1px solid #dce9e2}
+.rev-lesson span{font-size:.87rem;color:#48675d}
+.rev-lesson strong{color:#173a31;overflow-wrap:anywhere}
 .rev-source{margin:8px 0;min-width:0}
 .rev-source img{display:block;width:100%;height:auto;max-width:900px;margin:8px auto}
 .rev-plan{font-size:1rem;line-height:1.5;color:#183c33;min-width:0;display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
