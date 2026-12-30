@@ -21,7 +21,7 @@ class PublicAdvanced(unittest.TestCase):
             self.assertEqual(len(topic["skills"]), 3)
             for skill in topic["skills"]:
                 items = skill["items"]
-                count = 20 if n >= 9 or n in (2, 3, 6) else 4
+                count = 4 if n in (0, 1, 7) else 20
                 self.assertEqual(len(items), count)
                 self.assertEqual(len({q["prompt"] for q in items}), count)
                 self.assertEqual({q["key"] for q in items}, {0, 1, 2})
@@ -46,7 +46,7 @@ class PublicAdvanced(unittest.TestCase):
                         self.assertEqual(q["parallelOf"], i % 4)
                         self.assertNotEqual(q["key"], items[i - 4]["key"])
                         self.assertNotEqual(q["challengeHint"], q["hint"])
-        self.assertEqual(len(checks), 792)
+        self.assertEqual(len(checks), 936)
 
     def test_shuffled_g12_options_keep_their_own_explanation_and_follow_up_key(self):
         bank = public_topics()
@@ -62,6 +62,10 @@ class PublicAdvanced(unittest.TestCase):
 
     def test_appends_without_moving_the_published_questions_or_answers(self):
         topics = public_topics()
+        for n in (4, 5, 8):
+            for skill in topics[n]["skills"]:
+                del skill["items"][4:]
+        self.assertEqual(digest(topics), "9851e84b75b7975270bacefc958df669adb00e0eb17457417070ba250ee83914")
         for topic in topics[:9]:
             for skill in topic["skills"]:
                 del skill["items"][4:]

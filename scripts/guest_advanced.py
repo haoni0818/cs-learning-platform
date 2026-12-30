@@ -23,7 +23,10 @@ import theory_checks_16_18
 import programming_checks
 import topology_review_examples
 import hardware_review_examples
+import media_review_examples
+import ethernet_review_examples
 import ip_review_examples
+import web_review_examples
 from scripts.guest_networks import network_topics
 
 PARALLELS = tuple(((m.VARIANTS, m.HINTS), *m.ROUNDS)
@@ -78,7 +81,8 @@ PARALLELS = _append_checks(PARALLELS, programming_checks.EXAMPLES, 84)
 NETWORK_ROUNDS = {
     start: _choice_rounds(start, module.EXAMPLES, 4)
     for start, module in ((32, topology_review_examples), (36, hardware_review_examples),
-                          (48, ip_review_examples))
+                          (40, media_review_examples), (44, ethernet_review_examples),
+                          (48, ip_review_examples), (56, web_review_examples))
 }
 
 
