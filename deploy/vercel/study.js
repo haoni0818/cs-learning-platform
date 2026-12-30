@@ -2233,6 +2233,8 @@
           if(scheduled&&!dueNow().some(x=>x.id===r.id)){home();return;}
           rebuildSession('single',[r.id],scheduled?'Mistake review':'Extra practice',scheduled?[r.id]:[],false,!scheduled);
         });
+        if(r.status!=='due'&&misses.length===1&&r.retry===misses[0].index)
+          b.classList.add('book-single-retry');
         b.setAttribute('aria-label',b.textContent+' · '+skill.name);
         if(misses.length)missedExamples(row,r.id,misses);
       }
