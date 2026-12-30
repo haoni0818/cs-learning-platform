@@ -1,11 +1,18 @@
 """Teacher marking-time metering (Phase 1): definition + aggregation.
 
-Collection is off by default; these tests exercise the pure aggregation
-and validation only. No teacher/student/class/question identifier may
+Collection is off by default. The test API uses synthetic identities and
+in-process requests. No teacher/student/class/question identifier may
 ever be accepted, and small weeks stay suppressed.
 """
+import os
 import unittest
 from datetime import date
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+
+import httpx
+from fastapi import FastAPI
 
 import metrics
 
@@ -94,11 +101,19 @@ class AggregationTests(unittest.TestCase):
         self.assertEqual(manual["median_bucket"], "2-5m")
         self.assertEqual(manual["approx_minutes_per_submission"], 3.5)
 
-    def test_mode_suppression_is_independent_of_overall(self):
-        raw = events(12) + events(3, mode="teacher_only")
-        week = metrics.aggregate_teacher_time(raw)["2027-W01"]
-        self.assertFalse(week["overall"]["suppressed"])
-        self.assertTrue(week["by_mode"]["teacher_only"]["suppressed"])
+    def test_total_cannot_reconstruct_a_hidden_mode(self):
+        for mode in metrics.TEACHER_TIME_MODES:
+            raw = events(10, mode=mode, seconds=1200) + events(
+                1, mode=next(m for m in metrics.TEACHER_TIME_MODES if m != mode))
+            week = metrics.aggregate_teacher_time(raw)["2027-W01"]
+            self.assertEqual(week["overall"]["samples"], 11)
+            for row in week["by_mode"].values():
+                self.assertTrue(row["suppressed"])
+                self.assertTrue(all(v is None for k, v in row.items() if k != "suppressed"))
+
+    def test_longest_bucket_uses_twenty_minute_midpoint(self):
+        week = metrics.aggregate_teacher_time(events(10, seconds=1800))["2027-W01"]
+        self.assertEqual(week["overall"]["approx_minutes_per_submission"], 20.0)
 
     def test_cross_week_and_sunday_monday_boundary(self):
         raw = (events(6, day=MON) + events(6, day=SUN)
@@ -127,6 +142,59 @@ class AggregationTests(unittest.TestCase):
             {"type": "teacher_review_time", "mode": "teacher_only",
              "seconds": 45}, default_day=date(2027, 1, 4))
         self.assertEqual(validated["day"], date(2027, 1, 4))
+
+
+class ScopeTests(unittest.IsolatedAsyncioTestCase):
+    async def test_tenants_never_share_counters_or_read_the_legacy_file(self):
+        who = {}
+
+        async def principal():
+            return who
+
+        async def budget(*args):
+            pass
+
+        def client():
+            app = FastAPI()
+            app.include_router(metrics.routes(principal, principal, budget))
+            return httpx.AsyncClient(transport=httpx.ASGITransport(app=app),
+                                     base_url="http://localhost", trust_env=False)
+
+        url = "/v1/teacher/metrics"
+        with TemporaryDirectory() as root, patch.dict(os.environ, {"CS_METRICS_ENABLED": "1"}):
+            legacy = Path(root) / "old.json"
+            legacy.write_text("never import unscoped data")
+            for persisted in (False, True):
+                os.environ["CS_METRICS_STORE"] = str(legacy) if persisted else ""
+                async with client() as api:
+                    who.clear()
+                    self.assertEqual((await api.get(url)).status_code, 403)
+                    who.update(tenant_id="roster-one", subject_id="visitor")
+                    student = {"type": "today_view", "day": MON}
+                    response = await api.post("/v1/metrics/events", json={"events": [student]})
+                    self.assertEqual(response.status_code, 202)
+                    response = await api.post(url+"/teacher-time", json={"events": events(12)})
+                    self.assertEqual(response.status_code, 202)
+                    who.update(tenant_id="roster-two")
+                    self.assertEqual((await api.get(url+"?tenant_id=roster-one")).json()["weeks"], [])
+                    await api.post(url+"/teacher-time", json={"events": events(1)})
+                    other = (await api.get(url)).json()["weeks"][0]
+                    self.assertTrue(other["teacher_time"]["overall"]["suppressed"])
+                    self.assertEqual(other["counts"]["today_view"], 0)
+                    who.update(tenant_id="roster-one", subject_id="another")
+                    row = (await api.get(url)).json()["weeks"][0]
+                    self.assertEqual(row["teacher_time"]["overall"]["samples"], 12)
+                    self.assertEqual(row["counts"]["today_view"], 1)
+                    with patch.dict(os.environ, {"CS_METRICS_ENABLED": "0"}):
+                        self.assertEqual((await api.get(url)).json(), {"enabled": False, "weeks": []})
+                if persisted:
+                    async with client() as api:
+                        self.assertEqual((await api.get(url)).json()["weeks"], [row])
+            files = list((Path(root)/"old.json.d").glob("*.json"))
+            self.assertEqual(len(files), 2)
+            for path in files:
+                self.assertNotRegex(path.name + path.read_text(), "roster-|visitor|another")
+            self.assertEqual(legacy.read_text(), "never import unscoped data")
 
 
 if __name__ == "__main__":

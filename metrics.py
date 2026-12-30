@@ -12,6 +12,7 @@ Design rules (see docs/METRICS.md):
 - Dashboard ratios with a denominator below MIN_SAMPLE are suppressed
   (the existing small-sample rule: groups under 3 are not shown).
 """
+import hashlib
 import json
 import os
 import statistics
@@ -47,7 +48,7 @@ TEACHER_TIME_MAX_SECONDS = 1800  # longer = interrupted/idle, not marking
 # (upper bound seconds, label, midpoint used for totals/medians)
 TEACHER_TIME_BUCKETS = ((30, "0-30s", 15), (60, "30-60s", 45),
                         (120, "1-2m", 90), (300, "2-5m", 210),
-                        (600, "5-10m", 450), (1801, "10-30m", 900))
+                        (600, "5-10m", 450), (1801, "10-30m", 1200))
 # Stronger than MIN_SAMPLE: a week of marking can be one teacher's work,
 # so teacher-time figures stay suppressed below this many submissions.
 # Proposed value; confirm in the privacy review before enabling.
@@ -253,6 +254,12 @@ def _ttfa_median(counters, week):
     return None
 
 
+def _hidden_time():
+    return {"suppressed": True, "samples": None,
+            "median_bucket": None, "approx_minutes_per_submission": None,
+            "approx_total_minutes": None}
+
+
 def _teacher_time_summary(counters, week, mode=None):
     """Weekly marking-time aggregate for one mode (or all modes).
 
@@ -265,9 +272,7 @@ def _teacher_time_summary(counters, week, mode=None):
     samples = sum(counters.get(week, f"teacher_time:{m}:{label}")
                   for m in modes for _, label, _ in TEACHER_TIME_BUCKETS)
     if samples < MIN_TEACHER_TIME_SAMPLES:
-        return {"suppressed": True, "samples": None,
-                "median_bucket": None, "approx_minutes_per_submission": None,
-                "approx_total_minutes": None}
+        return _hidden_time()
     seen = 0
     median_bucket = None
     approx_seconds = 0
@@ -292,10 +297,14 @@ def teacher_time_by_week(counters):
         if any(counters.get(week, f"teacher_time:{m}:{label}")
                for m in TEACHER_TIME_MODES
                for _, label, _ in TEACHER_TIME_BUCKETS):
+            modes = {m: _teacher_time_summary(counters, week, m)
+                     for m in TEACHER_TIME_MODES}
+            # Showing the total and one mode reveals the other by subtraction.
+            if any(row["suppressed"] for row in modes.values()):
+                modes = {m: _hidden_time() for m in TEACHER_TIME_MODES}
             out[week] = {
                 "overall": _teacher_time_summary(counters, week),
-                "by_mode": {m: _teacher_time_summary(counters, week, m)
-                            for m in TEACHER_TIME_MODES},
+                "by_mode": modes,
             }
     return out
 
@@ -359,11 +368,11 @@ def dashboard(counters, redesign_week=None):
 
 
 def enabled(env=None):
-    return (env or os.environ).get("CS_METRICS_ENABLED") == "1"
+    return (os.environ if env is None else env).get("CS_METRICS_ENABLED") == "1"
 
 
 def store_path(env=None):
-    return (env or os.environ).get("CS_METRICS_STORE") or None
+    return (os.environ if env is None else env).get("CS_METRICS_STORE") or None
 
 
 class FileStore:
@@ -392,13 +401,22 @@ def routes(student, teacher, budget):
     from fastapi import APIRouter, Depends, HTTPException, Request
 
     router = APIRouter()
-    state = {"store": None}
+    stores = {}
 
-    def store():
-        if state["store"] is None:
-            path = store_path()
-            state["store"] = FileStore(path) if path else _MemoryStore()
-        return state["store"]
+    def store(who):
+        # The school API authorises a roster by tenant. Never accept a
+        # partition from an event, URL, student code or other client input.
+        tenant = who.get("tenant_id")
+        if not isinstance(tenant, str) or not tenant.strip():
+            raise HTTPException(403, "Metrics scope required")
+        path = store_path()
+        scope = hashlib.sha256(tenant.encode("utf-8")).hexdigest()
+        key = (path, scope)
+        if key not in stores:
+            # A legacy single file may mix tenants. Leave it untouched.
+            stores[key] = (FileStore(Path(path + ".d") / (scope + ".json"))
+                           if path else _MemoryStore())
+        return stores[key]
 
     @router.post("/v1/metrics/events", status_code=202)
     async def ingest(request: Request, who=Depends(student)):
@@ -413,7 +431,7 @@ def routes(student, teacher, budget):
             events = [validate_event(item) for item in raw]
         except (ValueError, KeyError, TypeError):
             raise HTTPException(422, "Invalid metrics event fields")
-        store().record_many(events)
+        store(who).record_many(events)
         return {"enabled": True, "recorded": len(events)}
 
     @router.post("/v1/teacher/metrics/teacher-time", status_code=202)
@@ -432,16 +450,18 @@ def routes(student, teacher, budget):
             events = [validate_teacher_time_event(item) for item in raw]
         except (ValueError, KeyError, TypeError):
             raise HTTPException(422, "Invalid teacher-time event fields")
-        store().record_many(events)
+        store(who).record_many(events)
         return {"enabled": True, "recorded": len(events)}
 
     @router.get("/v1/teacher/metrics")
     async def report(request: Request, who=Depends(teacher)):
         await budget(request, who, "metrics-report", 60)
+        if not enabled():
+            return {"enabled": False, "weeks": []}
         redesign = request.query_params.get("redesign_week")
         if redesign and (len(redesign) != 8 or redesign[4:6] != "-W"):
             raise HTTPException(422, "redesign_week must look like 2027-W03")
-        return {"enabled": enabled(), **dashboard(store().counters, redesign)}
+        return {"enabled": True, **dashboard(store(who).counters, redesign)}
 
     return router
 
