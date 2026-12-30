@@ -120,6 +120,7 @@ window.PaperFilter = (() => {
             { headers: window.SchoolSession?.headers?.() || {}, cache: 'no-store' });
           if (!r.ok) throw new Error('unavailable');
           qimg.src = URL.createObjectURL(await r.blob());
+          viewBtn.firstChild.textContent = 'View question';
         } catch {
           viewBtn.firstChild.textContent = 'Question image unavailable — open it from Past papers';
           viewBtn.disabled = false;

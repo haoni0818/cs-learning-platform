@@ -14,6 +14,9 @@ window.TopicNotes=(()=>{
     add(wrap,'h2','','Chapter '+data.chapter+' notes');
     add(wrap,'p','tn-status','Review in progress — teacher-confirmed revisions');
     const chips=add(wrap,'div','tn-chips');
+    // Keep self-check attempts (and revealed answers) when the learner
+    // switches section and comes back; show() rebuilds the page DOM.
+    const attempts=new Map();
     const page=add(wrap,'div','tn-page');
     const chipButtons=data.sections.map(section=>{
       const chip=button(chips,section.number+'. '+section.title,'tn-chip',
@@ -138,6 +141,8 @@ window.TopicNotes=(()=>{
         if(example)add(item,'p','tn-example',example);
         const input=add(item,'textarea','tn-attempt');
         input.maxLength=4000;input.autocomplete='off';
+        input.value=attempts.get(id)?.attempt||'';
+        input.oninput=()=>attempts.set(id,{...attempts.get(id),attempt:input.value});
         input.placeholder='Write your answer first…';
         input.setAttribute('aria-label','Your answer to: '+question);
         const reveal=button(item,'Show answer','tn-reveal',async()=>{
@@ -147,12 +152,16 @@ window.TopicNotes=(()=>{
           try{
             const result=await api('/v1/notes/'+data.chapter+'/reveal','POST',
               {card_id:id,attempt:input.value.trim()});
-            add(item,'p','tn-answer',result.answer||
+            const answer=result.answer||
               'No model answer for this check yet — compare your attempt '+
-              'with the must-know card and explanation above.');
+              'with the must-know card and explanation above.';
+            attempts.set(id,{attempt:input.value,answer});
+            add(item,'p','tn-answer',answer);
             reveal.remove();
           }catch{reveal.disabled=false;reveal.textContent='Try again';}
         });
+        const savedAnswer=attempts.get(id)?.answer;
+        if(savedAnswer){add(item,'p','tn-answer',savedAnswer);reveal.remove();}
       };
       for(const card of section.cards)selfCheck(card.question,card.id,card.example);
       section.checks.forEach((row,i)=>
