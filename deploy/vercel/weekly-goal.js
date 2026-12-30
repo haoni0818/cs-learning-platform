@@ -3,8 +3,8 @@
 // A weekly receipt is separate from the personal daily log and streak.
 // Only the signed-in account may request one, and only the server confirms it.
 window.WeeklyGoal=(()=>{
-  const settings=Object.freeze({target:5,pilot:false});
   const day=()=>Math.floor((Date.now()+28800000)/86400000);
+  const settings=Object.freeze({get target(){return window.GoalWeek.targetFor(day());},pilot:false});
   const date=d=>new Date(d*86400000);
   const label=(d,full=false)=>date(d).toLocaleDateString('en-GB',{
     timeZone:'UTC',weekday:'short',...(full?{day:'numeric',month:'short'}:{})
@@ -146,11 +146,55 @@ window.WeeklyGoal=(()=>{
       if(!active())return;
       const expired=day()!==round.today;
       retry.disabled=false;retry.hidden=!!data||expired;
-      status.textContent=data?label(round.target,true)+' saved · '+data.days.length+' / '+settings.target+' days this week'+
+      const goal=window.GoalWeek.targetFor(round.today);
+      status.textContent=data?label(round.target,true)+' saved · '+
+        (goal?data.days.length+' / '+goal+' days this week':'No weekly goal · '+data.days.length+' recorded')+
         (round.target===round.today?'':' · Streak unchanged'):
         expired?'A new day has started. Check your week on Today.':'Receipt not confirmed. Retry or return to Today to check.';
     }
     await present(round.save);
+  }
+  // Personal goals finish before a delayed account write can confirm the
+  // weekly credit. Reuse the receipt from this sign-in when available.
+  function completion(host,today,add){
+    const api=window.ClassCloud;
+    if(!api?.code||!api.attendance||today!==day())return;
+    const account=api.code,target=window.GoalWeek.targetFor(today);
+    const status=add(host,'div','week-receipt');
+    status.setAttribute('role','status');
+    let generation=0;
+    const isLive=()=>view===here&&status.isConnected&&api.code===account;
+    const here=view={update,isLive};
+    function show(count){
+      status.dataset.confirmed='true';
+      status.textContent=!target?'Checked in · No weekly goal':
+        count>=target?'Weekly goal reached · '+count+(count===1?' day':' days'):
+        'Checked in · '+count+' of '+target+' days this week';
+    }
+    async function update(){
+      const token=++generation;
+      if(!isLive())return;
+      if(day()!==today){status.hidden=true;return;}
+      const count=api.confirmedDays?.();
+      if(count>0)return show(count);
+      if(status.dataset.confirmed)return;
+      if(window.GoalSync?.pending()){
+        status.textContent='Check-in pending · Keep this tab open';
+        return;
+      }
+      // Another device may have completed one of the two tasks. Only
+      // a normal receipt for today can confirm this account's check-in.
+      status.textContent='Checking this week’s progress…';
+      let data;
+      try{data=await api.attendance();}catch{}
+      if(token!==generation||!isLive())return;
+      if(day()!==today||data?.startsAt>today){status.hidden=true;return;}
+      if(data?.today===today&&data.days?.some(r=>r.day===today&&r.kind==='normal')){
+        return show(data.days.length);
+      }
+      status.textContent='Check-in unconfirmed · Check Today';
+    }
+    return update();
   }
   // Go through the ordinary flashcard and question players in a separate
   // session. Clear the visible reference whenever that view is unmounted.
@@ -164,6 +208,7 @@ window.WeeklyGoal=(()=>{
     const api=window.ClassCloud;
     if(!api?.code||typeof api.attendance!=='function'||!week)return;
     const account=api.code;
+    const target=window.GoalWeek.targetFor(today),optional=window.GoalWeek.optional(today);
     let generation=0;
     const isLive=()=>view===here&&week.isConnected&&api.code===account;
     const here=view={update,isLive};
@@ -177,19 +222,21 @@ window.WeeklyGoal=(()=>{
       summary.parentNode.setAttribute('aria-label','View your last 7 days');
     }
     const info=add(week,'div','weekly-info');
-    const title=add(info,'strong','weekly-total','This week');
+    const title=add(info,'strong','weekly-total',target?'This week':'No weekly goal');
     const note=add(info,'span','weekly-message','Checking your attendance…');
     note.setAttribute('role','status');
     const strip=week.querySelector('.goal-dates');
     strip.replaceChildren();
     const actions=add(week,'div','weekly-actions');
     function show(data){
-      if(!isLive())return;
+      if(!isLive()||data.today!==today||day()!==today)return;
       const {normal,used,completed,missing,options}=eligibility(data);
       week.querySelector('.weekly-help')?.remove();
-      const n=completed.size;
-      title.textContent=(settings.pilot?'Weekly pilot':'This week')+' · '+n+'/'+settings.target+' days';
-      title.classList.toggle('weekly-done',n>=settings.target);
+      const n=completed.size,reached=target>0&&n>=target;
+      window.StudyReminders?.checkIn?.(account,today,normal||reached||today<data.startsAt);
+      title.textContent=target?(settings.pilot?'Weekly pilot':'This week')+' · '+n+'/'+target+' days':
+        'No weekly goal · '+n+' recorded';
+      title.classList.toggle('weekly-done',reached);
       strip.replaceChildren();actions.replaceChildren();
       for(let i=0;i<7;i++){
         const d=data.monday+i;
@@ -215,7 +262,11 @@ window.WeeklyGoal=(()=>{
         note.textContent='Your '+label(waiting.target)+' check-in needs confirmation.';
         button(actions,'weekly-make','Retry save',async e=>{
           e.currentTarget.disabled=true;
-          try{show(await send(api,waiting));}catch{update();}
+          const token=++generation;
+          try{
+            const saved=await send(api,waiting);
+            if(token===generation)show(saved);
+          }catch{if(token===generation)update();}
         });
         return;
       }
@@ -223,8 +274,8 @@ window.WeeklyGoal=(()=>{
         note.textContent='Starts '+label(data.startsAt,true);return;
       }
       const local=state.days.includes(today)&&Number.isInteger(state.goalCards?.[today]);
-      note.textContent=!normal?'Complete both daily goals to check in.':
-        n>=settings.target?'Weekly goal reached.':used?'Made up '+used+' / 2 · Streak unchanged.':'Checked in today.';
+      note.textContent=optional?'No check-in required today.':reached?'Weekly goal reached.':
+        !normal?'Complete both daily goals to check in.':used?'Made up '+used+' / 2 · Streak unchanged.':'Checked in today.';
       const launch=d=>{
         if(!isLive()||day()!==today)return home();
         const content=plan(state,topics,today,d);
@@ -236,15 +287,16 @@ window.WeeklyGoal=(()=>{
       }else if(!normal&&local&&window.GoalSync?.pending()){
         note.textContent='Waiting for today’s check-in to sync…';
       }else if(!normal&&(local||!available)){
-        note.textContent=local?'Today’s check-in is not confirmed.':'Complete a fresh set for today.';
-        button(actions,'weekly-make','Check in with a new set',()=>launch(today));
-      }else if(!normal&&used<2&&missing.length){
+        if(local)note.textContent='Today’s check-in is not confirmed.';
+        else if(!optional&&!reached)note.textContent='Complete a fresh set for today.';
+        button(actions,'weekly-make',optional||reached?'Optional check-in':'Check in with a new set',()=>launch(today));
+      }else if(!optional&&!reached&&!normal&&used<2&&missing.length){
         note.textContent='Finish today’s goals to unlock catch-up.';
       }
       if(used<2&&missing.length){
         const help=add(week,'details','weekly-help');
         add(help,'summary','','How catch-up works');
-        add(help,'p','','Finish today’s goals first. You can make up yesterday or the day before, up to twice in the same Monday–Sunday week (Shanghai time). Each make-up takes one new flashcard and three questions. Your study days all still count.');
+        add(help,'p','','After today’s check-in, you can make up yesterday or the day before, up to twice in the same Monday–Sunday week (Shanghai time). Each make-up takes one new flashcard and three questions. Your study days all still count.');
       }
     }
     async function update(){
@@ -260,10 +312,11 @@ window.WeeklyGoal=(()=>{
       }catch{
         if(!isLive()||generation!==token)return;
         note.textContent='Check-ins unavailable. Your practice still works.';
+        window.StudyReminders?.checkIn?.(account,today,false);
         actions.replaceChildren();button(actions,'weekly-make','Retry',update);
       }
     }
     update();
   }
-  return Object.freeze({settings,eligibility,plan,mount,stop,forget,refresh,complete,result});
+  return Object.freeze({settings,eligibility,plan,mount,stop,forget,refresh,complete,result,completion});
 })();

@@ -46,7 +46,8 @@ async function user(id,course,role='student',demo=false){
   await api(db+'/members/'+u.localId,'PATCH','owner',{fields});
   return {code,password,role,uid:u.localId,bearer:u.idToken};
 }
-let requests=[];
+let requests=[],dropReceipt=false;
+const commits=()=>requests.filter(row=>row.url.endsWith(':commit')).map(row=>JSON.parse(row.body).writes);
 async function signIn(user){
   const window={};
   class Clock extends Date{static now(){return now;}}
@@ -56,7 +57,13 @@ async function signIn(user){
     const base=u.hostname===names[2]?fire:auth+'/'+u.hostname;
     const to=base+u.pathname+u.search;
     requests.push({url:to,body:options.body});
-    return fetch(to,options);
+    const res=await fetch(to,options);
+    if(dropReceipt&&res.ok&&to.endsWith(':commit')){
+      dropReceipt=false;
+      await res.text();
+      throw Error('Lost receipt');
+    }
+    return res;
   }
   vm.runInNewContext(source,{window,location:new URL('https://example.invalid/?includeTest=1'),
     Date:Clock,URL,fetch:local,AbortController,setTimeout,clearTimeout,sessionStorage:{removeItem(){}}});
@@ -74,8 +81,13 @@ const pack=(week,target,days,rounds=[])=>({fields:{
 const path=week=>db+'/attendanceWeeks/'+week+'/records';
 const signed=async(a,day)=>{
   await a.writeGoals(day,true,false);
+  assert.equal(a.confirmedDays(),undefined);
   assert.equal((await a.attendance()).days.length,0);
+  requests=[];
   await a.writeGoals(day,false,true);
+  assert.equal(a.confirmedDays(),1);
+  assert.deepEqual(commits().map(batch=>batch.length),[2]);
+  assert.deepEqual(commits()[0][0].updateMask.fieldPaths,['card']);
 };
 const student=await user('1','g11'),peer=await user('2','g11'),senior=await user('3','g12');
 const teacher=await user('4','g11','teacher'),demo=await user('5','g11','student',true);
@@ -102,6 +114,13 @@ try{
   await api(doc,'GET',peer.bearer,undefined,403);
   await api(doc,'GET',null,undefined,403);
   await api(path(monday),'GET',student.bearer,undefined,403);
+  // Only one goal in the batch. Its weekly write must be rejected together
+  // with the goal itself. No partial day can be left behind.
+  const name=doc.slice((fire+'/v1/').length),goals='projects/'+project+'/databases/(default)/documents/dailyStatus/'+student.uid;
+  await api(db+':commit','POST',student.bearer,{writes:[
+    {update:{name:goals,fields:{card:num(wednesday)}}},{update:{name,...full}}
+  ]},403);
+  await api(db+'/dailyStatus/'+student.uid,'GET',student.bearer,undefined,404);
   await s.writeGoals(wednesday,false,true);
   assert.equal((await s.attendance()).days.length,0);
   await reject(full);
@@ -127,22 +146,38 @@ try{
   const [copy1,copy2]=await Promise.all([s.checkIn(monday+1,proof('b')),second.checkIn(monday+1,proof('b'))]);
   assert.deepEqual(plain(copy1.days),plain(copy2.days));
   assert.deepEqual(plain(copy1.days.map(v=>v.kind)),['makeup','makeup','normal']);
+  assert.equal(s.confirmedDays(),3);
   assert.equal((await s.checkIn(monday+1,proof('b'))).days.length,3);
+  requests=[];
+  dropReceipt=true;
+  await assert.rejects(d.writeGoals(wednesday,true,true));
+  assert.equal(d.confirmedDays(),undefined);
+  assert.equal(dropReceipt,false);
+  assert.deepEqual(commits().map(batch=>batch.length),[2]);
+  const stored=await api(path(monday)+'/'+demo.uid,'GET',demo.bearer);
+  assert.equal(stored.fields.days.mapValue.fields['d'+wednesday].integerValue,String(wednesday));
   await d.writeGoals(wednesday,true,true);
+  assert.equal(d.confirmedDays(),1);
+  assert.equal(commits().length,1);
   await api(db+'/dailyStatus/'+peer.uid,'PATCH',peer.bearer,{fields:{card:num(wednesday),daily:num(wednesday)}});
   requests=[];
   const [summary]=await Promise.all([t.readAttendance({course:'g11',week:monday}),t.readGoals({dates:true,classOnly:true})]);
   assert.equal(requests.length,3);
   assert.equal(summary.rows.length,2);
-  assert.equal(summary.rows[1].days[0].kind,'normal');
+  assert.equal(summary.rows[1].days.length,0);
+  assert.equal(summary.rows[1].pendingDay,wednesday);
   assert.equal(summary.rows[0].days.length,3);
   assert.equal(JSON.stringify(summary).includes(proof('a').round),false);
   assert.equal((await (await signIn(peer)).attendance()).days[0].day,wednesday);
+  const recovered=await t.readAttendance({course:'g11',week:monday});
+  assert.equal(recovered.rows[1].days[0].kind,'normal');
+  assert.equal(recovered.rows[1].pendingDay,undefined);
   await assert.rejects(s.readAttendance({course:'g11'}));
   console.log('Student isolation, both goals, concurrent receipts, round reuse and roster filtering passed.');
 
   const saturday=monday+5;
   await clock(saturday*day-offset+60000);
+  assert.equal(s.confirmedDays(),undefined);
   const other=await signIn(student);
   await other.writeGoals(saturday,true,true);
   await assert.rejects(other.checkIn(saturday-1,proof('c')));
@@ -151,7 +186,7 @@ try{
   await clock((monday+7)*day-offset);
   const next=await signIn(student);
   assert.equal((await next.attendance()).days.length,0);
-  await next.writeGoals(monday+7,true,true);
+  await signed(next,monday+7);
   await assert.rejects(next.checkIn(monday+6,proof('e')));
   const earlier=await (await signIn(teacher)).readAttendance({course:'g11',week:monday});
   assert.equal(earlier.rows[0].days.length,4);

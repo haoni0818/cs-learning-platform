@@ -15,10 +15,28 @@ const report={course,year:2026,week:2,open:true,startsAt:'2026-12-28',due:'2027-
 const plain=v=>JSON.parse(JSON.stringify(v));
 function setup(){
   const window={};
-  for(const name of ['teacher-attendance','week-one-receipts','teacher-homework-series','reminder-audience'])
+  for(const name of ['goal-week','teacher-attendance','week-one-receipts','teacher-homework-series','reminder-audience'])
     vm.runInNewContext(readFileSync(__dirname+'/../deploy/vercel/'+name+'.js','utf8'),{window});
   return window;
 }
+
+test('holiday and zero-goal weeks skip daily reminders only, including on the free Sunday',()=>{
+  const {TeacherAttendance:A,ReminderAudience:R}=setup();
+  for(const day of [20853,20854,20856,20857,20862,20863,20866]){
+    const week=A.monday(day);
+    const firstTwo=[week,week+1].filter(d=>d<=day).map(d=>({day:d,kind:'normal',completedDay:d}));
+    const input={...scope,today:day,codes:[a,b],attendance:{...attendance,today:day,week,rows:[row(a),row(b,firstTwo)]},
+      reports:[{...report,due:new Date(day*86400000).toISOString().slice(0,10)}]};
+    for(const register of [input.attendance,A.summary(input.attendance,course,week)]){
+      const current={...input,attendance:register};
+      const expected=day===20853?[a]:day===20866?[a,b]:[];
+      assert.deepEqual(plain(R.daily(current).eligible),expected);
+      const drafts=R.drafts(current);
+      assert.deepEqual(Array.from(drafts.filter(r=>r.message.includes('#today')),r=>r.code),expected);
+      assert.deepEqual(Array.from(drafts.filter(r=>r.message.includes('#homework')),r=>r.code),[a]);
+    }
+  }
+});
 
 test('a current receipt, equivalent goal reports and a week complete with make-ups all suppress a reminder',()=>{
   const {ReminderAudience:R,TeacherAttendance:A}=setup();
@@ -104,14 +122,18 @@ test('private Teams drafts combine both tasks once and never copy an identifier 
   const [both,homework]=drafts.map(x=>x.message);
   assert.equal(both.match(/#homework/g).length,1);
   assert.match(both,/#today/);
+  assert.match(both,/Daily practice and one flashcard/);
   assert.match(both,/due today and tomorrow/);
   assert.doesNotMatch(homework,/#today/);
   assert.match(homework,/due tomorrow/);
   assert.doesNotMatch(both+homework,/CS-|Do not include|@/);
   const partial=[{...updated[0],daily:true,dailyDay:today},...updated.slice(1)];
   const [card]=R.drafts({...scope,goals:partial});
-  assert.match(card.message,/flashcard/);
-  assert.doesNotMatch(card.message,/Daily 3/);
+  assert.match(card.message,/one flashcard/);
+  assert.doesNotMatch(card.message,/Daily/);
+  const [round]=R.drafts({...scope,goals:[{...updated[0],card:true,cardDay:today},...updated.slice(1)]});
+  assert.match(round.message,/Daily practice/);
+  assert.doesNotMatch(round.message,/flashcard|Daily 3/);
   assert.deepEqual(plain(R.drafts({...scope,goals:updated,attendance:null,reports:[null,{...extra,course:'g12'}]})),[]);
   assert.deepEqual(plain(R.drafts({...scope,goals:updated,course:'g12',reports})),[]);
 });

@@ -31,19 +31,32 @@ window.GoalWeek = (() => {
   const HOLIDAYS = [[20854, 20862]];
   const holidayDaysInWeek = monday => HOLIDAYS.reduce((n,[s,e]) =>
     n + Math.max(0, Math.min(e, monday + 6) - Math.max(s, monday) + 1), 0);
+  const mondayOf = day => day-((day+3)%7);
+  // The target is shared. Attendance still requires confirmed receipts,
+  // whereas the local study rhythm below counts either activity.
+  const targetFor = day => Math.max(0,5-holidayDaysInWeek(mondayOf(day)));
+  // Include the rest of a zero-goal week in daily reminder exclusions.
+  // The calendar export needs the same finite list as the in-page reminder.
+  const optionalDays = new Set();
+  for (const [start,end] of HOLIDAYS) {
+    for (let d=mondayOf(start); d<=mondayOf(end)+6; d++) {
+      if ((d>=start && d<=end) || targetFor(d)===0) optionalDays.add(d);
+    }
+  }
+  const optional = day => optionalDays.has(day);
 
   function consistency(today,days,cardDays) {
     const active = new Set([...days,...cardDays]
       .filter(d=>Number.isSafeInteger(d) && d>=0 && d<=today));
     // Day 0 (1970-01-01) was a Thursday; Monday is offset 0 here.
-    const monday = today-((today+3)%7);
+    const monday = mondayOf(today);
     let last28 = 0, weekDone = 0, lastDay = null;
     for (const d of active) {
       if (d>today-28) last28++;
       if (d>=monday) weekDone++;
       if (lastDay===null || d>lastDay) lastDay = d;
     }
-    return {last28,weekDone,weekGoal:Math.max(0,5-holidayDaysInWeek(monday)),totalDays:active.size,
+    return {last28,weekDone,weekGoal:targetFor(today),totalDays:active.size,
       run:streak(today,[...active],[]),doneToday:active.has(today),
       daysSinceLast:lastDay===null ? null : today-lastDay};
   }
@@ -84,9 +97,9 @@ window.GoalWeek = (() => {
     const summary = add(week,'div','goal-week-summary');
     const heading = add(summary,openWeek?'button':'strong',openWeek?'goal-run open-week':'goal-run');
     if (rhythm.weekDone) icon(heading,'flame');
-    add(heading,'span','',rhythm.totalDays ?
+    add(heading,'span','',
       rhythm.weekGoal===0 ? 'Holiday week — no goal · '+rhythm.last28+' of last 28 days' :
-      'This week '+rhythm.weekDone+'/'+rhythm.weekGoal+' · '+rhythm.last28+' of last 28 days' :
+      rhythm.totalDays ? 'This week '+rhythm.weekDone+'/'+rhythm.weekGoal+' · '+rhythm.last28+' of last 28 days' :
       'Last 7 days');
     if (openWeek) {
       heading.type = 'button';
@@ -97,6 +110,7 @@ window.GoalWeek = (() => {
     }
     if(scenes) scenes(summary);
     else add(summary,'span','goal-rule',
+      optional(today) ? 'Practice is optional today' :
       // Returning after a gap: name what is kept, never a reset to zero.
       !rhythm.doneToday && rhythm.daysSinceLast>1 && rhythm.last28 ?
         'One question today picks the rhythm back up — your history is kept' :
@@ -127,5 +141,5 @@ window.GoalWeek = (() => {
       else mark.textContent = stamp.getUTCDate();
     }
   }
-  return Object.freeze({render,streak,consistency});
+  return Object.freeze({render,streak,consistency,targetFor,optional,optionalDays:Object.freeze([...optionalDays])});
 })();
