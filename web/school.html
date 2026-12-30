@@ -31,6 +31,7 @@
 <link rel="stylesheet" href="/ui/card-trail.css">
 <link rel="stylesheet" href="/ui/exam-badges.css">
 <link rel="stylesheet" href="/ui/today-focus.css">
+<link rel="stylesheet" href="/ui/focus.css">
 <link rel="stylesheet" href="/ui/today-task.css">
 <link rel="stylesheet" href="/ui/evidence-signal.css">
 <link rel="stylesheet" href="/ui/class-relay.css">
@@ -54,6 +55,7 @@
 <link rel="stylesheet" href="/ui/feedback-check.css">
 <link rel="stylesheet" href="/ui/flag-review.css">
 <link rel="stylesheet" href="/ui/term-help.css">
+<link rel="stylesheet" href="/ui/paper-filter.css">
 <script src="/ui/term-help.js" defer></script>
 <script src="/ui/chapter-class.js" defer></script>
 <script src="/ui/quick-check.js" defer></script>
@@ -75,6 +77,7 @@
 <script src="/ui/evidence-signal.js" defer></script>
 <script src="/ui/metrics.js" defer></script>
 <script src="/ui/today-focus.js" defer></script>
+<script src="/ui/focus.js" defer></script>
 <script src="/ui/class-relay.js" defer></script>
 <script src="/ui/relay-lesson.js" defer></script>
 <script src="/ui/writer-impact.js" defer></script>
@@ -98,6 +101,8 @@
 <script src="/ui/homework-editor.js" defer></script>
 <script src="/ui/feedback-check.js" defer></script>
 <script src="/ui/flag-review.js" defer></script>
+<script src="/paper-filter-data.js" defer></script>
+<script src="/ui/paper-filter.js" defer></script>
 <script src="/ui/route-titles.js" defer></script>
 <script src="/school.js" defer></script>
 <script src="/ui/mobile-nav.js" defer></script>
@@ -109,6 +114,7 @@
     <button id="home-link" hidden><i class="ti ti-school"></i>My learning</button>
     <button id="practice-link" aria-current="page"><i class="ti ti-book-2"></i>Past papers</button>
     <button id="history-link"><i class="ti ti-history"></i>My answers<span id="new-feedback" aria-live="polite" hidden></span></button>
+    <button id="paper-filter-link"><i class="ti ti-adjustments-horizontal"></i>Past papers filter</button>
   </nav>
   <nav id="staff-nav" class="top-links" aria-label="Teacher workspace" hidden>
     <button id="class-link" hidden><i class="ti ti-school"></i>G11</button>
@@ -161,6 +167,32 @@
       <p class="login-help"><i class="ti ti-shield-lock" aria-hidden="true"></i>First time here or forgot your password? Ask your teacher for an invite code.</p>
     </div>
   </form>
+  <section id="paper-filter-page" hidden>
+    <header class="pf-head">
+      <div class="pf-kicker">CAMBRIDGE 9618 · PAPER 3</div>
+      <h1>Past papers filter</h1>
+      <p class="pf-sub">Paper 3 questions grouped by syllabus section, weighted by how often each section has appeared across the last eight exam seasons.</p>
+    </header>
+    <section class="pf-freq">
+      <h2><i class="ti ti-bolt"></i>Frequency weight</h2>
+      <p class="pf-freq-note">Sections that appear in every season are marked in gold. Higher coverage means higher revision priority.</p>
+      <div class="pf-freq-grid" id="pf-freq-grid"></div>
+    </section>
+    <section class="pf-filters">
+      <div class="pf-filter-grid">
+        <div class="pf-field"><label for="pf-f-chapter">Chapter</label><select id="pf-f-chapter"></select></div>
+        <div class="pf-field"><label for="pf-f-section">Section</label><select id="pf-f-section"></select></div>
+        <div class="pf-field"><label for="pf-f-year">Year</label><select id="pf-f-year"></select></div>
+        <div class="pf-field"><label for="pf-f-season">Season</label><select id="pf-f-season"></select></div>
+        <div class="pf-field"><label for="pf-f-kw">Keyword</label><input type="search" id="pf-f-kw" placeholder="e.g. recursion, hashing, q6"></div>
+      </div>
+      <div class="pf-actions">
+        <button type="button" class="pf-reset" id="pf-reset">Clear filters</button>
+        <span class="pf-count" id="pf-count"></span>
+      </div>
+    </section>
+    <div class="pf-list" id="pf-list"></div>
+  </section>
   <section id="revision" hidden></section>
   <div id="study" hidden>
     <div id="drawer-mask" hidden></div>

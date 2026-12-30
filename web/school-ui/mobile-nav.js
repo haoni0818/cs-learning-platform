@@ -31,7 +31,7 @@
   ];
   const labels={cards:'Flashcards',progress:'Progress',tasks:'Homework',map:'Topic map',chapter1:'Lesson paths',recall:'Mistakes',
     library:'Paper index',records:'History',history:'My answers',materials:'Resources',
-    timed:'Timed practice',feed:'Community',creator:'Studio',logout:'Sign out'};
+    timed:'Timed practice',feed:'Community',creator:'Studio',logout:'Sign out',paperfilter:'Past papers filter'};
   function node(parent,tag,style,text){
     const item=document.createElement(tag);
     item.className=style;
@@ -68,7 +68,7 @@
       sheet.close();
       if(key==='cards'){window.StudyPlan.navigate('flashcards');return;}
       if(key==='timed'){window.TimedPaper.open();return;}
-      const control={practice:'practice-link',history:'history-link',
+      const control={practice:'practice-link',history:'history-link',paperfilter:'paper-filter-link',
         materials:'materials-link',logout:'out',login:'student-login-link',switch:'switch-view'}[key];
       if(control){
         const dest=$(control);
@@ -113,7 +113,8 @@
     group('Study tools',[
       ['cards','stack-2'],['timed','clock'],['history','history','history-link'],
       ['recall','book-2'],['progress','report-analytics'],['records','list-details','sp-records'],
-      ['chapter1','flag'],['map','layout-list'],['library','books','sp-library'],['materials','folder','materials-link']
+      ['chapter1','flag'],['map','layout-list'],['library','books','sp-library'],['materials','folder','materials-link'],
+      ['paperfilter','adjustments-horizontal','paper-filter-link']
     ]);
     group('',[['login','user','student-login-link'],['switch','school','switch-view'],['logout','logout','out']]);
     sheet.addEventListener('click',event=>{

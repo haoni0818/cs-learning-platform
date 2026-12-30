@@ -1,0 +1,79 @@
+/* Past papers filter · Paper 3 classified question bank + frequency weights */
+#paper-filter-page{
+  --pf-ink:#18382d;--pf-green:#087855;--pf-deep:#04563d;--pf-mint:#dff5e9;
+  --pf-line:#dde6e1;--pf-muted:#5a6d67;--pf-gold:#f0b43c;--pf-soft:#f2f7f4;
+  --pf-warm:#fff7e6;--pf-blue:#eaf3ff;
+  color:var(--pf-ink);font:15px/1.5 var(--tblr-font-sans-serif);
+  height:100%;overflow-y:auto;scrollbar-gutter:stable;
+  padding:26px max(25px,calc((100vw - 1120px)/2)) 90px;
+}
+#paper-filter-page[hidden]{display:none}
+
+.pf-kicker{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--pf-muted)}
+.pf-head h1{font-size:clamp(24px,3.4vw,32px);font-weight:800;letter-spacing:-.02em;margin:6px 0 8px}
+.pf-head .pf-sub{color:var(--pf-muted);max-width:720px}
+
+/* Frequency weight board ------------------------------------------------- */
+.pf-freq{margin-top:22px;background:#fff;border:1px solid var(--pf-line);border-radius:20px;padding:18px 20px}
+.pf-freq h2{font-size:16px;font-weight:800;margin:0 0 4px;display:flex;align-items:center;gap:8px}
+.pf-freq h2 .ti{color:var(--pf-gold)}
+.pf-freq .pf-freq-note{font-size:13px;color:var(--pf-muted);margin:0 0 14px}
+.pf-freq-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.pf-freq-item{border:1px solid var(--pf-line);border-radius:14px;padding:12px 14px;background:#fff;transition:border-color .15s}
+.pf-freq-item[data-hot="8"]{border-color:#c9e9d6;background:linear-gradient(135deg,var(--pf-mint),#fff 130%)}
+.pf-freq-top{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.pf-freq-code{font-weight:800;font-size:14px}
+.pf-freq-name{font-size:12px;color:var(--pf-muted);margin-top:2px;min-height:17px}
+.pf-freq-track{height:6px;border-radius:99px;background:var(--pf-soft);margin-top:10px;overflow:hidden}
+.pf-freq-fill{height:100%;border-radius:99px;background:var(--pf-green)}
+.pf-freq-item[data-hot="8"] .pf-freq-fill{background:var(--pf-gold)}
+.pf-freq-meta{display:flex;justify-content:space-between;font-size:12px;color:var(--pf-muted);margin-top:6px}
+.pf-freq-item[data-hot="8"] .pf-freq-meta .pf-hot-tag{color:#8a5a08;font-weight:700}
+
+/* Filters ---------------------------------------------------------------- */
+.pf-filters{margin-top:24px;background:#fff;border:1px solid var(--pf-line);border-radius:20px;padding:16px 18px}
+.pf-filter-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.pf-field label{display:block;font-size:12px;font-weight:700;color:var(--pf-muted);margin-bottom:5px}
+.pf-field select,.pf-field input{width:100%;height:38px;border:1px solid var(--pf-line);border-radius:10px;
+  background:#fff;color:var(--pf-ink);padding:0 11px;font:14px var(--tblr-font-sans-serif)}
+.pf-field input::placeholder{color:#9db0aa}
+.pf-actions{display:flex;align-items:center;justify-content:space-between;margin-top:13px;gap:12px}
+.pf-count{font-size:13px;color:var(--pf-muted)}
+.pf-reset{height:36px;padding:0 15px;border-radius:11px;border:1px solid var(--pf-line);
+  background:#fff;color:var(--pf-ink);font:700 13.5px var(--tblr-font-sans-serif);cursor:pointer}
+.pf-reset:hover{background:var(--pf-soft)}
+
+/* Question cards ---------------------------------------------------------- */
+.pf-list{margin-top:18px;display:grid;gap:16px}
+.pf-card{background:#fff;border:1px solid var(--pf-line);border-radius:20px;padding:16px 18px}
+.pf-card-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 12px;margin-bottom:10px}
+.pf-gid{font-weight:800;font-size:15px}
+.pf-sec{font-size:12px;color:var(--pf-green);background:var(--pf-mint);border-radius:99px;padding:3px 10px;font-weight:700}
+.pf-badges{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.pf-badge{font-size:11.5px;font-weight:650;color:var(--pf-muted);background:var(--pf-soft);
+  border:1px solid var(--pf-line);border-radius:8px;padding:3px 8px}
+.pf-badge.dup{color:#8a5a08;background:var(--pf-warm);border-color:#f2da9f}
+.pf-imgbox{margin:10px 0 8px}
+.pf-imgbox img{width:100%;height:auto;border:1px solid var(--pf-line);border-radius:14px;display:block;background:#fff}
+.pf-secondary{font-size:12.5px;color:var(--pf-muted);margin-top:8px}
+.pf-codes{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.pf-codes code{font-size:11.5px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:#0b624c;
+  background:var(--pf-mint);border-radius:6px;padding:2px 6px}
+.pf-answer-btn{margin-top:12px;display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 15px;
+  border-radius:11px;border:none;background:var(--pf-green);color:#fff;font:700 13.5px var(--tblr-font-sans-serif);
+  box-shadow:0 3px 0 var(--pf-deep);cursor:pointer;transition:transform .1s,box-shadow .1s}
+.pf-answer-btn:hover{transform:translateY(-1px)}
+.pf-answer-btn:active{transform:translateY(1px);box-shadow:0 1px 0 var(--pf-deep)}
+.pf-answer-box{display:none;margin-top:14px}
+.pf-answer-box.open{display:block}
+.pf-ans-label{font-size:12px;font-weight:700;color:var(--pf-muted);display:block;margin-bottom:6px}
+
+.pf-empty{padding:36px 20px;text-align:center;color:var(--pf-muted);background:var(--pf-soft);
+  border:1px dashed var(--pf-line);border-radius:16px}
+
+@media (max-width:760px){
+  #paper-filter-page{padding-top:18px}
+  .pf-filter-grid{grid-template-columns:1fr 1fr}
+  .pf-freq-grid{grid-template-columns:1fr 1fr}
+}
+@media print{#paper-filter-page{display:none!important}}
