@@ -107,7 +107,10 @@ function render(root,data,scope,{qname,title,launch,topic,choose}){
   function draw(focus){
     const start=cursor;
     for(const p of items.slice(cursor,cursor+12)){grid.append(card(p));cursor++;}
-    if(cursor<items.length)root.append(more);else more.remove();
+    if(cursor<items.length){
+      more.firstChild.textContent=Math.min(12,items.length-cursor)+' more';
+      root.append(more);
+    }else more.remove();
     if(focus)grid.children[start].querySelector('button').focus();
   }
   draw(false);

@@ -138,7 +138,7 @@ window.FeedbackCheck=(()=>{
       const repeat=s.previous===list.querySelector('input:checked')?.value;
       check.disabled=repeat;
       note.textContent=repeat?'That was your last choice. Try a different one.':
-        data.tries?'Hint · '+data.hint:'';
+        data.tries?(data.hint?'Hint · '+data.hint:'Try another answer.'):'';
     };
     form.onsubmit=async event=>{
       event.preventDefault();
