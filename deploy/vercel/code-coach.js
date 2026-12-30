@@ -181,8 +181,9 @@ window.CodeCoach=(()=>{
       }else if(msg&&msg!=='AssertionError')add(host,'p','coach-message',msg);
       hint(host,advice(msg)||test.hint);
     }
-    function showIssues(root,rows,issues,lost){
-      let pos=0,label;
+    function showIssues(root,rows,issues,lost,meter){
+      const panels=new Map();
+      let pos=0,label,active;
       if(issues.length>1){
         const controls=add(root,'div','coach-navigation');
         label=add(controls,'span','');
@@ -198,9 +199,17 @@ window.CodeCoach=(()=>{
       function show(){
         const i=issues[pos];
         if(label)label.textContent='Issue '+(pos+1)+' of '+issues.length;
-        focus.replaceChildren();
-        if(lost.includes(i))add(focus,'span','coach-regression','Passed last time');
-        detail(focus,rows[i],task.tests[i]);
+        meter.forEach((segment,index)=>{
+          if(!rows[index].ok)segment.className=index===i?'selected':'';
+        });
+        // Keep expanded hints and tracebacks until the student edits or reruns.
+        if(active)active.hidden=true;
+        active=panels.get(i);
+        if(active){active.hidden=false;return;}
+        active=add(focus,'div','coach-case');
+        panels.set(i,active);
+        if(lost.includes(i))add(active,'span','coach-regression','New since last check');
+        detail(active,rows[i],task.tests[i]);
       }
       show();
     }
@@ -226,11 +235,10 @@ window.CodeCoach=(()=>{
         add(summary,'strong','',passed+' / '+rows.length+' checks passed');
         if(fixed.length)add(summary,'span','coach-fixed',fixed.length+' fixed'+
           (fixed.length<=2?' · '+fixed.map(i=>task.tests[i].name).join(' · '):''));
-        if(lost.length)add(summary,'span','coach-regression',lost.length+(lost.length===1?' new issue':' new issues'));
         const track=add(root,'div','coach-meter');
         track.setAttribute('aria-hidden','true');
-        for(const row of rows)add(track,'span',row.ok?'passed':'');
-        if(issues.length)showIssues(root,rows,issues,lost);
+        const meter=rows.map(row=>add(track,'span',row.ok?'passed':''));
+        if(issues.length)showIssues(root,rows,issues,lost,meter);
         else if(homework)add(root,'p','coach-hint','All checks passed. Your teacher awards the marks.');
         if(passed){
           const list=add(root,'details','coach-list');
