@@ -6,6 +6,7 @@ import re
 import unittest
 
 from scripts.guest_advanced import PROGRAMMING, PAPER_3_FIRST, PAPER_3_LAST, public_topics
+from scripts.exam_review import digest
 from scripts.guest_python import runtime
 
 
@@ -15,12 +16,14 @@ class PublicAdvanced(unittest.TestCase):
         self.assertEqual(len(topics), 18)
         self.assertEqual(topics, public_topics())
         checks = set()
-        for topic in topics:
+        for n, topic in enumerate(topics):
             self.assertEqual(len(topic["cards"]), 4)
             self.assertEqual(len(topic["skills"]), 3)
             for skill in topic["skills"]:
                 items = skill["items"]
-                self.assertEqual(len({q["prompt"] for q in items}), 4)
+                count = 16 if n >= 15 else 4
+                self.assertEqual(len(items), count)
+                self.assertEqual(len({q["prompt"] for q in items}), count)
                 self.assertEqual({q["key"] for q in items}, {0, 1, 2})
                 for q in items:
                     self.assertEqual(q["answer"], q["options"][q["key"]])
@@ -33,8 +36,17 @@ class PublicAdvanced(unittest.TestCase):
                     self.assertEqual(len(set(check["options"])), 2)
                     self.assertIn(check["key"], (0, 1))
                     self.assertTrue(check["why"].strip())
-                self.assertEqual([0, 0, 1, 1], sorted(q["check"]["key"] for q in items))
-        self.assertEqual(len(checks), 216)
+                for start in range(0, count, 4):
+                    self.assertEqual([0, 0, 1, 1], sorted(q["check"]["key"] for q in items[start:start + 4]))
+                if n >= 15:
+                    self.assertEqual(sorted(sum(q["key"] == k for q in items) for k in range(3)), [5, 5, 6])
+                    for i in range(4):
+                        self.assertEqual({q["key"] for q in items[i::4]}, {0, 1, 2})
+                    for i, q in enumerate(items[4:], 4):
+                        self.assertEqual(q["parallelOf"], i % 4)
+                        self.assertNotEqual(q["key"], items[i - 4]["key"])
+                        self.assertNotEqual(q["challengeHint"], q["hint"])
+        self.assertEqual(len(checks), 324)
 
     def test_shuffled_g12_options_keep_their_own_explanation_and_follow_up_key(self):
         bank = public_topics()
@@ -50,6 +62,11 @@ class PublicAdvanced(unittest.TestCase):
 
     def test_programming_appends_without_moving_the_published_questions_or_answers(self):
         topics = public_topics()
+        for topic in topics[15:]:
+            for skill in topic["skills"]:
+                del skill["items"][4:]
+        # Also pin the original option-specific advice and follow-up questions.
+        self.assertEqual(digest(topics), "a71d0e5bac6186fa2bdaf0ab0e316458575cb74674ca46b2900a425a1d075eb0")
         # Older profiles and shared links refer to these exact answer positions.
         # The v0.94 bank clarifies three prompts. Teaching notes are
         # independent of lesson identities and may be revised separately.
