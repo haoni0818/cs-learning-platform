@@ -83,7 +83,20 @@ def require_question_id(question_id):
 @lru_cache(maxsize=1)
 def screenshot_reviews():
     path = Path(__file__).parent / "bank_data" / "practice_screenshots_v1.json"
-    return json.loads(path.read_text(encoding="utf8"))
+    try:
+        data = json.loads(path.read_text(encoding="utf8"))
+    except (ValueError, RecursionError):
+        data = None
+    if not isinstance(data, dict):
+        return {}
+    # A malformed entry stays present with empty fields so callers fail
+    # closed (fingerprint mismatch) instead of crashing or falling through
+    # to an unreviewed image.
+    return {key: value if isinstance(value, dict)
+            and isinstance(value.get("question_fingerprint"), str)
+            and isinstance(value.get("png_sha256"), str)
+            else {"question_fingerprint": "", "png_sha256": ""}
+            for key, value in data.items()}
 
 
 async def practice_image(question_id, fingerprint, published, full_bank=False):

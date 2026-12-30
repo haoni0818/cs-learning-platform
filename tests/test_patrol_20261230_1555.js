@@ -68,7 +68,7 @@ test('empty/invalid server fields have guards', () => {
   assert.match(source('../web/school-ui/paper-drill.js'),
     /data\.total\?Math\.min\(100,data\.completed\/data\.total\*100\):0/);
   assert.match(source('../web/school-ui/peer-checkpoint.js'),
-    /d\.assessed\?d\.passed\*100\/d\.assessed:0/);
+    /assessed\?passed\*100\/assessed:0/);
   const creator = source('../web/school-ui/creator.js');
   assert.match(creator, /create\.disabled=true/);
   assert.match(creator, /No topics available yet/);

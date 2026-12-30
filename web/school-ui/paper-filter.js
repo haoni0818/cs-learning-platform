@@ -2,9 +2,16 @@
 /* Past papers filter — classified Paper 3 question bank with frequency weights.
    Data: web/school-ui/paper-filter-data.js (window.PAPER_FILTER). Reads only; no writes. */
 window.PaperFilter = (() => {
-  const DATA = window.PAPER_FILTER;
+  const rawData = window.PAPER_FILTER;
+  const DATA = rawData && typeof rawData === 'object' ? {
+    total_seasons: Number.isFinite(rawData.total_seasons) && rawData.total_seasons > 0 ? rawData.total_seasons : 1,
+    chapters: rawData.chapters && typeof rawData.chapters === 'object' ? rawData.chapters : {},
+    groups: (Array.isArray(rawData.groups) ? rawData.groups : []).filter(g => g && typeof g === 'object'),
+    section_names: rawData.section_names && typeof rawData.section_names === 'object' ? rawData.section_names : {},
+  } : {total_seasons: 1, chapters: {}, groups: [], section_names: {}};
   const $ = id => document.getElementById(id);
   let rendered = false;
+  let bound = false;
 
   function el(parent, tag, text) {
     const n = document.createElement(tag);
@@ -27,7 +34,7 @@ window.PaperFilter = (() => {
     grid.replaceChildren();
     const secs = [];
     for (const n of Object.keys(DATA.chapters).sort((a, b) => a - b)) {
-      for (const s of DATA.chapters[n].sections) secs.push({ chapter: n, ...s });
+      for (const s of (Array.isArray(DATA.chapters[n]?.sections) ? DATA.chapters[n].sections : [])) if (s && typeof s === 'object') secs.push({ chapter: n, ...s });
     }
     secs.sort((a, b) => b.seasons - a.seasons || a.code.localeCompare(b.code));
     for (const s of secs) {
@@ -58,12 +65,12 @@ window.PaperFilter = (() => {
   DATA.groups.forEach(g => bySection.set(g.gid, g));
 
   const chapterItems = Object.keys(DATA.chapters).sort((a, b) => a - b)
-    .map(n => ({ value: n, label: 'Chapter ' + n + ' · ' + DATA.chapters[n].name }));
-  const yearItems = [...new Set(DATA.groups.flatMap(g => g.sources.map(s => s.year)))].sort();
+    .map(n => ({ value: n, label: 'Chapter ' + n + ' · ' + (DATA.chapters[n]?.name || '') }));
+  const yearItems = [...new Set(DATA.groups.flatMap(g => (Array.isArray(g.sources) ? g.sources : []).map(s => s?.year).filter(y => y != null)))].sort();
 
   function sectionsFor(ch) {
     if (!ch || !DATA.chapters[ch]) return [];
-    return DATA.chapters[ch].sections.map(s => ({ value: s.code, label: s.code + ' · ' + (DATA.section_names[s.code] || s.name) }));
+    return (Array.isArray(DATA.chapters[ch].sections) ? DATA.chapters[ch].sections : []).filter(s => s && typeof s === 'object').map(s => ({ value: s.code, label: s.code + ' · ' + (DATA.section_names[s.code] || s.name) }));
   }
 
   function fillSelect(sel, items, allLabel) {
@@ -160,12 +167,12 @@ window.PaperFilter = (() => {
   function matches(g, f) {
     if (f.chapter && g.chapter !== Number(f.chapter)) return false;
     if (f.section && g.section !== f.section) return false;
-    if (f.year && !g.sources.some(s => s.year === f.year)) return false;
-    if (f.season && !g.sources.some(s => s.season === f.season)) return false;
+    if (f.year && !(Array.isArray(g.sources) && g.sources.some(s => s?.year === f.year))) return false;
+    if (f.season && !(Array.isArray(g.sources) && g.sources.some(s => s?.season === f.season))) return false;
     if (f.kw) {
       const hay = [g.gid, g.section, g.secondary, (DATA.section_names[g.section] || ''),
-        g.fine_codes.join(' '), g.sources.map(s => s.label).join(' '),
-        'Chapter ' + g.chapter, DATA.chapters[g.chapter].name].join(' ');
+        (Array.isArray(g.fine_codes) ? g.fine_codes : []).join(' '), (Array.isArray(g.sources) ? g.sources : []).map(s => s?.label || '').join(' '),
+        'Chapter ' + g.chapter, DATA.chapters[g.chapter]?.name || ''].join(' ');
       if (!normKw(hay).includes(normKw(f.kw))) return false;
     }
     return true;
@@ -196,6 +203,8 @@ window.PaperFilter = (() => {
   }
 
   function bind() {
+    if (bound) return;
+    bound = true;
     $('pf-f-chapter').addEventListener('change', () => {
       fillSelect($('pf-f-section'), sectionsFor($('pf-f-chapter').value), 'All sections');
       runList();
@@ -203,7 +212,8 @@ window.PaperFilter = (() => {
     for (const id of ['pf-f-section', 'pf-f-year', 'pf-f-season']) {
       $(id).addEventListener('change', runList);
     }
-    $('pf-f-kw').addEventListener('input', runList);
+    $('pf-f-kw').addEventListener('input', e => { if (!e?.isComposing) runList(); });
+    $('pf-f-kw').addEventListener('compositionend', runList);
     $('pf-reset').addEventListener('click', () => {
       $('pf-f-chapter').value = '';
       fillSelect($('pf-f-section'), [], 'All sections');

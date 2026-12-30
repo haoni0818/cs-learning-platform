@@ -208,7 +208,7 @@ async def post_response(client, payload, *, key=None):
                 try:
                     error = json.loads(raw).get("error", {})
                     quota = error.get("code") in {"insufficient_quota", "billing_hard_limit_reached"}
-                except (TypeError, ValueError, AttributeError):
+                except (TypeError, ValueError, AttributeError, RecursionError):
                     quota = False
                 raise ProviderError("quota" if quota else "rate_limited", status=status,
                                     retry_after=_retry_after(response.headers.get("retry-after")))
@@ -223,7 +223,7 @@ async def post_response(client, payload, *, key=None):
         raise ProviderError("unavailable") from None
     try:
         result = json.loads(raw)
-    except (ValueError, UnicodeError):
+    except (ValueError, UnicodeError, RecursionError):
         raise ProviderError("invalid_response") from None
     if not isinstance(result, dict) or not isinstance(result.get("status"), str):
         raise ProviderError("invalid_response")

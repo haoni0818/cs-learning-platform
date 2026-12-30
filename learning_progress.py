@@ -104,7 +104,9 @@ def _summary(records, warmups):
     total = Fraction()
     for chapter in range(1, 9):
         candidates = [(Fraction(r["score"], r["max_marks"]), r)
-                      for r in records if r["chapter"] == chapter]
+                      for r in records if r["chapter"] == chapter
+                      and type(r["score"]) is int and type(r["max_marks"]) is int
+                      and 0 <= r["score"] <= r["max_marks"] and r["max_marks"] > 0]
         candidates.sort(key=lambda pair: (-pair[0], pair[1]["question_id"]))
         best = candidates[:REQUIRED]
         exam = sum((ratio for ratio, _ in best), Fraction()) / REQUIRED

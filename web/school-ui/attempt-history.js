@@ -103,22 +103,23 @@ window.AttemptHistory=(()=>{
     let prior=null;
     for(let i=rows.length-1;i>=0;i--){
       const row=rows[i];
+      if(!row||typeof row!=='object')continue;
       if(row.question_id!==current)continue;
       const view=studentCards.get(row.id),now=released(row);
-      if(now&&prior&&now.max===prior.max&&now.id!==prior.id)compare(view,now,prior);
-      else if(view.comparison){view.comparison.panel.remove();view.comparison=null;}
+      if(now&&prior&&view&&now.max===prior.max&&now.id!==prior.id)compare(view,now,prior);
+      else if(view?.comparison){view.comparison.panel.remove();view.comparison=null;}
       if(now)prior=now;
     }
   }
   function draw(){
     if(leaving||role!=='student')return;
     const focused=detail?.id===current ? detail : null;
-    const displayed=focused ? [...focused.rows,...recent.filter(r=>r.question_id!==current)] : recent;
+    const displayed=focused ? [...(Array.isArray(focused.rows)?focused.rows:[]),...recent.filter(r=>r.question_id!==current)] : recent;
     renderRows(displayed);
     compareGrades(displayed);
     const journal=book?.rows||recent;
     navigation.render(recent,overview,journal);
-    const total=overview.total;
+    const total=Number.isFinite(overview.total)?Math.max(0,Math.trunc(overview.total)):recent.length;
     el('journal-total').textContent=total===1?'1 answer · Open to see feedback':total+' answers · Choose one to see feedback';
     el('journal-pages').hidden=!book && total<=recent.length;
     el('journal-new').disabled=el('journal-back').disabled=!book;
@@ -150,7 +151,7 @@ window.AttemptHistory=(()=>{
     try{
       const result=await page({before});
       if(run!==journalRun||leaving)return;
-      book=result.rows.length?{...result,before,stack}:null;
+      book=Array.isArray(result.rows)&&result.rows.length?{...result,before,stack}:null;
       draw();
       if(direction!=='sync')el('journal').scrollTop=0;
     }catch(e){
@@ -210,7 +211,7 @@ window.AttemptHistory=(()=>{
     try{
       const result=await page({question_id:id,...args});
       if(run!==questionRun||leaving||current!==id)return;
-      detail={...result,...args,args,id};
+      detail={...result,rows:Array.isArray(result.rows)?result.rows.filter(r=>r&&typeof r==='object'):[],...args,args,id};
       draw();
       if(mode==='older'||mode==='new')el('history-section').scrollTop=0;
     }catch(e){
@@ -243,14 +244,16 @@ window.AttemptHistory=(()=>{
     // A live update must not replace the cursor chosen by a click still in flight.
     while((reading||browsing)&&!leaving)await Promise.all([reading,browsing]);
     if(leaving)return;
-    recent=fresh;overview=model;
-    index=new Map(model.questions.map(q=>[q.question_id,q]));
+    recent=Array.isArray(fresh)?fresh.filter(r=>r&&typeof r==='object'):[];
+    overview=model&&typeof model==='object'?model:{total:0,questions:[]};
+    if(!Array.isArray(overview.questions))overview={...overview,questions:[]};
+    index=new Map(overview.questions.filter(q=>q&&typeof q==='object').map(q=>[q.question_id,q]));
     if(detail||book){
       // A fresh release (including revocation) wins over the paginated cache
       // even before the requests for older records return.
-      const latest=new Map(fresh.map(row=>[row.id,row]));
+      const latest=new Map(recent.map(row=>[row.id,row]));
       for(const cursor of [detail,book])if(cursor)
-        cursor.rows=cursor.rows.map(row=>latest.get(row.id)??row);
+        cursor.rows=(Array.isArray(cursor.rows)?cursor.rows:[]).filter(r=>r&&typeof r==='object').map(row=>latest.get(row.id)??row);
     }
     window.Revision?.syncPractice(model);
     draw();
@@ -260,6 +263,6 @@ window.AttemptHistory=(()=>{
       tasks.push(openQuestion(current,null,'sync'));
     await Promise.all(tasks);
   }
-  const eligible=()=>overview.questions.filter(q=>q.graded).map(q=>q.question_id);
+  const eligible=()=>(Array.isArray(overview?.questions)?overview.questions:[]).filter(q=>q&&q.graded).map(q=>q.question_id);
   return {init,synchronize,openQuestion,reset,count,draw,eligible};
 })();

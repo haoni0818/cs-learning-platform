@@ -19,9 +19,10 @@ window.ExamBadges=(()=>{
   function button(p,cls,label,fn){
     const b=add(p,'button',cls,label);b.type='button';b.onclick=fn;return b;
   }
+  const levelOf=t=>Math.min(3,Math.max(0,Math.trunc(t?.level)||0));
   const name=t=>window.CardStudio.label(t);
   const paper=id=>navigation.describe({id}).label;
-  const date=day=>day.replaceAll('-','.');
+  const date=day=>typeof day==='string'?day.replaceAll('-','.'):'—';
   function before(p){
     const focus=p.querySelector('.eb-root :focus');
     return {rules:p.querySelector('.eb-rules')?.open,
@@ -32,7 +33,7 @@ window.ExamBadges=(()=>{
   function labelFor(t){
     if(t.stage==='pending')return 'Awaiting mark';
     if(t.stage==='retry')return 'Correction needed';
-    if(t.level)return 'Earned · '+medals[t.level-1];
+    if(levelOf(t))return 'Earned · '+medals[levelOf(t)-1];
     if(t.missing_parts)return 'Missing part marks';
     return 'Not yet';
   }
@@ -40,7 +41,7 @@ window.ExamBadges=(()=>{
     const state=labelFor(t);
     if(chip.textContent===state)return;
     chip.textContent=state;
-    chip.dataset.level=t.level;
+    chip.dataset.level=levelOf(t);
     chip.dataset.stage=t.stage;
   }
   function track(t,q){
@@ -62,7 +63,7 @@ window.ExamBadges=(()=>{
     try{
       const report=await api('/v1/exam-badges');
       if(visibleChip()!==chip)return;
-      const item=report.topics.find(t=>t.topic===chip.dataset.topic);
+      const item=(Array.isArray(report?.topics)?report.topics:[]).find(t=>t?.topic===chip.dataset.topic);
       if(item)showLive(chip,item);
       else chip.remove();
     }catch{
@@ -79,10 +80,10 @@ window.ExamBadges=(()=>{
     if(t.action==='pending')return 'Your latest answer is awaiting a mark. Badges will update automatically.';
     if(t.action==='empty'){
       if(!t.capacity)return 'No question can assess this topic separately yet. Try flashcards first.';
-      if(t.level>=t.capacity)return 'You have earned the highest badge available. Further checks need different questions.';
+      if(levelOf(t)>=t.capacity)return 'You have earned the highest badge available. Further checks need different questions.';
       return t.available?'These questions are reserved for other checks. Try flashcards first.':'No new question is available. Repeating one will not unlock the next badge.';
     }
-    if(t.action==='wait')return date(t.next_on)+' · '+medals[t.level]+' opens. Save the new question and practise flashcards today.';
+    if(t.action==='wait')return date(t.next_on)+' · '+medals[Math.min(2,levelOf(t))]+' opens. Save the new question and practise flashcards today.';
     if(t.action==='complete')return 'You passed both checks. Make a card explaining your method.';
     return ({history:t.history?.weak?'Revisit a part where you lost marks. Reach the target on your next attempt for your first badge.':'Retry this question to set a starting point.',
       begin:'Complete the entire question. Your topic result appears after marking.',retry:'Your last mark was below target. Correct your answer to earn the first badge again.',
@@ -99,14 +100,14 @@ window.ExamBadges=(()=>{
       add(titleLine,'span','',hint);
       add(row,'div','eb-paper',paper(entry.question_id)+(history?'':entry.first?' · First attempt':' · Previous work'));
       const points=box(row,'eb-points');
-      for(const part of entry.parts?.length?entry.parts:[entry]){
+      for(const part of Array.isArray(entry.parts)&&entry.parts.length?entry.parts.filter(x=>x&&typeof x==='object'):[entry]){
         const ok=part.score*100>=part.max_marks*d.percent;
         const line=(part.part||'Whole question')+' '+part.score+'/'+part.max_marks;
         add(points,'span',ok?'pass':'miss',line+(ok?' · Passed':' · Below target'));
       }
     }
-    t.proof.forEach((e,i)=>item(medals[i],e));
-    if(t.latest&&!t.proof.some(e=>e.question_id===t.latest.question_id&&e.day===t.latest.day&&
+    (Array.isArray(t.proof)?t.proof:[]).filter(e=>e&&typeof e==='object').slice(0,3).forEach((e,i)=>item(medals[i],e));
+    if(t.latest&&typeof t.latest==='object'&&!(Array.isArray(t.proof)?t.proof:[]).some(e=>e&&typeof e==='object'&&e.question_id===t.latest.question_id&&e.day===t.latest.day&&
       e.first===t.latest.first&&e.score===t.latest.score&&e.source===t.latest.source&&JSON.stringify(e.parts)===JSON.stringify(t.latest.parts)))
       item('Latest',t.latest);
     if(!list.childElementCount&&t.history&&t.stage!=='pending')item('Earlier work',t.history,true);
@@ -125,7 +126,7 @@ window.ExamBadges=(()=>{
     try{
       const data=await api('/v1/exam-badges');
       if(!b.isConnected||leaving||document.querySelector('dialog[open]'))return;
-      const fresh=data.topics.find(x=>x.topic===t.topic);
+      const fresh=(Array.isArray(data?.topics)?data.topics:[]).find(x=>x?.topic===t.topic);
       if(fresh?.action!==t.action||fresh?.target?.question_id!==t.target.question_id){
         note.textContent='Your marks or progress have changed. Choose from the updated list.';reload();return;
       }
@@ -138,7 +139,7 @@ window.ExamBadges=(()=>{
   }
   function detail(p,t,d,reload){
     const wrap=box(p,'eb-detail');
-    Object.assign(wrap.dataset,{topic:t.topic,stage:t.stage,level:t.level});
+    Object.assign(wrap.dataset,{topic:t.topic,stage:t.stage,level:levelOf(t)});
     const left=box(wrap,'eb-left');
     const caption=box(left,'eb-caption');
     add(caption,'span','',t.topic===d.recommended?'Suggested':'Chapter '+t.chapter);
@@ -146,8 +147,8 @@ window.ExamBadges=(()=>{
     add(left,'h3','',name(t.topic));
     const path=box(left,'eb-path');
     medals.forEach((item,i)=>{
-      const earned=t.level>i,empty=t.capacity<=i;
-      const step=box(path,'eb-step '+(earned?'is-earned':empty?'is-empty':t.level===i?'is-next':''));
+      const earned=levelOf(t)>i,empty=!(t.capacity>i);
+      const step=box(path,'eb-step '+(earned?'is-earned':empty?'is-empty':levelOf(t)===i?'is-next':''));
       const circle=add(step,'b');
       if(earned)icon(circle,'check');else circle.textContent=empty?'–':String(i+1);
       add(step,'span','',item);
@@ -167,14 +168,14 @@ window.ExamBadges=(()=>{
     }
     if(t.stage!=='new')button(actions,'co-plain eb-grow','Progress',()=>window.SkillProgress.show(t.topic));
     button(actions,'co-plain eb-cards','Practise cards',()=>window.Community.practiceTopic(t.topic));
-    if(t.level)button(actions,'co-link eb-write','Share a method',()=>window.Community.shareCard(t.topic));
+    if(levelOf(t))button(actions,'co-link eb-write','Share a method',()=>window.Community.shareCard(t.topic));
     proof(wrap,t,d);
   }
   function render(p,d,reload,previous){
     const root=add(p,'section','eb-root');
     const title=box(root,'eb-top');
     add(title,'h2','','Exam badges');
-    if(!d){
+    if(!d||!Array.isArray(d.topics)||!d.summary||typeof d.summary!=='object'){
       add(root,'p','co-sub','Could not load your marks.');
       button(root,'co-plain','Retry',reload);return;
     }
@@ -205,8 +206,8 @@ window.ExamBadges=(()=>{
     const area=box(panel,'eb-view');
     function update(){
       const normalized=window.CardStudio.normalize(term);
-      const rows=d.topics.filter(t=>{
-        if(filter&&t.level<filter)return false;
+      const rows=d.topics.filter(t=>t&&typeof t==='object'&&typeof t.topic==='string').filter(t=>{
+        if(filter&&levelOf(t)<filter)return false;
         const meta=window.CardStudio.get(t.topic);
         return !normalized||(meta?window.CardStudio.matches(meta,normalized):
           window.CardStudio.normalize(t.topic+name(t.topic)).includes(normalized));
@@ -227,7 +228,8 @@ window.ExamBadges=(()=>{
       select.value=current.topic;
       detail(area,current,d,reload);
     }
-    input.oninput=()=>{term=input.value;selected='';filter=0;update();};
+    input.oninput=e=>{if(e?.isComposing)return;term=input.value;selected='';filter=0;update();};
+    input.addEventListener('compositionend',()=>{term=input.value;selected='';filter=0;update();});
     select.onchange=()=>{selected=select.value;update();};
     const info=add(root,'details','eb-rules');info.open=!!previous?.rules;
     add(info,'summary','','How do badges work?');

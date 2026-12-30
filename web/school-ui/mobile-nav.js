@@ -120,7 +120,7 @@
     sheet.addEventListener('click',event=>{
       if(event.target!==sheet)return;
       const r=sheet.getBoundingClientRect();
-      if(event.clientY<r.top||event.clientX<r.left||event.clientX>r.right)sheet.close();
+      if(event.clientY<r.top||event.clientY>r.bottom||event.clientX<r.left||event.clientX>r.right)sheet.close();
     });
     function current(){
       if(!revision.hidden){
@@ -181,7 +181,9 @@
     render();
     document.body.classList.add('mn-ready');
     return ()=>{
+      const hadFocus=bar.contains(document.activeElement)||sheet.contains(document.activeElement);
       observe.disconnect();sheet.close();bar.remove();sheet.remove();
+      if(hadFocus)document.querySelector('.top-links button,.top-links a,header button,header a')?.focus({preventScroll:true});
       document.body.classList.remove('mn-ready');
     };
   }

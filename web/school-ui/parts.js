@@ -6,12 +6,16 @@ function el(tag,cls,label){
   if(label!=null) node.textContent=label;
   return node;
 }
+const validPart=p=>p&&typeof p==='object'&&typeof p.part==='string'&&
+  Number.isFinite(p.score)&&Number.isFinite(p.max_marks);
 function badges(host,parts){
-  if(!parts?.length)return;
+  if(!Array.isArray(parts))return;
+  parts=parts.filter(validPart);
+  if(!parts.length)return;
   const list=el('div','part-awards');
   list.setAttribute('aria-label','Relevant parts');
   for(const p of parts){
-    const label=names[p.source]+' '+p.part+'  '+p.score+'/'+p.max_marks;
+    const label=(names[p.source]||'Marked')+' '+p.part+'  '+p.score+'/'+p.max_marks;
     list.append(el('span',p.weak?'part-mark':p.score===p.max_marks?'part-full':'part-strong',label));
   }
   host.append(list);
@@ -24,9 +28,10 @@ function btn(label,cls,fn,icon){
   return b;
 }
 function render(root,data,scope,{qname,title,launch,topic,choose}){
-  const rows=data.parts||[];
+  const rows=(Array.isArray(data?.parts)?data.parts:[]).filter(validPart);
+  if(!['weak','improved','all'].includes(scope))scope='all';
   const weak=p=>p.weak&&!p.pending_id&&!p.revisited;
-  const improved=p=>p.previous!=null&&p.score>p.previous;
+  const improved=p=>Number.isFinite(p.previous)&&p.score>p.previous;
   const filters=[['weak','To practise',rows.filter(weak)],['improved','Improved',rows.filter(improved)],['all','All',rows]];
   const header=el('section','pm-controls');
   const tabs=el('div','pm-filters');
@@ -66,14 +71,14 @@ function render(root,data,scope,{qname,title,launch,topic,choose}){
     a.dataset.state=p.pending_id?'pending':p.revisited?'revisited':p.weak?'weak':'ok';
     a.dataset.question=p.question_id;a.dataset.part=p.part;
     const cap=el('div','pm-caption');
-    cap.append(el('span','',qname(p.question_id)),el('small','',names[p.source]));
+    cap.append(el('span','',qname(p.question_id)),el('small','',names[p.source]||''));
     a.append(cap);
     const main=el('div','pm-main');
     main.append(el('b','pm-label',p.part),el('h3','',p.topic?title(p.topic):'Past papers'));
     const score=el('div','pm-score');
     score.append(el('strong','',p.score),el('span','',' / '+p.max_marks));
     main.append(score);a.append(main);
-    const clue=(p.focus||'').split(' · ').slice(1).join(' · ');
+    const clue=(typeof p.focus==='string'?p.focus:'').split(' · ').slice(1).join(' · ');
     if(clue)a.append(el('p','pm-clue',clue));
     const meter=el('div','pm-meter');
     const n=Math.min(Math.max(0,p.max_marks||0),16);
@@ -82,7 +87,7 @@ function render(root,data,scope,{qname,title,launch,topic,choose}){
     const msg=el('div','pm-insight');
     if(p.pending_id)msg.textContent='Latest answer pending. Showing the previous mark.';
     else if(p.revisited)msg.textContent='Previous feedback reviewed';
-    else if(p.previous!=null){
+    else if(Number.isFinite(p.previous)){
       const gain=p.score-p.previous;
       msg.append(el('span','','Previous '+p.previous+'/'+p.max_marks+' → Now '+p.score+'/'+p.max_marks),
         el('b',gain>0?'pm-up':'',gain===0?'No change':gain>0?'+'+gain+' marks':gain+' marks'));
@@ -111,7 +116,7 @@ function render(root,data,scope,{qname,title,launch,topic,choose}){
       more.firstChild.textContent=Math.min(12,items.length-cursor)+' more';
       root.append(more);
     }else more.remove();
-    if(focus)grid.children[start].querySelector('button').focus();
+    if(focus)grid.children[start]?.querySelector('button')?.focus();
   }
   draw(false);
   root.append(el('p','sm-disclaimer','Each part counts once. Archived marks are for comparison only. The latest teacher mark takes precedence.'));

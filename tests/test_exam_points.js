@@ -25,6 +25,23 @@ const fresh=()=>({days:[],goalCards:{},logs:{},tries:{},sessions:{},cards:{},pas
 const examSkills=net.skills.filter(id=>id>=272);
 const byId=(a,b)=>a-b;
 
+test('the update warning accepts every installed topic, variant and card including old partial rounds',()=>{
+  const state=fresh();
+  state.recent={};
+  for(const id of recall.networks.skills){
+    state.tries[id]=1;
+    state.recent[id]=net.variantCount(id)-1;
+  }
+  for(const id of recall.networks.cards)state.cards[id]=id%2===0;
+  assert.equal(recall.needsBank(state),false);
+  for(const id of examSkills){
+    const first={day:20816,ids:[1,id,2],results:[true],pos:1,item:net.variantCount(id)-1};
+    assert.equal(recall.needsBank({...fresh(),sessions:{daily:first}}),false);
+    first.item++;
+    assert.equal(recall.needsBank({...fresh(),sessions:{daily:first}}),true);
+  }
+});
+
 test('reviewed marks require the correct paper, part, total and cap',()=>{
   const {match,permits}=window.ExamPractice;
   const {links,conditional}=JSON.parse(pointData);

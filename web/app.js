@@ -38,39 +38,81 @@ function studySummary(data){const p=el('section',undefined,'panel');p.append(el(
 function status(a){return a.score!==null?'Teacher reviewed':({'pending':'Queued','running':'Processing','complete':'Awaiting teacher review','failed':'Needs teacher review'}[a.state]||'Submitted');}
 function classOverview(data){
  const p=el('section',undefined,'panel');p.append(el('h2','Class question-type map'),el('p',data.note,'muted'));
- const priorities=data.reteach_priorities.map(id=>data.types.find(t=>t.type_id===id));
- p.append(el('p',priorities.length?'Reteach first: '+priorities.map(t=>`${t.title} (${t.counts.needs_practice}/${data.roster.length} need practice)`).join('; '):'No reviewed weakness identified yet. Collect more evidence where needed.'));
+ const types=Array.isArray(data?.types)?data.types:[],roster=Array.isArray(data?.roster)?data.roster:[];
+ const priorities=(Array.isArray(data?.reteach_priorities)?data.reteach_priorities:[]).map(id=>types.find(t=>t.type_id===id)).filter(Boolean);
+ p.append(el('p',priorities.length?'Reteach first: '+priorities.map(t=>`${t.title} (${t.counts?.needs_practice??0}/${roster.length} need practice)`).join('; '):'No reviewed weakness identified yet. Collect more evidence where needed.'));
  const wrap=el('div',undefined,'matrix-scroll'),table=el('table',undefined,'class-matrix'),head=el('thead'),hr=el('tr');
- for(const name of ['Topic / question type','Reviewed',...data.roster]){const th=el('th',name);th.scope='col';hr.append(th);}head.append(hr);table.append(head);
- const body=el('tbody');for(const t of data.types){const row=el('tr'),name=el('th');name.scope='row';add(name,el('small',t.topic),el('div',t.title));row.append(name,el('td',`${t.assessed}/${data.roster.length}`));
-  for(const cell of t.students){const td=el('td',undefined,'state-'+cell.state);add(td,el('strong',practiceStates[cell.state]),el('small',`${cell.reviewed_variants} reviewed · ${cell.independent_variants} independent`));if(cell.review_due)td.append(el('small','Spaced review due'));if(cell.inventory_gap)td.append(el('small','More new variants needed'));row.append(td);}body.append(row);}
+ for(const name of ['Topic / question type','Reviewed',...roster]){const th=el('th',name);th.scope='col';hr.append(th);}head.append(hr);table.append(head);
+ const body=el('tbody');for(const t of types){const row=el('tr'),name=el('th');name.scope='row';add(name,el('small',t.topic),el('div',t.title));row.append(name,el('td',`${t.assessed}/${roster.length}`));
+  for(const cell of Array.isArray(t.students)?t.students:[]){const td=el('td',undefined,'state-'+cell.state);add(td,el('strong',practiceStates[cell.state]),el('small',`${cell.reviewed_variants} reviewed · ${cell.independent_variants} independent`));if(cell.review_due)td.append(el('small','Spaced review due'));if(cell.inventory_gap)td.append(el('small','More new variants needed'));row.append(td);}body.append(row);}
  table.append(body);wrap.append(table);p.append(wrap);
- const plan=data.lesson_plan;if(plan){const section=el('section',undefined,'lesson-draft');section.append(el('h3',`${plan.minutes}-minute revision lesson · draft`));const focus=plan.focus.map(f=>`${f.title} (${f.needs_practice}/${f.roster_size} need practice)`);section.append(el('p',focus.length?'Focus: '+focus.join('; '):'No reviewed weakness yet. Start with diagnostic evidence.'));if(plan.diagnostic_candidates.length)section.append(el('small','Diagnostic candidates: '+plan.diagnostic_candidates.map(f=>f.title).join('; ')));if(plan.spaced_review_candidates.length)section.append(el('small','Spaced review: '+plan.spaced_review_candidates.map(f=>f.title).join('; ')));for(const phase of plan.phases)section.append(add(el('div',undefined,'lesson-phase'),el('strong',`${phase.minutes} min · ${phase.title}`),el('p',phase.task)));section.append(el('small',plan.note));p.append(section);}return p;
+ const plan=data?.lesson_plan;if(plan){const section=el('section',undefined,'lesson-draft');section.append(el('h3',`${plan.minutes}-minute revision lesson · draft`));const focus=(Array.isArray(plan.focus)?plan.focus:[]).map(f=>`${f.title} (${f.needs_practice}/${f.roster_size} need practice)`);section.append(el('p',focus.length?'Focus: '+focus.join('; '):'No reviewed weakness yet. Start with diagnostic evidence.'));if(plan.diagnostic_candidates?.length)section.append(el('small','Diagnostic candidates: '+plan.diagnostic_candidates.map(f=>f.title).join('; ')));if(plan.spaced_review_candidates?.length)section.append(el('small','Spaced review: '+plan.spaced_review_candidates.map(f=>f.title).join('; ')));for(const phase of Array.isArray(plan.phases)?plan.phases:[])section.append(add(el('div',undefined,'lesson-phase'),el('strong',`${phase.minutes} min · ${phase.title}`),el('p',phase.task)));section.append(el('small',plan.note));p.append(section);}return p;
 }
 let activityTimer;
 const draftControllers=new Map();
+let draftEdits=0;
+const draftConflict=e=>/^Draft changed in another tab\b/.test(e?.message);
 function bindDraft(q,ed,help,saved,activity,status){
  let revision=saved?.revision??0, last='', timer, chain=Promise.resolve(), disposed=false, clean=saved?'Saved on server':'No unsaved changes', failed='';
  if(saved){ed.restore(saved);help.value=saved.help_report;}
  const snapshot=()=>({answer:ed.payload()===null?ed.draft.value:'',structured:ed.payload(),help_report:help.value});
  last=JSON.stringify(snapshot());status.textContent=clean;
- function flush(){clearTimeout(timer);const run=async()=>{if(disposed)return;const payload=JSON.parse(JSON.stringify(snapshot())), raw=JSON.stringify(payload);if(raw===last){if(status.textContent==='Unsaved changes')status.textContent=failed||clean;return;}status.textContent='Saving…';try{const res=await api('/api/drafts/save',{question_id:q.id,activity_id:activity?.id??null,payload,revision});revision=res.revision;last=raw;failed='';clean=status.textContent='Saved on server';}catch(e){failed=status.textContent='Not saved: '+e.message;throw e;}};chain=chain.catch(()=>{}).then(run);return chain;}
- function changed(){if(disposed)return;status.textContent='Unsaved changes';clearTimeout(timer);timer=setTimeout(()=>flush().catch(()=>{}),400);}
+ function flush(){
+  clearTimeout(timer);
+  const run=async()=>{
+   if(disposed)return;
+   const raw=JSON.stringify(snapshot());
+   if(raw===last){if(status.textContent==='Unsaved changes')status.textContent=failed||clean;return;}
+   status.textContent='Saving…';
+   try{
+    const res=await api('/api/drafts/save',{question_id:q.id,activity_id:activity?.id??null,payload:JSON.parse(raw),revision});
+    revision=res.revision;last=raw;failed='';clean=status.textContent='Saved on server';
+    if(JSON.stringify(snapshot())!==last)status.textContent='Unsaved changes';
+   }catch(e){failed=status.textContent='Not saved: '+e.message;throw e;}
+  };
+  chain=chain.catch(()=>{}).then(run);
+  return chain;
+ }
+ function changed(){if(disposed)return;draftEdits++;status.textContent='Unsaved changes';clearTimeout(timer);timer=setTimeout(()=>flush().catch(()=>{}),400);}
  ed.node.addEventListener('input',changed);ed.node.addEventListener('change',changed);ed.node.addEventListener('draftchange',changed);help.addEventListener('change',changed);
  const controller={flush,get revision(){return revision;},dirty:()=>!disposed&&JSON.stringify(snapshot())!==last,reset:r=>{clearTimeout(timer);ed.clear();ed.node.dispatchEvent(new Event('draftchange'));help.value='unknown';clearTimeout(timer);revision=r;failed='';last=JSON.stringify(snapshot());clean=status.textContent='Submitted';},dispose:()=>{disposed=true;clearTimeout(timer);}};draftControllers.set(q.id,controller);return controller;
 }
-async function flushDrafts(){const results=await Promise.allSettled([...draftControllers.values()].map(c=>c.flush()));const failed=results.find(r=>r.status==='rejected');if(failed)throw failed.reason;}
+async function flushDrafts(){
+ const results=await Promise.allSettled([...draftControllers.values()].map(c=>c.flush()));
+ const errors=results.filter(r=>r.status==='rejected');
+ // A conflict can be resolved by reloading. A failed save on a different
+ // question must keep the editors open, regardless of question order.
+ const failed=errors.find(r=>!draftConflict(r.reason))||errors[0];
+ if(failed)throw failed.reason;
+}
 function clearDrafts(){for(const d of draftControllers.values())d.dispose();draftControllers.clear();}
 window.addEventListener('beforeunload',e=>{if([...draftControllers.values()].some(c=>c.dirty())){e.preventDefault();e.returnValue='';}});
 
 let renderGen=0;
-async function render(){const gen=++renderGen;planGen++;planAuto=false;try{await flushDrafts();}catch(e){if(!/changed in another tab/.test(e.message))throw e;notice('A draft changed in another tab, so the latest saved version is shown. Edits made only in this tab were not kept.');}if(gen!==renderGen)return;const data=await api('/api/view');if(gen!==renderGen)return;clearDrafts();clearInterval(activityTimer);resetVoice();tutorInstances.clear();content.replaceChildren();resetWorkspace(data.role);document.body.dataset.role=data.role==='teacher'?'teacher':data.role?'student':'guest';if(!data.role)return;
+async function render(){const gen=++renderGen;planGen++;planAuto=false;
+ const before=draftEdits;
+ let conflict=false;
+ try{await flushDrafts();}catch(e){
+  if(gen!==renderGen)return;
+  if(!draftConflict(e))throw e;
+  conflict=true;
+ }
+ if(gen!==renderGen)return;
+ const data=await api('/api/view');if(gen!==renderGen)return;
+ // A pending request must never remove a newer edit from a visible editor.
+ if(before!==draftEdits)return notice('You edited an answer during refresh. Your work is still here. Refresh again when ready.');
+ if(conflict){
+  if(!window.confirm('Another tab saved a different version. Load the saved answers and discard conflicting edits in this tab? Choose Cancel to keep your edits here.'))
+   return notice('Your edits are still here. Copy any unsaved answers before refreshing again.');
+  notice('The latest saved version is shown.');
+ }
+ clearDrafts();clearInterval(activityTimer);resetVoice();tutorInstances.clear();content.replaceChildren();resetWorkspace(data.role);document.body.dataset.role=data.role==='teacher'?'teacher':data.role?'student':'guest';if(!data.role)return;
  if(data.role==='teacher'){
   $('heading').textContent='Teacher review';$('subtitle').textContent='Review submissions and publish marks. Agent suggestions are not grades.';
   const pending=data.attempts.filter(a=>a.score===null).length;
   const summary=el('div',undefined,'panel row');add(summary,el('strong',`${data.attempts.length} submissions · ${pending} not reviewed`),action('Refresh',render,'secondary'));content.append(summary);
   const ws=mountWorkspace(data.role,[['queue','Review queue'],['class','Class progress'],['activities','Assignments'],['agent','Agent metrics'],['knowledge','Teaching knowledge']]);const queue=ws.pane('queue'),classPane=ws.pane('class'),activitiesPane=ws.pane('activities'),agentPane=ws.pane('agent');
-  classPane.append(classOverview(await api('/api/class-overview')));
+  try{classPane.append(classOverview(await api('/api/class-overview')));}catch(e){classPane.append(el('p','Class progress unavailable.','muted'));}
   if(data.authenticated_pilot){try{agentPane.append(evalPanel(await api('/api/eval-summary')));}catch(e){agentPane.append(el('p','Evaluation summary unavailable.','muted'));}}
   try{agentPane.append(runtimePanel(await api('/api/runtime-summary')));}catch(e){agentPane.append(el('p','Runtime summary unavailable.','muted'));}
   try{agentPane.append(strategyPanel(await api('/api/teaching-strategies')));}catch(e){agentPane.append(el('p','Strategy review unavailable.','muted'));}

@@ -36,6 +36,8 @@ def plan(items, today, caps=None, extra=False):
     in priority order), `deferred` (list of {"item", "present_on"}), and
     counts. Input items are not mutated.
     """
+    if caps is not None and not isinstance(caps, dict):
+        raise ValueError("Due-queue caps must be a mapping")
     caps = {**CAPS, **(caps or {})}
     # An unknown kind or a non-positive cap could never be presented, so
     # the pacing loop below would spin forever instead of failing fast.
@@ -45,10 +47,17 @@ def plan(items, today, caps=None, extra=False):
         raise ValueError("Invalid due-queue date")
     # Validation and sorting must see the same rows, including generators.
     ordered = list(items)
+    if any(not isinstance(item, dict) for item in ordered):
+        raise ValueError("Due-queue items must be mappings")
     if any(item.get("kind") not in caps for item in ordered):
         raise ValueError("Unknown due-queue item kind")
     if any(item.get("due_on") is not None and type(item["due_on"]) is not date for item in ordered):
         raise ValueError("Invalid due-queue date")
+    try:
+        for item in ordered:
+            hash(item.get("skill"))
+    except TypeError:
+        raise ValueError("Invalid due-queue skill") from None
     ordered.sort(key=lambda i: _priority(i, today))
     if extra:
         return dict(today=ordered, deferred=[], deferred_count=0, next_on=None)
