@@ -44,7 +44,7 @@ window.WeeklyGoal=(()=>{
     const skills=compact?
       rotate(pool).sort((a,b)=>Number(used.has(a))-Number(used.has(b))).slice(first,first+3):
       rotate(slice(pool)).filter(id=>!used.has(id));
-    const missed=id=>state.skillMisses?.[id]?.some(m=>!m.corrected)?1:0;
+    const missed=id=>state.skillMisses?.[id]?.some(m=>!m.corrected&&!window.GuestRecall?.resolvedCheck?.(m,today))?1:0;
     skills.sort((a,b)=>missed(b)-missed(a)||(state.tries?.[a]||0)-(state.tries?.[b]||0));
     const ids=[];
     const take=fn=>{

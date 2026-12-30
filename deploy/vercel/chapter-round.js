@@ -91,9 +91,10 @@ window.ChapterRound=(()=>{
     let first=resolve(saved?.first,bank),retry=first&&resolve(saved?.retry,bank),seq=saved?.seq||0;
     const active=()=>retry||first;
     const report=run=>summary(run.items,run.results);
+    const recalled=q=>state.skillMisses?.[q.skill]?.some(m=>m.index===q.variant&&window.GuestRecall?.resolvedCheck?.(m,day()));
     function select(follow){
       const previous=[...(first?.items||[]),...(retry?.items||[])];
-      const missed=first?report(first).missedSkills:[];
+      const missed=first?first.items.filter((q,i)=>first.results[i]===false&&!recalled(q)).map(q=>q.skill):[];
       const keys=previous.map(q=>q.key);
       return plan({...bank,chapter,seed:[day(),chapter,seq,follow].join('-'),
         items:follow?bank.items.filter(row=>missed.includes(row.skill)):bank.items,
@@ -175,12 +176,13 @@ window.ChapterRound=(()=>{
       focus(add(body,'h2','cc-score',correct+' / '+total+' correct'));
       if(retry)add(body,'p','cc-note','First check · '+report(first).correct+' / '+first.items.length);
       if(missedSkills.length){
-        add(body,'p','cc-description','What to practise');
+        const later=run.items.some((q,i)=>!run.results[i]&&recalled(q));
+        add(body,'p','cc-description',later?'Missed on this check':'What to practise');
         const ul=add(body,'ul','cc-missed');
         for(const skill of missedSkills){
           const pos=run.items.findIndex(row=>row.skill===skill);
           const name=topics[Math.floor(skill/4)].skills[skill%4].name||run.items[pos].topic;
-          add(ul,'li','','Q'+(pos+1)+' · '+name);
+          add(ul,'li','','Q'+(pos+1)+' · '+name+(recalled(run.items[pos])?' · Recalled later':''));
         }
       }else add(body,'p','cc-description',retry?'You got every follow-up right.':'You got every question right.');
       bank=load();
@@ -188,7 +190,7 @@ window.ChapterRound=(()=>{
       if(n)button(body,'cc-retry','Try '+n+' similar '+(n===1?'question':'questions'),()=>{if(begin(true))paint();});
       else if(select(false).length)button(body,'cc-again','Start another check',()=>{if(begin(false))paint();});
       const missed=[run,...(retry?[first]:[])].flatMap(r=>r.items.filter((q,i)=>!r.results[i]));
-      const original=missed.find(q=>state.skillMisses?.[q.skill]?.some(m=>m.index===q.variant&&!m.corrected));
+      const original=missed.find(q=>!recalled(q)&&state.skillMisses?.[q.skill]?.some(m=>m.index===q.variant&&!m.corrected));
       if(original&&review)button(body,'cc-book','View in Mistakes',()=>{
         dialog.close('book');review(original.skill,original.variant);
       });

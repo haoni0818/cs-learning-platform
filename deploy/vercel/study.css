@@ -310,6 +310,12 @@ dialog form{justify-content:space-between;color:var(--leaf)}
  .head{flex-wrap:wrap}
  .head .total.pacing-note{display:block;flex-basis:100%;white-space:normal;margin-bottom:12px}
 }
+.head:has(.book-total){flex-wrap:wrap}
+.head .total.book-total[role],.head .total.pacing-note[role]{display:block;font-size:13px}
+.head .total.pacing-note[role]{flex-basis:100%;white-space:normal;font-weight:500}
+@media(max-width:740px){
+  .head .total.book-total[role]{flex-basis:100%;margin:8px 0}
+}
 
 /* Only a generated, browser-local folder code is shown. */
 #profile{display:inline-flex;align-items:center;gap:8px;min-height:39px;background:#edf5ee;color:#185340;font-size:13px;border-radius:12px;padding:8px 12px;letter-spacing:.01em;white-space:nowrap}

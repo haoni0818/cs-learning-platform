@@ -45,7 +45,7 @@ window.ChapterBank=(()=>{
       for(const miss of list(state.skillMisses?.[id])){
         if(!index(miss?.index)||!bank(id)[miss.index])continue;
         mark(seen,id,miss.index);
-        if(!miss.corrected)weak.add(id);
+        if(!miss.corrected&&!recall?.resolvedCheck?.(miss,day))weak.add(id);
       }
       const hint=state.reviewHints?.[id];
       if(today(hint?.day))mark(exclude,id,hint.index);
