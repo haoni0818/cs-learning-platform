@@ -216,7 +216,9 @@ window.MasteryMap=(()=>{
     const summary=entry?chapterSummary(entry):null;
     return {node,chapter:node.chapter,
       chapterName:CHAPTER_NAMES[node.chapter]||'',
-      state:displayOf(node.state).key,
+      // Quick checks can change the prompt to Continue. Only the underlying
+      // evidence can skip a topic or add to the mastered count.
+      state:displayOf(node.displayState??node.state).key,
       proven:summary?summary.proven:0,total:summary?summary.total:0};
   }
   // Shared Today candidate for the path recommendation (kind

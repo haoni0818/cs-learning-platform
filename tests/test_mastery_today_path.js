@@ -32,6 +32,25 @@ test('next topic is the first not-yet-mastered node in path order',()=>{
   assert.equal(next.total,3);
 });
 
+test('a Quick check shows Learning on Today without claiming mastery or crossing courses',()=>{
+  const {MasteryMap}=load();
+  const started={...node(1,'Binary','unseen'),displayState:'completed'};
+  const path=model([started,node(1,'Logic','unseen'),node(13,'Graphs','unseen')]);
+  const next=MasteryMap.nextOnPath(path,{from:1,to:12});
+  assert.equal(next.node,started);
+  assert.equal(next.state,'learning');
+  assert.equal(next.proven,0);
+  const candidate=MasteryMap.pathCandidate(path,null,{from:1,to:12});
+  assert.equal(candidate.cta,'Continue this topic');
+  assert.match(candidate.reason,/0 of 2 topics mastered/);
+  assert.equal(started.state,'unseen');
+  const other=MasteryMap.nextOnPath(path,{from:13});
+  assert.equal(other.node.name,'Graphs');
+  assert.equal(other.state,'unseen');
+  started.historyUnavailable=true;
+  assert.equal(MasteryMap.nextOnPath(path,{from:1,to:12}),null);
+});
+
 test('never skips an unmastered prerequisite, even if later nodes are lit',()=>{
   const {MasteryMap}=load();
   // Student jumped ahead: Ch2/Ch19 mastered, Ch1 second topic untouched.
