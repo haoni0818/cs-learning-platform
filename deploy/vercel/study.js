@@ -1837,12 +1837,14 @@
       const paused=state.sessions.daily;
       const rows=done&&recapRows(today);
       const scope=plannedDay(today)?.scope||state;
-      const missedLeft=rows&&!paused&&!rows.some(row=>!inCourse(scope,row.id))?
-        rows.filter(row=>!row.correct&&!corrected(row)).length:0;
+      const outstanding=rows&&!paused&&!rows.some(row=>!inCourse(scope,row.id))?
+        rows.filter(row=>!row.correct&&!corrected(row)):[];
+      const missedLeft=outstanding.length;
       const goalCard=todayCard(today);
       const daily=window.TodayTask.dailyState({done,
         sessionSize:paused?.ids.length||0,sessionAnswered:paused?.results.length||0,
         planSize:planToday?.ids?.length||0,completedSize:rows?.length,missedLeft,
+        retrySkill:missedLeft===1?outstanding[0].skill?.name:undefined,
         cardDone:goalCard.done});
       if(daily.candidate&&daily.candidate.id!=='goal-card')list.push({...daily.candidate,open:()=>
         daily.candidate.id==='retry'?openDay(today,'fix'):start('daily')});
