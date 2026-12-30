@@ -15,8 +15,9 @@ window.DueQueue = (() => {
     const caps = {...CAPS,...(options.caps||{})};
     // An unknown kind or a non-positive cap could never be presented, so
     // the pacing loop below would spin forever instead of failing fast.
-    if (Object.values(caps).some(cap=>!Number.isInteger(cap)||cap<1) ||
-        items.some(item=>!Object.hasOwn(caps,item.kind))) {
+    if (!Array.isArray(items)||!Number.isFinite(today)||
+        Object.values(caps).some(cap=>!Number.isInteger(cap)||cap<1) ||
+        items.some(item=>!item||!Object.hasOwn(caps,item.kind))) {
       throw new Error('Unknown due-queue item kind or cap');
     }
     const ordered = [...items].sort((a,b)=>
@@ -47,8 +48,9 @@ window.DueQueue = (() => {
   }
 
   function deferralCopy(count,nextOn) {
-    if (!count) return '';
-    const when = nextOn==null ? ' over the next few days' :
+    if (!Number.isFinite(count)||count<1) return '';
+    count=Math.floor(count);
+    const when = !Number.isFinite(nextOn) ? ' over the next few days' :
       ' from '+new Date(nextOn*86400000).toLocaleDateString('en-GB',
         {day:'numeric',month:'short',timeZone:'UTC'});
     return count+' more '+(count===1?'is':'are')+' paced'+when+

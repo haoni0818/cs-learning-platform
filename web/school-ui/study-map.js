@@ -281,7 +281,8 @@ window.StudyMap=(()=>{
     const reset=button(h,'All '+all.length,()=>choose('all'),'sm-link');reset.setAttribute('aria-pressed',String(scope==='all'));
     const days=box(wrap,'sm-week');
     for(let i=0;i<7;i++){
-      const d=new Date(Date.parse(data.day)+i*86400000);
+      const base=Number.isFinite(Date.parse(data.day))?Date.parse(data.day):Math.floor(Date.now()/86400000)*86400000;
+      const d=new Date(base+i*86400000);
       const amount=all.filter(t=>i===0?time(t.review.due_on)<=0:time(t.review.due_on)===i).length;
       const b=button(days,'',()=>choose(i),'sm-date');
       add(b,'span','',i?''+'SMTWTFS'[d.getUTCDay()]:'Today');

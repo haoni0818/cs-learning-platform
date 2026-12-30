@@ -17,7 +17,7 @@ window.MasteryMap=(()=>{
   // Node state is the median skill state: one strong skill cannot light
   // a whole topic, one weak skill cannot hide the rest.
   function medianState(states){
-    if(!states.length)return 'unseen';
+    if(!Array.isArray(states)||!states.length)return 'unseen';
     const sorted=states.map(s=>RANK[s]??0).sort((a,b)=>a-b);
     const mid=sorted[Math.floor((sorted.length-1)/2)];
     return Object.keys(RANK).find(k=>RANK[k]===mid)||'unseen';
@@ -28,6 +28,7 @@ window.MasteryMap=(()=>{
   // Independent; a kept review (stage 3) or independent passes on a
   // scheduled check is Delayed.
   function guestSkill(state,id,recall){
+    if(!state||typeof state!=='object')state={};
     const evidence=[];
     const review=state.reviews?.[id];
     const misses=Array.isArray(state.skillMisses?.[id])?state.skillMisses[id].filter(m=>m&&typeof m==='object'):[];
@@ -139,7 +140,7 @@ window.MasteryMap=(()=>{
     const list=[...chapters.values()].sort((a,b)=>a.chapter-b.chapter);
     const nodes=list.flatMap(c=>c.nodes);
     const counts={unseen:0,completed:0,corrected:0,independent:0,delayed:0};
-    nodes.forEach(n=>counts[n.state]++);
+    nodes.forEach(n=>counts[n.state]=(counts[n.state]||0)+1);
     const current=nodes.find(n=>RANK[n.state]<3)||null;
     return {chapters:list,nodes,counts,total:nodes.length,current};
   }
@@ -155,12 +156,12 @@ window.MasteryMap=(()=>{
   // proven = mastered (the x in "x/y topics").
   function chapterSummary(entry){
     const counts={unseen:0,completed:0,corrected:0,independent:0,delayed:0};
-    entry.nodes.forEach(n=>counts[n.state]++);
+    (entry?.nodes||[]).forEach(n=>counts[n.state]=(counts[n.state]||0)+1);
     const display={};
     for(const group of DISPLAY)
       display[group.key]=group.states.reduce((sum,state)=>sum+counts[state],0);
-    return {chapter:entry.chapter,name:CHAPTER_NAMES[entry.chapter]||'',
-      total:entry.nodes.length,counts,display,
+    return {chapter:entry?.chapter,name:CHAPTER_NAMES[entry?.chapter]||'',
+      total:(entry?.nodes||[]).length,counts,display,
       proven:display.mastered};
   }
   // One continuous bar per chapter: colour runs are proportional to
