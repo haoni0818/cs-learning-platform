@@ -66,3 +66,47 @@ test('materials drops malformed rows and non-numeric counts', () => {
   assert.match(src, /data\.items=data\.items\.filter\(row=>row&&typeof row==='object'&&row\.id!=null\)/);
   assert.match(src, /Number\.isFinite\(data\.counts\[option\.value\]\)/);
 });
+
+const web = name => fs.readFileSync(path.join(__dirname, '../web/', name), 'utf8');
+
+test('knowledge stale write cannot be resubmitted via action finally', () => {
+  assert.match(web('app.js'), /b\.disabled=b\.dataset\.keepDisabled==='1'/);
+  assert.match(web('knowledge.js'), /n\.dataset\.keepDisabled='1'/);
+  assert.match(web('knowledge.js'), /n\.disabled=stale\?true:was\.includes\(n\)/);
+});
+
+test('study session advance failure restores other buttons', () => {
+  assert.match(web('app.js'), /catch\(e\)\{p\.querySelectorAll\('button'\)\.forEach\(b=>\{b\.disabled=was\.includes\(b\);\}\);throw e;\}/);
+});
+
+test('catalogue malformed row leaves paging state intact', () => {
+  const src = web('school-catalog.js');
+  assert.ok(src.indexOf('malformed row') < src.indexOf('offset = at;'));
+  assert.match(src, /const rowNodes = shown\.map\(displayRow\);/);
+});
+
+test('insights validates report before committing globals', () => {
+  const src = ui('insights.js');
+  assert.ok(src.indexOf('Malformed insights report') < src.indexOf('report=d;assignments=f.items;impact=s;'));
+});
+
+test('structured editor malformed format degrades to textarea', () => {
+  const src = web('editors.js');
+  assert.match(src, /cfg\.inputs>=1&&cfg\.inputs<=4/);
+  assert.match(src, /if\(!validCfg\)/);
+});
+
+test('paper filter image fetch is bounded and decodable', () => {
+  const src = ui('paper-filter.js');
+  assert.match(src, /AbortSignal\.timeout\(15000\)/);
+  assert.match(src, /await qimg\.decode\(\)/);
+  assert.match(src, /qimg\.removeAttribute\('src'\)/);
+});
+
+test('ctrl-k search does not stack over another modal', () => {
+  assert.match(ui('revision.js'), /!document\.querySelector\('dialog\[open\]'\)/);
+});
+
+test('term help button controls its panel', () => {
+  assert.match(ui('term-help.js'), /b\.setAttribute\('aria-controls',panel\.id\)/);
+});

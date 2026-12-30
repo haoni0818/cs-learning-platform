@@ -40,7 +40,8 @@ test('insights soft poll failure keeps the loaded report and brief', () => {
 test('shared action button restores focus after failure or success', () => {
   const src = web('app.js');
   assert.match(src, /const hadFocus=document\.activeElement===b;b\.disabled=true;/);
-  assert.match(src, /if\(hadFocus&&b\.isConnected&&document\.activeElement===document\.body\)b\.focus\(\{preventScroll:true\}\);/);
+  // 05:25 patrol: focus restore skips buttons kept disabled (stale).
+  assert.match(src, /if\(hadFocus&&b\.isConnected&&document\.activeElement===document\.body&&!b\.disabled\)b\.focus\(\{preventScroll:true\}\);/);
 });
 
 test('workspace practice pager boundary hands focus to the opposite side', () => {

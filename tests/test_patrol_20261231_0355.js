@@ -66,7 +66,10 @@ test('knowledge refresh failure after a saved write is reported as saved', () =>
   const src = web('knowledge.js');
   assert.match(src, /let busy=0,stale=false;/);
   assert.match(src, /Change saved, but the panel could not refresh\./);
-  assert.match(src, /n\.disabled=stale&&n\.tagName==='BUTTON'\?true:was\.includes\(n\)/);
+  // 05:25 patrol: stale disables all controls and marks buttons
+  // keepDisabled so action()'s finally cannot re-enable them.
+  assert.match(src, /n\.disabled=stale\?true:was\.includes\(n\)/);
+  assert.match(src, /n\.dataset\.keepDisabled='1'/);
 });
 
 test('materials foreground load failure leaves a retry for the same page', () => {

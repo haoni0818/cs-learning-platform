@@ -105,7 +105,7 @@ window.Revision=(()=>{
       all[Math.min(all.length-1,Math.max(0,at+(ev.key==='ArrowDown'?1:-1)))]?.focus();
     };
     document.addEventListener('keydown',ev=>{
-      if((ev.metaKey||ev.ctrlKey)&&ev.key.toLowerCase()==='k' && !dialog.open && !el('revision').hidden){
+      if((ev.metaKey||ev.ctrlKey)&&ev.key.toLowerCase()==='k' && !dialog.open && !document.querySelector('dialog[open]') && !el('revision').hidden){
         ev.preventDefault();open.click();
       }
     });

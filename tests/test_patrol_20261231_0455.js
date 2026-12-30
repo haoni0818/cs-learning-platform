@@ -19,8 +19,9 @@ const web = name => fs.readFileSync(path.join(__dirname, '../web/', name), 'utf8
 test('knowledge stale panel stays read-only after switching type', () => {
   const src = web('knowledge.js');
   const draw = src.slice(src.indexOf('function draw()'));
-  assert.equal((draw.match(/if\(stale\)body\.querySelectorAll\('button'\)/g) || []).length, 2,
-    'both draw exits disable fresh write buttons when stale');
+  // 05:25 patrol widened stale read-only to all controls + keepDisabled.
+  assert.equal((draw.match(/if\(stale\)body\.querySelectorAll\('button,select,input,textarea'\)/g) || []).length, 2,
+    'both draw exits disable fresh controls when stale');
 });
 
 test('chapter-class poll failure keeps the loaded roster', () => {

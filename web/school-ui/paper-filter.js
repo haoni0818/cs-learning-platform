@@ -161,13 +161,19 @@ window.PaperFilter = (() => {
         viewBtn.disabled = true;
         try {
           const r = await fetch('/v1/questions/' + encodeURIComponent(g.gid) + '/image',
-            { headers: window.SchoolSession?.headers?.() || {}, cache: 'no-store' });
+            { headers: window.SchoolSession?.headers?.() || {}, cache: 'no-store',
+              signal: AbortSignal.timeout(15000) });
           if (!r.ok) throw new Error('unavailable');
           const blob = await r.blob();
+          if (!['image/png','image/webp','image/jpeg'].includes(blob.type))
+            throw new Error('unavailable');
           // Filter changed while loading: the card is gone, so do not pin
           // a blob URL on a detached image that runList can never revoke.
           if (!card.isConnected) return;
-          qimg.src = URL.createObjectURL(blob);
+          const url = URL.createObjectURL(blob);
+          qimg.src = url;
+          try { await qimg.decode(); }
+          catch { qimg.removeAttribute('src'); URL.revokeObjectURL(url); throw new Error('unavailable'); }
         } catch {
           viewBtn.firstChild.textContent = 'Question image unavailable — open it from Past papers';
           viewBtn.disabled = false;
