@@ -1624,9 +1624,12 @@
       // homeworkEntry/WeeklyStudent report candidates by source and
       // the main card re-plans in place; the homework card below stays.
       const homeworkBySource=new Map();
+      // The planner keeps input order for equal priorities. Current work
+      // and checks come first regardless of which request completed first.
+      const openHomework=()=>['weekly','week1'].map(key=>homeworkBySource.get(key)).filter(Boolean);
       let mainCard=null,homeworkSig='[]',mainRendered=false;
       const buildTodayList=()=>{
-      const list=[...homeworkBySource.values()];
+      const list=openHomework();
       // Pass every due verification: TodayTask.plan applies the cap and
       // counts the rest as deferred, so truncating here would understate
       // the "more checks moved to later days" note on a large backlog.
@@ -1706,8 +1709,8 @@
       refreshPlan=(source,candidate)=>{
         if(candidate)homeworkBySource.set(source,candidate);
         else homeworkBySource.delete(source);
-        const sig=JSON.stringify([...homeworkBySource.values()]
-          .map(c=>[c.id,c.title,c.cta]));
+        const sig=JSON.stringify(openHomework()
+          .map(c=>[c.kind,c.id,c.title,c.cta,c.reason]));
         if(sig===homeworkSig||!mainCard?.isConnected)return;
         homeworkSig=sig;
         renderMain();

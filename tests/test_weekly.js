@@ -490,6 +490,90 @@ test('Today requests only headers, rechecks after a draft or a submission and ke
   pupil.cloud.logout();
   await assert.rejects(pupil.api.agenda());
 });
+// Mimic unordered, explicitly missing rows from Firestore batchGet. Test
+// against the production adapter without exposing assignment bodies to it.
+function receiptBatches(db,pupil){
+  const requests=[],fetch=pupil.ctx.fetch;
+  pupil.ctx.fetch=async(url,params)=>{
+    if(url!==root+':batchGet')return fetch(url,params);
+    const {documents,mask}=JSON.parse(params.body);
+    assert.equal(params.method,'POST');
+    assert.equal(documents.length<=6,true);
+    assert.deepEqual(mask.fieldPaths,['version','received']);
+    requests.push(documents);
+    const rows=documents.map(name=>{
+      const base=root.slice(root.indexOf('projects/'))+'/';
+      assert.ok(name.startsWith(base));
+      const key=name.slice(base.length);
+      const prefix='classWeeks/g11/sheets/';
+      assert.ok(key.startsWith(prefix));
+      const uid=db.members[0].uid;
+      assert.ok(key.endsWith('/drafts/'+uid)||key.endsWith('/versions/'+uid+'_1'));
+      const doc=db.docs.get(key);
+      if(!doc)return {missing:name};
+      const {version,received}=doc.fields;
+      return {found:{name,fields:{version,received}}};
+    }).reverse();
+    return {ok:true,status:200,json:async()=>requests.change?requests.change(rows):rows};
+  };
+  return requests;
+}
+async function manyWeeks(){
+  const db=fixture(),teacher=await client(db,3),pupil=await client(db);
+  for(let w=2;w<=8;w++){
+    await teacher.api.publish({...sample('g11',w),due:'2098-01-0'+w},cards);
+  }
+  const weeks=Object.fromEntries((await pupil.api.sheets()).map(s=>[s.week,s]));
+  async function send(w){
+    const s=weeks[w],saved=await pupil.api.save(s,1,answers,null);
+    await pupil.api.submit(s,1,answers,saved.stamp,help);
+  }
+  return {db,pupil,weeks,send,batches:receiptBatches(db,pupil)};
+}
+test('Today finds the nearest unfinished week, including a resubmission draft outside the latest three',async()=>{
+  const {pupil,weeks,send,batches}=await manyWeeks();
+  await send(2);
+  const first=await pupil.api.agenda();
+  assert.equal(first.sheets[0].week,3);
+  assert.equal(first.sheets[0].status.version,0);
+  assert.equal(batches.length,1);
+  assert.ok(batches[0].every(name=>!/2026-w[5-8]/.test(name)));
+  for(const w of [3,4,5,6,7,8])await send(w);
+  const edited=await pupil.api.save(weeks[5],2,answers,null);
+  const next=await pupil.api.agenda();
+  assert.equal(next.count,7);
+  assert.equal(next.sheets[0].week,5);
+  assert.equal(next.sheets[0].status.version,1);
+  assert.equal(next.sheets[0].status.draft,2);
+  assert.equal(batches.length,3);
+  assert.ok(!JSON.stringify(next).includes(answers[0]));
+  assert.ok(!JSON.stringify(next).includes('example-g11'));
+  await pupil.cloud.weekly('g11').agenda();
+  assert.equal(batches.length,3);
+  await pupil.api.submit(weeks[5],2,answers,edited.stamp,help);
+  const done=await pupil.api.agenda();
+  assert.ok(done.sheets.every(s=>s.status.version&&!s.status.draft));
+  assert.equal(done.sheets[0].week,8);
+});
+test('an incomplete or foreign receipt batch cannot turn into a false missing submission or a cached result',async()=>{
+  const {pupil,batches}=await manyWeeks();
+  for(const alter of [
+    rows=>rows.slice(1),rows=>[rows[0],...rows],rows=>[{missing:'other'},...rows.slice(1)],
+    rows=>[{found:{name:rows[0].missing,fields:{}}},...rows.slice(1)]
+  ]){
+    batches.change=alter;
+    const unknown=await pupil.api.agenda();
+    assert.ok(unknown.sheets.length&&unknown.sheets.every(s=>s.status===null));
+  }
+  delete batches.change;
+  assert.equal((await pupil.api.agenda()).sheets[0].status.version,0);
+  assert.equal(batches.length,5);
+});
+test('open late work follows undated and upcoming deadlines in Shanghai',async()=>{
+  const {pupil}=await manyWeeks();
+  const rows=['2026-12-28','','2026-12-31','2026-12-30','2026-12-29'].map((due,i)=>({...sample('g11',2+i),due}));
+  assert.deepEqual(rows.sort((a,b)=>pupil.W.byDeadline(a,b,'2026-12-30')).map(s=>s.week),[5,4,3,6,2]);
+});
 test('the class site copies only the public URL, grade and week for the learner',async()=>{
   const db=fixture();
   await lesson(db);

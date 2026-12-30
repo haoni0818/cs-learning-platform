@@ -60,6 +60,12 @@ window.Weekly=(()=>{
   const total=s=>s.maxima.reduce((a,b)=>a+b,0);
   const score=(s,f)=>f.marks.reduce((a,b)=>a+b,0)+' / '+total(s);
   const byWeek=(a,b)=>b.year-a.year||b.week-a.week;
+  // Keep the receipt search and the student card in the same Shanghai day.
+  // Late work can still be handed in while its teacher keeps collection open.
+  function byDeadline(a,b,today){
+    const rank=s=>!s.due?1:s.due<today?2:0;
+    return rank(a)-rank(b)||(!rank(a)&&a.due.localeCompare(b.due))||byWeek(a,b);
+  }
 
   function add(host,tag,cls='',label=''){
     const node=document.createElement(tag);
@@ -115,5 +121,5 @@ window.Weekly=(()=>{
     return {kind:'text'};
   }
   return Object.freeze({answerKind,policies,uses,outcomes,focuses,focusOK,stages,titleOf,date,day,receipt,key,header,valid,validPrompts,
-    answers,help,feedback,check,delayed,validTask,validReply,validSolution,taskTitle,dueAt,total,score,byWeek,add,action,field,select,status,report});
+    answers,help,feedback,check,delayed,validTask,validReply,validSolution,taskTitle,dueAt,total,score,byWeek,byDeadline,add,action,field,select,status,report});
 })();
