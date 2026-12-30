@@ -208,6 +208,25 @@ test('a corrected trace keeps its structure when the next practice pick would sw
   assert.equal(plan.variantLabel(id,0),undefined);
 });
 
+test('optional practice follows the operation on the mistake after the schedule ends',()=>{
+  const names=['Process states','Round robin','Shortest remaining time','Shortest job first'];
+  const choiceOperation=(id,index)=>id===72&&index>=0&&index<16?index%4:undefined;
+  const choiceLabel=(id,index)=>names[choiceOperation(id,index)];
+  const scope={GuestNetworks:{choiceLabel,choiceOperation},GuestRecall:{
+    size:()=>16,wins:()=>[10],pick:(_,id,day)=>day%16,
+    // Older recall implementations group by skill alone.
+    sameOperation:()=>true
+  }};
+  vm.runInNewContext(source('deploy/vercel/paper-focus.js'),{window:scope});
+  const {variantLabel,practice}=scope.PaperFocus;
+  const state={recent:{72:6},skillMisses:{72:[{index:2,corrected:true},{index:3,corrected:true}]}};
+  assert.equal(variantLabel(72,2),'Shortest remaining time');
+  assert.equal(variantLabel(72,3),'Shortest job first');
+  assert.equal(variantLabel(72,16),undefined);
+  for(let day=0;day<16;day++)assert.equal(practice(state,72,2,day),14);
+  assert.equal(practice(state,73,2,8),undefined);
+});
+
 test('mastering eight-bit BCD does not label the first decoding check as mastered',()=>{
   const state={};
   for(const i of [0,1,2])window.GuestRecall.assess(state,3,i,true,false);

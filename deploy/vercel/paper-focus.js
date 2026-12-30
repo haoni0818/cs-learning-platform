@@ -46,6 +46,8 @@ window.PaperFocus=(()=>{
     14:['Bitmap with header','Pixel data in bits','Pixel data in bytes']
   };
   function variantLabel(id,index){
+    const choice=window.GuestNetworks?.choiceLabel?.(id,index);
+    if(choice)return choice;
     const kind=window.GuestNetworks?.traceKind?.(id,index);
     if(kind==='stack')return 'Stack operations';
     if(kind==='queue')return 'Queue operations';
@@ -56,6 +58,7 @@ window.PaperFocus=(()=>{
   // operation named on the button even after the last scheduled review.
   function practice(state,id,index,today){
     if(!variantLabel(id,index))return;
+    const operation=window.GuestNetworks?.choiceOperation?.(id,index);
     const r=window.GuestRecall,count=r.size(id);
     const start=r.pick(state,id,today,count);
     if(!Number.isInteger(start))return;
@@ -65,6 +68,7 @@ window.PaperFocus=(()=>{
     for(let n=0;n<count;n++){
       const next=(start+n)%count;
       if(next===index||!r.sameOperation(id,index,next))continue;
+      if(operation!==undefined&&window.GuestNetworks.choiceOperation(id,next)!==operation)continue;
       if(!seen.has(next))return next;
       if(next!==state.recent?.[id])fallback??=next;
     }
