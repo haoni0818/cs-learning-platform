@@ -2713,7 +2713,8 @@
       const level=window.WorkedExample.levelFor(
         window.MasteryMap.guestSkill(state,id,recall).state);
       const picked=window.WorkedExample.pickExample(skill.items,index,
-        i=>window.GuestRecall?.sameOperation?.(id,index,i)??true);
+        i=>window.GuestRecall?.sameOperation?.(id,index,i)??true,
+        {id,chapterChecks:state.chapterChecks,topics});
       if(picked)window.WorkedExample.render(question,{level,
         example:picked.item,add,terms,
         button:(host,label,cls,fn)=>button(host,cls,label,fn),
