@@ -7,7 +7,7 @@ const source=['studio-remix','studio-remix-view'].map(name=>
 const prompt='How many more bytes are in 4 KiB than in 4 kB?';
 const revised='How many extra bytes does 4 KiB have compared with 4 kB?';
 
-function fixture({skill=0,style=0,initialWording,guest=false,previewStudent=false}={}){
+function fixture({skill=0,index=0,sourceItem,style=0,initialWording,guest=false,previewStudent=false}={}){
   const element=(tag,cls='',text='')=>({
     tag,className:cls,textContent:text,isConnected:true,children:[],classList:{add(){}},
     append(child){child.parent=this;this.children.push(child);},
@@ -23,15 +23,17 @@ function fixture({skill=0,style=0,initialWording,guest=false,previewStudent=fals
   const calls=[],shared=[],views=[];
   const window={ClassCloud:{validProposal:(recipe,text)=>!text.includes('@')}};
   vm.runInNewContext(source,{window});
-  const item={prompt,answer:'96',format:'denary',unit:'bytes',explanation:'4 × 24 = 96',hint:'Compare one unit first.'};
+  const item={prompt,answer:'96',format:'denary',unit:'bytes',explanation:'4 × 24 = 96',hint:'Compare one unit first.',...sourceItem};
   if(skill===18)Object.assign(item,{
     prompt:'A sound clip lasts 2 ms and has two channels. Each channel is sampled at 8 kHz (8 samples per ms) using 8 bits per sample. How many bytes of uncompressed audio are needed for both channels in total?',
     answer:'32',
   });
   const topics=[];
   topics[Math.floor(skill/4)]={skills:[]};
-  topics[Math.floor(skill/4)].skills[skill%4]={name:'Size',items:[item]};
-  const api={skill,index:0,topics,initialWording,style,add,button,cloud:{previewStudent},terms:(n,v)=>{n.textContent=v;},
+  const items=[];
+  items[index]=item;
+  topics[Math.floor(skill/4)].skills[skill%4]={name:'Size',items};
+  const api={skill,index,topics,initialWording,style,add,button,cloud:{previewStudent},terms:(n,v)=>{n.textContent=v;},
     share:s=>shared.push(s),viewSubmissions:()=>views.push(true),
     suggest:guest?undefined:async(text,choice)=>{calls.push([text,choice]);return api.result;},result:true};
   window.StudioRemixView.edit(panel,api);
@@ -89,6 +91,35 @@ test('a test student can preview and revise custom wording without a send contro
   assert.deepEqual(calls,[]);
   action('Edit wording').onclick();
   assert.equal(input.value,revised);
+});
+
+test('a size rewrite keeps the requested unit and all raw bitmap conditions',async()=>{
+  const file=fixture({index:9,sourceItem:{prompt:'A file contains 8192 bytes. Calculate its size in KiB.',
+    unit:'KiB',answer:'8'}});
+  file.preview('Convert 8192 kB to KiB.');
+  assert.equal(file.get('remix-proof').hidden,true);
+  file.preview('Convert 8192 bytes to KiB.');
+  assert.equal(file.get('remix-proof').hidden,false);
+  assert.match(file.get('remix-key').textContent,/8 KiB/);
+  for(const [index,h,unit,answer] of [[16,4,'bits','64'],[20,6,'bytes','12']]){
+    const given='A bitmap is 8 × '+h+' pixels at 2 bits per pixel. ';
+    const condition=' Ignore metadata, padding and compression.';
+    const original=given+'Calculate the size of the pixel data in '+unit+'.'+condition;
+    const revised=given+'How many '+unit+' does the pixel data occupy?'+condition;
+    const view=fixture({skill:14,index,sourceItem:{prompt:original,unit,answer}});
+    for(const bad of [revised.replace(condition,''),revised.replace('2 bits per pixel','2 bytes per pixel'),
+      revised.replace('many '+unit,unit==='bits'?'many bytes':'many bits')]){
+      view.preview(bad);
+      assert.equal(view.get('remix-proof').hidden,true);
+      await view.submit();
+      assert.deepEqual(view.calls,[]);
+    }
+    view.preview(revised);
+    assert.equal(view.get('remix-proof').hidden,false);
+    assert.ok(view.get('remix-key').textContent.endsWith(answer+' '+unit));
+    view.confirm();await view.submit();
+    assert.deepEqual(view.calls,[[revised,0]]);
+  }
 });
 
 test('rewording cannot bypass privacy checks, omit givens or send a stale preview',async()=>{

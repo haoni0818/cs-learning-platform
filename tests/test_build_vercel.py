@@ -10,6 +10,31 @@ from scripts import build_vercel as site
 
 
 class PublicStudy(unittest.TestCase):
+    def test_storage_and_raw_bitmap_variants_keep_the_requested_units(self):
+        units = site._examples(site.TOPICS[0][0], 0)
+        self.assertTrue(all("more bytes" in q.prompt for q in units[:9]))
+        for q, size in zip(units[9:], (8192, 5120, 6144, 9216), strict=True):
+            self.assertIn(f"{size} bytes", q.prompt)
+            self.assertEqual((q.unit, q._notation), ("KiB", "denary"))
+            self.assertEqual(int(q.answer) * 1024, size)
+            self.assertIn("1024", q.hint)
+            self.assertIn(f"{size} ÷ 1024 = {q.answer} KiB", q.explanation)
+
+        images = site._examples(site.TOPICS[3][0], 2)
+        self.assertTrue(all("header" in q.prompt for q in images[:16]))
+        for i, q in enumerate(images[16:], 16):
+            with self.subTest(index=i):
+                width, height, depth = map(int, re.findall(r"\d+", q.prompt))
+                bits = width * height * depth
+                unit = "bits" if i < 20 else "bytes"
+                self.assertEqual((width, bits % 8), (8, 0))
+                self.assertEqual((q.unit, q._notation), (unit, "denary"))
+                self.assertIn(f"pixel data in {unit}. Ignore metadata, padding and compression.", q.prompt)
+                self.assertNotIn("header", q.hint + q.explanation)
+                self.assertIn(f"{bits} bits", q.explanation)
+                self.assertTrue(daily_items.check(q, str(bits if unit == "bits" else bits // 8)))
+        self.assertEqual([int(q.answer) for q in images[16:]], [64, 96, 192, 240, 12, 16, 18, 28])
+
     def test_twelve_bit_variants_have_the_right_direction_width_and_sign(self):
         # Read the printed operands independently of the generators.
         for skill, values in (
@@ -112,7 +137,7 @@ class PublicStudy(unittest.TestCase):
             self.assertEqual(set(data), {"topics"})
             self.assertEqual([len(t["cards"]) for t in data["topics"]], [4, 4, 3, 5, 4, 4])
             counts = [len(s["items"]) for t in data["topics"] for s in t["skills"]]
-            self.assertEqual(counts, [9, 20, 20, 24, 16, 20, 24, 16] + [16] * 8 + [9] + [16] * 7)
+            self.assertEqual(counts, [13, 20, 20, 24, 16, 20, 24, 16] + [16] * 6 + [24, 16, 9] + [16] * 7)
             for topic in data["topics"]:
                 self.assertEqual(set(topic), {"name", "skills", "cards"})
                 self.assertEqual(len(topic["skills"]), 4)

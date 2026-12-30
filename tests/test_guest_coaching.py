@@ -28,15 +28,32 @@ class GuestCoaching(unittest.TestCase):
                 total += 1
                 covered += bool(row)
                 pairs += len(row)
-        old = [row for skill in data["matches"] for row in skill[:16]]
+        old = [row for i, skill in enumerate(data["matches"]) for row in skill[:9 if i == 0 else 16]]
         self.assertEqual((len(old), sum(map(bool, old)), sum(map(len, old))), (370, 369, 1042))
-        self.assertEqual((total, covered, pairs), (398, 389, 1082))
+        original_sizes = {0: 9, 14: 16}
+        previous = [row for i, skill in enumerate(data["matches"]) for row in skill[:original_sizes.get(i)]]
+        self.assertEqual((len(previous), sum(map(bool, previous)), sum(map(len, previous))), (398, 389, 1082))
+        self.assertEqual((total, covered, pairs), (410, 401, 1106))
         self.assertEqual(set(data["guides"]), used)
         for code, guide in data["guides"].items():
             self.assertEqual(set(guide), {"title", "tip", "prompt", "options", "key", "why"})
             self.assertEqual({"code": code, **guide}, mistake_guide.public(code)["guide"])
             self.assertEqual(len(set(guide["options"])), 2)
             self.assertIn(guide["key"], (0, 1))
+
+    def test_raw_units_never_prompt_for_a_header_or_the_old_prefix_difference(self):
+        data = coaching()
+        for i, size in enumerate((8192, 5120, 6144, 9216), 9):
+            self.assertEqual(data["matches"][0][i], {
+                str(size): "kib_unchanged", str(size // 8): "kib_divide_eight"})
+        for i, q in enumerate(_examples(TOPICS[3][0], 2)[16:], 16):
+            pixels = int(q.prompt.split(" × ")[1].split()[0]) * 8
+            other = (str(int(q.answer) // 8), "raw_bitmap_bytes") if q.unit == "bits" else (
+                str(int(q.answer) * 8), "raw_bitmap_bits")
+            self.assertEqual(data["matches"][14][i], {str(pixels): "raw_pixel_count", other[0]: other[1]})
+        for row in data["matches"][0][9:] + data["matches"][14][16:]:
+            for code in row.values():
+                self.assertNotRegex(str(data["guides"][code]), r"(?i)header|difference")
 
     def test_bcd_53_has_two_explanations_for_the_same_byte(self):
         item = next(q for q in _examples(TOPICS[0][0], 3) if q.answer == "01010011")

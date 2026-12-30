@@ -12,7 +12,7 @@ const base = 'https://haoni0818.github.io/cs-learning-platform/';
 function bank() {
   return Array.from({length:6},(_,t)=>({skills:Array.from({length:4},(_,i)=>{
     const skill = t*4+i;
-    const items = Array.from({length:{0:9,1:20,2:20,3:24,5:20,6:24,16:9}[skill]??16},(_,j)=>({
+    const items = Array.from({length:{0:13,1:20,2:20,3:24,5:20,6:24,14:24,16:9}[skill]??16},(_,j)=>({
       prompt:'Question '+skill+'.'+j,hint:'First suggestion',answer:'solution',explanation:'Reason'
     }));
     return {name:'Skill '+skill,items};
@@ -44,13 +44,16 @@ test('both hint choices round-trip all public skill and item positions without s
       }
     });
   }
-  assert.equal(count,796);
-  assert.equal(hints.size,31);
+  assert.equal(count,820);
+  assert.equal(hints.size,34);
 });
 
 test('alternative hints match conversion direction, width and sign for appended questions',()=>{
   const topics=bank();
   const hint=(skill,index)=>get(topics,skill,index,1).hint;
+  assert.match(hint(0,8),/extra bytes/);
+  assert.match(hint(14,15),/header/);
+  for(let i=9;i<13;i++)assert.match(hint(0,i),/KiB.*multiply by 1024/);
   assert.match(hint(1,15),/eight bits/);
   assert.match(hint(3,15),/byte/);
   assert.match(hint(6,15),/256/);
@@ -62,12 +65,15 @@ test('alternative hints match conversion direction, width and sign for appended 
     assert.match(hint(5,i),/12 bits/);
     assert.match(hint(6,i),/leading 0.*12-bit/);
     assert.match(hint(6,i+4),/12 bits.*leading 1.*4096/);
+    assert.match(hint(14,i),/answer in bits/);
+    assert.match(hint(14,i+4),/byte per row/);
+    assert.doesNotMatch(hint(14,i)+hint(14,i+4),/header/);
   }
 });
 
 test('only canonical fragments select an existing question and one of the two hints',()=>{
   const topics = bank();
-  for (const hash of [null,123,{},'#challenge/2/0/0/0','#challenge/1/0/9/1','#challenge/1/16/9/0',
+  for (const hash of [null,123,{},'#challenge/2/0/0/0','#challenge/1/0/13/1','#challenge/1/16/9/0',
     '#challenge/1/23/16/0','#challenge/1/24/0/0','#challenge/1/2/1/2','#challenge/1/0/00/1',
     '#challenge/1/01/2/0','#challenge/1/-1/0/1','#challenge/1/2/2/0?x=3','#challenge/1/2/2/1/',
     '#challenge/1/2/1/0\n','#challenge/1/0/%30/0',base+'#challenge/1/0/1/1']) {
@@ -75,7 +81,7 @@ test('only canonical fragments select an existing question and one of the two hi
   }
   for (const [skill,index,style] of [['1',1,0],[3,0,true],[null,2,1],[8,5,'1'],[8,5.1,0],
     [20,-1,0],[24,1,0],[16,9,1],[0,0,2],[0,'0?profile=private',1],[0,0,NaN],
-    [1,20,0],[2,20,0],[3,24,1],[5,20,0],[6,24,1]]) {
+    [0,13,1],[1,20,0],[2,20,0],[3,24,1],[5,20,0],[6,24,1],[14,24,0]]) {
     assert.equal(get(topics,skill,index,style),null);
     assert.equal(url({skill,index,style}),null);
   }
@@ -89,8 +95,20 @@ test('missing or repeated questions do not enter the peer picker',()=>{
   items[5].hint = '';
   assert.equal(parse(topics,'#challenge/1/0/3/0'),null);
   assert.equal(parse(topics,'#challenge/1/0/5/1'),null);
-  assert.deepEqual([...options(topics,0,0)],[1,2,6,7,8]);
+  assert.deepEqual([...options(topics,0,0)],[1,2,6,7,8,9,10,11,12]);
   assert.equal(options(topics,0,3).length,0);
   assert.equal(options(topics,'homework',1).length,0);
   assert.equal(options([],0,1).length,0);
+});
+
+test('peer retries preserve KiB conversion, raw bits and raw bytes in the installed bank',()=>{
+  const scope={window:{}};
+  for(const name of ['recall','challenge'])
+    vm.runInNewContext(readFileSync(path.join(__dirname,'../deploy/vercel/'+name+'.js'),'utf8'),scope);
+  const {options}=scope.window.PeerQuestion;
+  const topics=bank();
+  for(const [skill,start,end] of [[0,0,9],[0,9,13],[14,0,16],[14,16,20],[14,20,24]]){
+    const expected=Array.from({length:end-start-1},(_,i)=>start+1+i);
+    assert.deepEqual([...options(topics,skill,start)],expected);
+  }
 });
