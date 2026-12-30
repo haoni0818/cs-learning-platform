@@ -85,7 +85,7 @@ def screenshot_reviews():
     path = Path(__file__).parent / "bank_data" / "practice_screenshots_v1.json"
     try:
         data = json.loads(path.read_text(encoding="utf8"))
-    except (ValueError, RecursionError):
+    except (OSError, ValueError, RecursionError):
         data = None
     if not isinstance(data, dict):
         return {}
@@ -212,8 +212,8 @@ def make_bank_router(teacher_dependency, student_dependency=None):
         async def exercise_image(question_id: str, request: Request):
             require_question_id(question_id)
             row = await request.app.state.pool.fetchrow("""
-                SELECT fingerprint, coalesce((provenance->>'question_image')::boolean,false) AS published,
-                    coalesce((provenance->>'full_bank')::boolean,false) AS full_bank
+                SELECT fingerprint, (provenance->'question_image'='true'::jsonb) IS TRUE AS published,
+                    (provenance->'full_bank'='true'::jsonb) IS TRUE AS full_bank
                 FROM school_questions WHERE id=$1""", question_id)
             if row is None:
                 raise HTTPException(404, "No available image")

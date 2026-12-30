@@ -143,7 +143,7 @@ window.Accounts = (() => {
         return;
       }
       if (!access) {
-        const issuedTag=who.session_tag;
+        const issuedTag=who&&typeof who==='object'?who.session_tag:undefined;
         password.value=invite.value='';
         announceChange();
         try {

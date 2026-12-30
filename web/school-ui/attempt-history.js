@@ -151,7 +151,7 @@ window.AttemptHistory=(()=>{
     try{
       const result=await page({before});
       if(run!==journalRun||leaving)return;
-      book=Array.isArray(result.rows)&&result.rows.length?{...result,before,stack}:null;
+      book=Array.isArray(result?.rows)&&result.rows.length?{...result,before,stack}:null;
       draw();
       if(direction!=='sync')el('journal').scrollTop=0;
     }catch(e){
@@ -194,7 +194,7 @@ window.AttemptHistory=(()=>{
       args=detail.args;
     }else{
       selected=attempt||null;
-      if(attempt&&(!has(here,attempt)||here.length<count(id))&&attempt!==index.get(id)?.latest.id)
+      if(attempt&&(!has(here,attempt)||here.length<count(id))&&attempt!==index.get(id)?.latest?.id)
         args={anchor:attempt};
     }
     if(!args.anchor&&!args.before&&here.length>=count(id)){
@@ -211,7 +211,7 @@ window.AttemptHistory=(()=>{
     try{
       const result=await page({question_id:id,...args});
       if(run!==questionRun||leaving||current!==id)return;
-      detail={...result,rows:Array.isArray(result.rows)?result.rows.filter(r=>r&&typeof r==='object'):[],...args,args,id};
+      detail={...result,rows:Array.isArray(result?.rows)?result.rows.filter(r=>r&&typeof r==='object'):[],...args,args,id};
       draw();
       if(mode==='older'||mode==='new')el('history-section').scrollTop=0;
     }catch(e){

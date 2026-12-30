@@ -570,9 +570,23 @@ window.ChapterClass=(()=>{
         const otherExpanded=body.querySelector('.cc-other-checks')?.open;
         const outcomes=body.querySelector('.cc-outcomes')?.open;
         const was=body.querySelector('.cc-card')?.dataset.checkSkill;
+        // A poll redraw rebuilds the body; keep keyboard focus on the same
+        // control instead of dropping it out of the dialog.
+        const held=body.contains(document.activeElement)?document.activeElement:null;
+        const heldKey=held?[held.tagName,held.className,held.getAttribute?.('aria-label')||'',
+          held.textContent.trim().slice(0,120)]:null;
+        const heldIndex=held?[...body.querySelectorAll('button,summary,input,select,a[href]')]
+          .filter(n=>n.tagName===held.tagName&&n.className===held.className).indexOf(held):-1;
         last=signature;data=report;
         status.hidden=true;
         paint();
+        if(held&&(document.activeElement===document.body||document.activeElement===dlg)){
+          const options=[...body.querySelectorAll('button,summary,input,select,a[href]')].filter(n=>!n.disabled);
+          const exact=options.find(n=>JSON.stringify([n.tagName,n.className,
+            n.getAttribute?.('aria-label')||'',n.textContent.trim().slice(0,120)])===JSON.stringify(heldKey));
+          const sameKind=options.filter(n=>n.tagName===held.tagName&&n.className===held.className);
+          (exact||sameKind[Math.min(heldIndex,sameKind.length-1)])?.focus({preventScroll:true});
+        }
         const details=body.querySelector('.cc-example details');
         const sameSkill=was!==undefined&&was===body.querySelector('.cc-card')?.dataset.checkSkill;
         if(open&&details&&sameSkill)details.open=true;

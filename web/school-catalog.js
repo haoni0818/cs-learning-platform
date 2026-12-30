@@ -119,6 +119,10 @@ window.SchoolCatalog = {
         if (version !== detailVersion) return;
         const saved = await cached(topics,id,()=>api(path(id) + '/topics'));
         if (version !== detailVersion) return;
+        if (!saved || !Array.isArray(saved.topic_refs) ||
+            saved.topic_refs.some(ref => typeof ref !== 'string')) {
+          topics.delete(id); throw Error('Malformed mapping');
+        }
         revision = saved.revision;
         el('bank-topics').value = saved.topic_refs.join(', ');
         const state = saved.topic_refs.length ? 'Published · Revision ' + revision : 'No class topic linked';
@@ -156,7 +160,14 @@ window.SchoolCatalog = {
         el('bank-map').hidden = false;
         message('');
         await mapping(id, version);
-      } catch (error) { if (version === detailVersion) report(error); }
+      } catch (error) {
+        if (version !== detailVersion) return;
+        // A malformed detail/mapping must stay retryable: clearing the
+        // selection and cache stops the next click on this row from
+        // becoming a silent no-op.
+        selected = ''; questions.delete(id); topics.delete(id);
+        report(error);
+      }
     }
     async function list(at) {
       const version = ++listVersion;

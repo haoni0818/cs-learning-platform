@@ -408,7 +408,6 @@ function updateAttempt(view,row) {
   const key=JSON.stringify([row.phase,row.revision,row.study_tip,row.status_message,row.self_feedback,
     row.ai_score,row.max_marks,row.ai_feedback,row.ai_points,row.score,row.feedback,row.teacher_points]);
   if (view.version===key) return;
-  view.version=key;
   outcome.replaceChildren();
   outcome.dataset.phase=row.phase;
   outcome.classList.toggle('pending',['queued','grading','retry'].includes(row.phase));
@@ -416,11 +415,14 @@ function updateAttempt(view,row) {
   if (row.revision) {
     text(outcome,'strong','Teacher mark · '+row.score+' / '+row.max_marks+' marks');
     text(outcome,'pre',row.feedback);
-    if(row.teacher_points?.length){
+    const teacherPoints=Array.isArray(row.teacher_points)?row.teacher_points.filter(p=>
+      p&&typeof p.part==='string'&&Number.isInteger(p.awarded)&&Number.isInteger(p.max_marks)&&
+      p.max_marks>=1&&p.awarded>=0&&p.awarded<=p.max_marks):[];
+    if(teacherPoints.length){
       const scores=text(outcome,'div','');
       scores.className='part-awards';
       scores.setAttribute('aria-label','Teacher breakdown');
-      for(const p of row.teacher_points){
+      for(const p of teacherPoints){
         text(scores,'span',p.part+'  '+p.awarded+'/'+p.max_marks).className=
           p.awarded===p.max_marks?'part-full':'part-mark';
       }
@@ -442,6 +444,9 @@ function updateAttempt(view,row) {
     else if (row.study_tip) text(outcome,'p',row.study_tip);
   }
   if (row.revision||assessed) window.Community?.attach(outcome,row);
+  // Only mark this row rendered once rendering succeeded, so a malformed
+  // payload cannot freeze the card in a half-rendered state.
+  view.version=key;
 }
 // Retain the card and its controls when only the grading state has changed.
 function renderRows(rows,total) {
