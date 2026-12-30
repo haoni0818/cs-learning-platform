@@ -2684,6 +2684,7 @@
   function check(q,raw){
     return matches(q,q.format==='choice'?raw:coach.normalise(q,raw));
   }
+  const accountNotice='Student account · Sign out on shared devices';
   async function init(){
     try{
       if(boardPath()){
@@ -2708,7 +2709,7 @@
         window.ClassGarden?.mount();
         if(profiles.cloud){
           persistent=true;
-          storage.textContent='Student account · Sign out on shared devices';
+          storage.textContent=accountNotice;
         }
       }else{
         const exportButton=document.createElement('button');
@@ -2746,6 +2747,12 @@
       if(restoreY!==null)window.scrollTo(0,restoreY);
     }catch(error){
       const update=error?.code==='bank-update';
+      if(window.ClassCloud?.code){
+        // LocalProfiles opened before account restoration. Its switcher
+        // and guest code do not belong on an interrupted account screen.
+        document.querySelector('#profile')?.remove();
+        storage.textContent=accountNotice;
+      }
       topics=null;clear();add(app,'p','loading',update?
         'Your saved questions need a newer version. Reload this page to continue. Your progress is unchanged.':
         'Could not open practice. Check your connection.');
