@@ -64,7 +64,6 @@
 }
 @media(max-width:760px){
  .co-tabs:has([data-view=checkpoint]){gap:11px;justify-content:space-between}
- .co-tabs:has([data-view=checkpoint]) .cs-wide{display:none}
 }
 @media(max-width:410px){
  .co-tabs:has([data-view=pending]){gap:9px}

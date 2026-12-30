@@ -7,6 +7,7 @@ def upgrade(path):
         c.execute('BEGIN IMMEDIATE')
         current=c.execute('PRAGMA user_version').fetchone()[0]
         if current>VERSION:raise ValueError('Database schema is newer than this application')
+        if current<0:raise ValueError('Database schema version is invalid')
         if current==0:
             c.execute('''CREATE TABLE IF NOT EXISTS imported_history(
                 source_id TEXT PRIMARY KEY, fingerprint TEXT NOT NULL,

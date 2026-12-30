@@ -6,7 +6,7 @@
 .tf-panel h2 .ti{font-size:22px;color:#11765c}
 .tf-choices{min-width:0;justify-content:flex-end}
 .tf-panel .tf-select{font:inherit;font-size:14px;font-weight:620;min-width:0;max-width:100%;width:auto;min-height:40px;box-shadow:none;border:1px solid #dbe6e1;border-radius:12px;background:#f7faf8;color:#24483e;padding:7px 11px;text-overflow:ellipsis;cursor:pointer}
-.tf-panel :focus-visible{outline:3px solid #7aced8;outline-offset:2px}
+.tf-panel :focus-visible{outline:3px solid #0b6e4f;outline-offset:2px}
 .sp-today button.tf-reset,.sp-today button.tf-write{min-height:40px;background:none;border:none;color:#106a55;font-size:13px;font-weight:670;white-space:nowrap;padding-inline:3px}
 .tf-reset:hover,.tf-write:hover{text-decoration:underline;text-underline-offset:3px}
 .tf-proof{flex-wrap:wrap;font-size:13px;line-height:1.5;margin:12px 0 16px;gap:6px 10px;color:#51675f}
@@ -98,3 +98,4 @@
 }
 .co-study .co-finish .co-sub{color:#c9dce3}
 .co-study .co-finish:has(.tf-continue){gap:12px;padding:14px 0}
+@media(pointer:coarse){.tf-select{font-size:16px}}

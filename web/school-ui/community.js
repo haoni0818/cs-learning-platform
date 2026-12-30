@@ -1300,7 +1300,9 @@ window.Community=(()=>{
     dialog.onkeydown=e=>{
       if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||!submit||e.target.closest('.co-example'))return;
       if(e.code==='Space'&&e.target.classList.contains('co-flip')){e.preventDefault();flip();}
-      if(!front&&['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();submit(e.key==='ArrowRight');}
+      // Arrow rating only from the card face or rating buttons: on
+      // Save/Helpful/Close an arrow key must not write a review.
+      if(!front&&['ArrowLeft','ArrowRight'].includes(e.key)&&e.target.closest('.co-flip,.co-again,.co-know')){e.preventDefault();submit(e.key==='ArrowRight');}
     };
     draw('');
   }

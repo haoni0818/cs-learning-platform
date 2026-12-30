@@ -75,6 +75,7 @@ function finish(call, message) {
   call.context.close().catch(() => {});
   start.disabled = false;
   stop.disabled = true;
+  if (document.activeElement === stop || document.activeElement === document.body) start.focus();
   question.disabled = false;
   token.disabled = false;
   consent.checked = consent.disabled = false;
@@ -121,6 +122,7 @@ form.addEventListener('submit', async event => {
   active = call;
   start.disabled = token.disabled = question.disabled = consent.disabled = true;
   stop.disabled = false;
+  stop.focus();
   state.textContent = 'Connecting to OpenAI Realtime…';
   call.timer = setTimeout(() => finish(call, 'Connection timed out.'), 20000);
   try {

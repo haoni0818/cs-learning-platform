@@ -85,3 +85,50 @@ test('parity: school verification carries lag, guest homework joins planner',()=
   assert.match(weekly,/function today\(host,open,onCandidate\)/);
   assert.match(weekly,/kind:'homework',id:'weekly-'/);
 });
+
+test('Today gives current weekly work priority in both response orders and keeps Week 1 reachable',()=>{
+  const start=guest.indexOf('let todayPrimary=');
+  const end=guest.indexOf('completedLinks(',start);
+  assert.ok(start>=0&&end>start,'Today planner must run before the completed-work links');
+  const main=guest.slice(start,end);
+  for(const order of [['week1','weekly'],['weekly','week1']]){
+    const window={};vm.runInNewContext(engine,{window});
+    window.TodayTask.render=()=>({dataset:{},isConnected:true,contains:()=>false,replaceWith(){}});
+    const context={window,done:true,today:10,planToday:null,state:{days:[10],sessions:{},tries:{}},
+      personalDue:()=>[],recapRows:()=>[],plannedDay:()=>null,todayCard:()=>({done:true}),
+      cardPlan:()=>({ready:[]}),sceneProgress:()=>({}),document:{createElement(){}},app:{append(){}}};
+    const planner=vm.runInNewContext(main+'\n({refreshPlan,plan:()=>todayPrimary})',context);
+    const opened=[];
+    for(const id of order)planner.refreshPlan(id,{kind:'homework',title:id,id,open:()=>opened.push(id)});
+    assert.equal(planner.plan().primary.id,'weekly');
+    planner.plan().secondary[0].open();
+    assert.deepEqual(opened,['week1']);
+    planner.refreshPlan('weekly',null);
+    assert.equal(planner.plan().primary.id,'week1');
+    planner.refreshPlan('week1',null);
+    assert.equal(planner.plan().state,'done');
+  }
+});
+
+test('G11 conflicting drafts and archived Week 1 stay accessible outside the recommendation',async()=>{
+  const entry=guest.slice(guest.indexOf('function homeworkEntry('),guest.indexOf('// Keep lesson evidence'));
+  for(const week of [1,2]){
+    let version=0,candidate,review;
+    const window={G11Plan:{current:()=>({week})},WeeklyStudent:{today(){}},
+      PaperPack:{draftInfo:()=>({base:0,question:1,answered:1})},
+      ClassCloud:{paperMaxima:{},paperStatus:async()=>({version})}};
+    const el=()=>({isConnected:true,classList:{toggle(){}},querySelector:()=>({})});
+    const context={window,add:el,button:()=>review=el(),profiles:{cloud:true},app:{},day:()=>10,
+      profileKey:()=>'',openWeekly(){},paperDraftFor:()=>null};
+    const mount=vm.runInNewContext(entry+'\nhomeworkEntry',context);
+    mount((source,item)=>{if(source==='week1')candidate=item;});
+    await new Promise(resolve=>setImmediate(resolve));
+    if(week===1)assert.equal(candidate.id,'g11-week1');
+    else assert.equal(candidate,null);
+    assert.match(review.textContent,/Continue/);
+    version=1;
+    await context.refreshPapers(true);
+    assert.equal(candidate,null);
+    assert.match(review.textContent,/Review draft/);
+  }
+});

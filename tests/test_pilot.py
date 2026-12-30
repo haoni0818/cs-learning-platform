@@ -1,4 +1,4 @@
-import copy,json,tempfile,unittest,threading,urllib.request,urllib.error,time
+import copy,json,tempfile,unittest,threading,urllib.request,urllib.error
 from pathlib import Path
 from http.server import ThreadingHTTPServer
 from identity import Identity

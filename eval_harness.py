@@ -90,7 +90,10 @@ token_cost = agent_runtime.token_cost
 
 
 def percentile(values,p):
-    return sorted(values)[max(0,math.ceil(p*len(values))-1)] if values else None
+    rows=sorted(values)
+    if not rows or not math.isfinite(p):return None
+    p=min(1,max(0,p))
+    return rows[max(0,math.ceil(p*len(rows))-1)]
 
 def summarize_tutor(rows):
     checked=[r for r in rows if r['check_required']]
@@ -195,7 +198,14 @@ def main(argv=None):
         cases=load_tutor_cases();grades=load_cases(GRADING,QUESTIONS)
         fp=digest({'cases':cases,'grades':grades,'taxonomy':json.loads(TAXONOMY.read_text(encoding='utf8')),'harness':Path(__file__).read_text(encoding='utf8')})
         if a['fixture_fingerprint']!=fp:raise ValueError('Current fixtures differ from reply runs')
-        if Path(args.packet).resolve()==Path(args.key).resolve() or Path(args.packet).exists() or Path(args.key).exists():raise ValueError('Separate new paths required')
-        packet,key=blind_packet(cases,a['replies'],b['replies'],(a['label'],b['label']));write(args.packet,packet);write(args.key,key)
+        destinations=[Path(args.packet).resolve(),Path(args.key).resolve()]
+        if len(set(destinations))!=2 or any(d.exists() or not d.parent.is_dir() for d in destinations):raise ValueError('Separate new paths in existing directories required')
+        packet,key=blind_packet(cases,a['replies'],b['replies'],(a['label'],b['label']))
+        # Never leave a packet without its key (or vice versa): a retry
+        # with the same paths would be blocked as "already exists".
+        try:
+            write(args.packet,packet);write(args.key,key)
+        except Exception:
+            Path(args.packet).unlink(missing_ok=True);Path(args.key).unlink(missing_ok=True);raise
     else:print(json.dumps(score_blind(read(args.key),read(args.ratings)),indent=2))
 if __name__=='__main__':main()
