@@ -28,7 +28,7 @@ async function run(browser,width){
     ConceptBook.init({app,profile});
     ChapterRound.mount(app,{chapter:10,profile,add,day:()=>1,daily:()=>null,save:()=>true,
       state:{chapterChecks:{10:{seq:1,first:{items:[row],results:[]}}}},
-      topics:[{skills:[{items:[{prompt:'An empty queue receives A.'}]}]}],
+      topics:[{skills:[{items:[{prompt:'An empty queue receives A, B, C in that order. Which item leaves on the first dequeue?'}]}]}],
       button:(host,cls,label,fn)=>Object.assign(add(host,'button',cls,label),{onclick:fn}),
       terms:(node,text)=>node.textContent=text,check:()=>false,
       coach:{normalise:(_,value)=>value,match(){},solution:(host,_,{answer})=>{
@@ -48,6 +48,7 @@ async function run(browser,width){
   await select('.cc-question');
   await page.locator('dialog.cc-dialog:modal .cb-popup').click();
   assert.equal(await page.inputValue('.cb-form input'),'queue');
+  assert.equal(await page.textContent('.cb-quote'),await page.textContent('.cc-question'));
   await page.click('.cb-form .cb-save');
   await highlighted();
   assert.equal(await page.inputValue('input[name=answer]'),'my private queue response');
@@ -76,6 +77,25 @@ async function run(browser,width){
   assert.equal(await page.locator('.cb-popup').count(),0);
   await select('.original-miss>p');
   await page.getByRole('button',{name:'Edit concept'}).waitFor();
+  await page.evaluate(()=>{
+    const prompt=document.querySelector('.original-miss>p');
+    prompt.innerHTML='What is a <strong>stack</strong>?';
+    const word=prompt.querySelector('strong').firstChild;
+    getSelection().setBaseAndExtent(word,0,word,5);
+  });
+  await page.getByRole('button',{name:'Save concept'}).click();
+  assert.equal(await page.textContent('.cb-quote'),'What is a stack?');
+  await page.getByRole('button',{name:'Cancel'}).click();
+  await page.evaluate(()=>{
+    const prompt=document.querySelector('.original-miss>p');
+    prompt.innerHTML='<span hidden>private</span>Header '+'partition '.repeat(20)+'element '+'buffer '.repeat(30);
+    const text=prompt.lastChild,start=text.data.indexOf('element');
+    getSelection().setBaseAndExtent(text,start,text,start+7);
+  });
+  await page.getByRole('button',{name:'Save concept'}).click();
+  const quote=await page.textContent('.cb-quote');
+  assert.match(quote,/^… (partition )+element( buffer)+ …$/);
+  assert.ok(quote.length<=329);
   await page.close();
 }
 
