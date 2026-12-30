@@ -78,7 +78,8 @@ def handler(default_db, port, gateway=None, identity=None):
                             if a:
                                 ids={q['question_id'] for q in a['questions']}
                                 v={'learner':role,'questions':[q for q in v['questions'] if q['id'] in ids] if a['started'] is not None else [],'attempts':[],'topics':[],'untagged_count':0}
-                            return self.respond(200,{'role':role,'activity':a,'live_available':gateway is not None,'tutor_mode':'openai_synthetic_demo' if gateway else 'scripted_demo','drafts':drafts.get(db_path,role,a['id'] if a else None) if not a or a['started'] is not None else {},**v})
+                            saved=drafts.get(db_path,role,a['id'] if a else None,include_recovery=True) if not a or a['started'] is not None else {}
+                            return self.respond(200,{'role':role,'activity':a,'live_available':gateway is not None,'tutor_mode':'openai_synthetic_demo' if gateway else 'scripted_demo','drafts':saved,**v})
                     return self.respond(200,{'role':None})
                 if path=='/api/teaching-strategies':
                     if self.role()!='teacher':return self.respond(403,{'error':'Teacher only'})
@@ -162,7 +163,8 @@ def handler(default_db, port, gateway=None, identity=None):
                         return self.respond(200,drafts.finish(db_path,role,d.get('id')))
                 with locks.get(role,nullcontext()):
                     if path=='/api/drafts/save' and role in self.roster:
-                        return self.respond(200,drafts.save(db_path,role,d.get('question_id'),d.get('activity_id'),d.get('payload'),d.get('revision')))
+                        return self.respond(200,drafts.save(db_path,role,d.get('question_id'),d.get('activity_id'),d.get('payload'),d.get('revision'),
+                                                           replace_incompatible=d.get('replace_incompatible',False)))
                     if path=='/api/submit' and role in self.roster:
                         aid=submit(db_path,role,d.get('question_id'),d.get('answer'),d.get('help_report','unknown'),structured=d.get('structured'),activity_id=d.get('activity_id'),draft_revision=d.get('draft_revision'))
                         return self.respond(201,{'id':aid,'draft_revision':drafts.get(db_path,role).get(d.get('question_id'),{}).get('revision',0) if d.get('activity_id') is None else 0})

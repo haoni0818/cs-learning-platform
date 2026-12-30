@@ -1,4 +1,4 @@
-import tempfile,unittest
+import json,tempfile,unittest
 from pathlib import Path
 from unittest.mock import patch
 from platform_core import init,db,submit,review,teacher_view
@@ -29,6 +29,53 @@ class DraftTests(unittest.TestCase):
         submit(self.path,'student-a','demo-d1','10',draft_revision=1)
         self.assertEqual(drafts.get(self.path,'student-a')['demo-d1']['answer'],'')
         with self.assertRaises(ValueError):self.save('demo-d1',payload('stale'),1)
+    def test_incompatible_paper_drafts_are_recoverable_and_finish_is_atomic(self):
+        aid=self.exam()
+        with patch('activity.time.time',return_value=1005):
+            self.save('demo-d1',payload('10'),aid=aid)
+        broken={
+            'demo-editor-1':'{partial',
+            'demo-editor-2':json.dumps(payload(structured={'kind':'truth_table','outputs':[[1],[0]]})),
+            'demo-editor-3':json.dumps(payload(structured={'kind':'diagram','nodes':[],'edges':[[1,2]]})),
+        }
+        with db(self.path) as c:
+            c.executemany('INSERT INTO answer_drafts VALUES(?,?,?,?,?,?)',
+                          [('student-a',aid,q,raw,7,1005) for q,raw in broken.items()])
+        self.assertEqual(set(drafts.get(self.path,'student-a',aid)),{'demo-d1'})
+        self.assertEqual(drafts.get(self.path,'student-b',aid,include_recovery=True),{})
+        saved=drafts.get(self.path,'student-a',aid,include_recovery=True)
+        self.assertEqual(saved['demo-d1']['answer'],'10')
+        for q,raw in broken.items():
+            text=saved[q]['recovery']
+            if q=='demo-editor-1':self.assertEqual(text,raw)
+            else:self.assertEqual(json.loads(text),json.loads(raw))
+        with self.assertRaisesRegex(ValueError,'Review the saved draft'):
+            drafts.finish(self.path,'student-a',aid)
+        self.assertEqual(teacher_view(self.path),[])
+        self.assertEqual(drafts.get(self.path,'student-a',aid,include_recovery=True),saved)
+        with db(self.path) as c:
+            self.assertIsNone(c.execute('SELECT ended FROM activities WHERE id=?',(aid,)).fetchone()[0])
+    def test_unreadable_nested_snapshot_cannot_be_replaced_or_silently_submitted(self):
+        aid=self.exam()
+        nested="["*20000+"]"*20000
+        with patch('activity.time.time',return_value=1005):
+            self.save('demo-d1',payload('10'),aid=aid)
+        with db(self.path) as c:
+            c.execute('INSERT INTO answer_drafts VALUES(?,?,?,?,?,?)',
+                      ('student-a',aid,'demo-editor-1',nested,7,1005))
+        self.assertEqual(set(drafts.get(self.path,'student-a',aid)),{'demo-d1'})
+        with patch('activity.time.time',return_value=1006):
+            with self.assertRaisesRegex(ValueError,'cannot be opened'):
+                drafts.save(self.path,'student-a','demo-editor-1',aid,payload('10')|{
+                    'structured':{'kind':'working','working':'5 + 5','result':'10'}},7,replace_incompatible=True)
+            with self.assertRaisesRegex(ValueError,'cannot be opened'):
+                drafts.finish(self.path,'student-a',aid)
+        self.assertEqual(teacher_view(self.path),[])
+        with db(self.path) as c:
+            self.assertIsNone(c.execute('SELECT ended FROM activities WHERE id=?',(aid,)).fetchone()[0])
+            self.assertEqual(c.execute('SELECT payload FROM answer_drafts WHERE scope=? AND question_id=?',
+                                       (aid,'demo-editor-1')).fetchone()[0],nested)
+
     def test_whole_paper_partial_and_blank_expiry(self):
         aid=self.exam()
         with patch('activity.time.time',return_value=1005):
