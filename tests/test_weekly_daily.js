@@ -362,6 +362,7 @@ function setterReview(key,expanded=true){
   const ops=expanded?[0,1,2,3,3,2,1,0,1,3,2,0,3,2,1,0]:[0,1,2,3];
   const client={GuestNetworks:{...window.GuestNetworks,topics:Array(18),
     variantCount:id=>id===86?ops.length:4,
+    choiceLabel:(id,i)=>id===86&&ops[i]===3?'Testing boundary values':undefined,
     programmingOperation:expanded?((id,i)=>id===86?ops[i]:undefined):undefined}};
   for(const f of ['recall','paper-focus','weekly-targets','weekly-daily'])vm.runInNewContext(src(f),{window:client});
   const {complete}=client.PaperFocus;
@@ -385,6 +386,7 @@ test('a missed or assisted setter boundary check requires fresh independent boun
       record(x,4,86,1);
       const before=JSON.stringify(x);
       assert.equal(report().status,helped?'helped':'miss');
+      assert.equal(report().title,'Testing boundary values');
       assert.equal(report().day,today-6);
       const first=next();
       assert.equal(first.slot,1);
@@ -399,6 +401,7 @@ test('a missed or assisted setter boundary check requires fresh independent boun
       x.plan.due=[92];assert.equal(next(),null);x.plan.due=[];
       record(x,1,86,second.index);
       assert.equal(report().status,'retained');
+      assert.equal(report().title,undefined);
       assert.equal(next(),null);
     }
   }

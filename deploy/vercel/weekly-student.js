@@ -378,7 +378,7 @@ window.WeeklyStudent=(()=>{
               const good=report.status==='independent'||report.status==='retained';
               note.className='wk-daily-result'+(good?' wk-independent':'');
               add(note,'span','','Daily follow-up · '+date);
-              add(note,'strong','',text);
+              add(note,'strong','',report.title?report.title+' · '+text:text);
               note.hidden=false;
             }
           }
