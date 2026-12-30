@@ -117,9 +117,9 @@ window.ConceptBook=(()=>{
     const holder=el(body,'div','cb-rows');
     function draw(){
       holder.replaceChildren();
-      const filter=clean(search.value).toLowerCase();
+      const filter=clean(search.value).normalize('NFKC').toLowerCase();
       for(const row of rows){
-        if(![row.term,row.quote,row.note,row.paper?sourceName(row):''].join(' ').toLowerCase().includes(filter))continue;
+        if(![row.term,row.quote,row.note,row.paper?sourceName(row):''].join(' ').normalize('NFKC').toLowerCase().includes(filter))continue;
         const b=action(holder,'',()=>edit(row,true),'cb-row');
         el(b,'strong','',row.term);
         if(row.paper)el(b,'small','',sourceName(row));

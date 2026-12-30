@@ -150,7 +150,7 @@ window.PersonalReview=(()=>{
   // Both courses teach assembly but they use different short exercises.
   const assembly={133:92,134:92,136:93,137:94};
   const skillName=id=>(id<24?window.PaperFocus?.name(id):window.GuestNetworks?.topics?.[topic(id)-6]?.skills?.[id%4]?.name)||'';
-  const words=s=>s.toLowerCase().replace(/['’]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+  const words=s=>s.normalize('NFKC').toLowerCase().replace(/['’]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
   const ref=id=>typeof id==='string'&&/^9618_(?:[sw]2[1-5]|s26)_[1-4][1-3]_q[1-9]\d?$/.test(id);
   const day=d=>Number.isSafeInteger(d)&&d>=0&&d<3000000;
   const mark=(score,max)=>Number.isInteger(score)&&Number.isInteger(max)&&score>=0&&score<=max&&max>0&&max<=75;

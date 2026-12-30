@@ -137,7 +137,7 @@ window.StudyMap=(()=>{
       results.replaceChildren();results.hidden=!term;
       if(!term)return;
       for(const row of data.topics){
-        if(!(title(row.topic)+' '+row.topic+' '+chapterName(row.chapter)).toLowerCase().includes(term))continue;
+        if(!(title(row.topic)+' '+row.topic+' '+chapterName(row.chapter)).normalize('NFKC').toLowerCase().includes(term))continue;
         const b=button(results,'',()=>navigate(row.topic,true));
         add(b,'strong','',title(row.topic));add(b,'small','',chapterName(row.chapter));
       }
