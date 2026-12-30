@@ -433,7 +433,7 @@ window.Community=(()=>{
     node(link,'strong','',d.reputation);node(link,'span','','Contribution points');icon(link,'chevron-right');
     link.setAttribute('aria-label','View my posts and contributions, '+d.reputation+' points');
   }
-  function reviewDate(iso){return new Date(iso.slice(0,10)+'T00:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'});}
+  function reviewDate(iso){if(typeof iso!=='string')return '—';const d=new Date(iso.slice(0,10)+'T00:00:00Z');return Number.isNaN(d.getTime())?'—':d.toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'});}
   function library(d,g){
     const lead=box(pane,'co-lead');
     window.CardTrail.hero(lead,g,openCards);

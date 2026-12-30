@@ -53,6 +53,8 @@ class AttemptUpdates:
         self.online = False
 
     def changed(self, conn, pid, channel, payload):
+        if not isinstance(payload, str):
+            return
         if channel == 'school_daily_changed':
             # Keep teacher subscriptions in a separate namespace. A tenant
             # hash may also be a student's tenant/subject scope hash.
