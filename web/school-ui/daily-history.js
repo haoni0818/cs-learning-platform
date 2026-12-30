@@ -7,7 +7,7 @@ window.DailyHistory=(()=>{
   const topic=t=>window.StudyPlan.topicName(t);
   const date=(day,options={day:'numeric',month:'short'})=>{
     const parsed=typeof day==='string'?new Date(day+'T00:00:00Z'):new Date(NaN);
-    return Number.isNaN(parsed.getTime())?'—':parsed.toLocaleDateString('en-GB',{...options,timeZone:'UTC'});
+    return Number.isNaN(parsed.getTime())||parsed.toISOString().slice(0,10)!==day?'—':parsed.toLocaleDateString('en-GB',{...options,timeZone:'UTC'});
   };
   const count=v=>Number.isFinite(v)?Math.min(3,Math.max(0,Math.trunc(v))):0;
   const add=(host,tag,cls='',text)=>{
@@ -202,6 +202,7 @@ window.DailyHistory=(()=>{
             if(!live(id))return;
             if(e.status===401||e.status===403)return dismiss();
             earlier.textContent='Retry earlier versions';earlier.disabled=false;
+            if(document.activeElement===document.body)earlier.focus({preventScroll:true});
           }
         });
       }

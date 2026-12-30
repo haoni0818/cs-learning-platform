@@ -188,6 +188,7 @@ window.FeedbackCheck=(()=>{
         busy=false;
         check.disabled=false;
         check.textContent='Retry';
+        if(document.activeElement===document.body)check.focus({preventScroll:true});
         note.textContent='No confirmation yet. Retry to check this choice.';
       }
     };

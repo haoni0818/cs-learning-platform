@@ -13,8 +13,12 @@ window.ClassRelay=(()=>{
     if(glyph)b.prepend(icon(b,glyph));
     return b;
   }
-  const short=day=>{const d=new Date(day+'T00:00:00Z');
-    return Number.isNaN(d.getTime())?'—':d.toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'});};
+  const short=day=>{
+    // Reject overflow dates (2026-02-30) instead of rolling into March.
+    if(typeof day!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(day))return '—';
+    const d=new Date(day+'T00:00:00Z');
+    return Number.isNaN(d.getTime())||d.toISOString().slice(0,10)!==day?'—':
+      d.toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'});};
   // Spread first cards across empty topics. The random offset is local to
   // this page and does not use an identifier or any personal history.
   const pick=crypto.getRandomValues(new Uint16Array(1))[0];
@@ -75,7 +79,9 @@ window.ClassRelay=(()=>{
     d.mine={...d.mine,published:num(d.mine.published),practiced:num(d.mine.practiced)};
     const old=p.contains(document.activeElement)?document.activeElement:null;
     const keep=old?.className;
+    const keepTag=old?.tagName;
     const oldTopic=old?.closest('.rl-topic')?.dataset.topic;
+    const oldNext=old?.dataset?.topic;
     const expanded=p.querySelector('.rl-rules')?.open;
     const prev=p.querySelector('.rl-board');
     const changed=prev&&prev.dataset.complete!==String(d.team.complete);
@@ -187,8 +193,15 @@ window.ClassRelay=(()=>{
       'Each topic counts once per student. Class practice stays hidden until three students take part. Your own badges are private.',
       'Withdrawals, reports and removals update progress. Badges reflect participation, not mastery. They add no XP or exam marks.'
     ])add(guide,'p','',text);
-    if(keep){
-      const b=[...root.querySelectorAll('button,summary')].find(n=>n.className===keep&&n.closest('.rl-topic')?.dataset.topic===oldTopic);
+    if(old){
+      // Match the same control, not just the same class: the rules
+      // <summary> has no class, and the rl-next button may now point at a
+      // different topic/action after a refresh (focus must not drift to a
+      // different action than the one the student was about to press).
+      const b=[...root.querySelectorAll('button,summary')].find(n=>
+        n.tagName===keepTag&&n.className===keep&&
+        n.closest('.rl-topic')?.dataset.topic===oldTopic&&
+        (!n.classList.contains('rl-next')||n.dataset.topic===oldNext));
       b?.focus({preventScroll:true});
     }
   }

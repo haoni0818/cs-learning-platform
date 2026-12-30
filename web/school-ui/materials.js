@@ -215,7 +215,10 @@ window.Materials = (() => {
             await api(root+'/'+id+(staff?'/publication':'/read'),'PUT',staff?{published:!row.published}:undefined);
             if (seq===version) await load(false,restore);
           } catch (err) {
-            if (seq===version) { error(err); change.disabled=false; }
+            if (seq===version) {
+              error(err); change.disabled=false;
+              if (document.activeElement===document.body) change.focus({preventScroll:true});
+            }
           }
         },staff&&row.published?'btn btn-outline-primary':'btn btn-primary');
         change.id=staff?'material-toggle':'material-read';
@@ -231,6 +234,7 @@ window.Materials = (() => {
     }
 
     async function download(row,b) {
+      const wasFocused=document.activeElement===b;
       b.disabled=true;
       try {
         const response=await fetch(root+'/'+row.id+'/pdf',{headers:authHeaders(),cache:'no-store',
@@ -246,7 +250,12 @@ window.Materials = (() => {
         a.remove();
         setTimeout(()=>URL.revokeObjectURL(url),30000);
       } catch (err) {error(err);}
-      finally {b.disabled=false;}
+      finally {
+        b.disabled=false;
+        // Disabling the focused button dropped focus to the document.
+        if (wasFocused&&b.isConnected&&document.activeElement===document.body)
+          b.focus({preventScroll:true});
+      }
     }
 
     function compose() {

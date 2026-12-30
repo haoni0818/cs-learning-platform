@@ -159,5 +159,5 @@ test('class-relay goals complete above three and dates guard NaN', () => {
   assert.match(src, /t\.published>=3/);
   assert.match(src, /t\.practiced>=3/);
   assert.match(src, /Math\.min\(3,t\.published\)/);
-  assert.match(src, /Number\.isNaN\(d\.getTime\(\)\)\?'—'/);
+  assert.match(src, /Number\.isNaN\(d\.getTime\(\)\)\|\|d\.toISOString\(\)\.slice\(0,10\)!==day\?'—':/);
 });

@@ -213,6 +213,8 @@ window.Reviews = (() => {
         button.disabled=true;
         button.textContent = 'Publish mark and feedback';
         syncRows();
+        if(document.activeElement===document.body&&view.card.isConnected&&!view.card.hidden)
+          score.focus({preventScroll:true});
         return;
       }
       status.textContent = error.status ? error.message : 'No confirmation. Your draft is safe. Try again.';
@@ -220,6 +222,10 @@ window.Reviews = (() => {
       view.parts?.lock(false);
       if(view.changed)button.disabled=true;
       button.textContent = 'Publish mark and feedback';
+      // The button was disabled while focused, so focus fell to the
+      // document; put it back so retrying does not need a mouse hunt.
+      if(document.activeElement===document.body&&view.card.isConnected&&!view.card.hidden)
+        (button.disabled?score:button).focus({preventScroll:true});
     }
   }
 

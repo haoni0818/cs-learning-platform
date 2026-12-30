@@ -481,7 +481,7 @@ window.Community=(()=>{
     node(link,'strong','',Number.isFinite(d.reputation)?d.reputation:0);node(link,'span','','Contribution points');icon(link,'chevron-right');
     link.setAttribute('aria-label','View my posts and contributions, '+(Number.isFinite(d.reputation)?d.reputation:0)+' points');
   }
-  function reviewDate(iso){if(typeof iso!=='string')return '—';const d=new Date(iso.slice(0,10)+'T00:00:00Z');return Number.isNaN(d.getTime())?'—':d.toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'});}
+  function reviewDate(iso){if(typeof iso!=='string')return '—';const day=iso.slice(0,10);const d=new Date(day+'T00:00:00Z');return Number.isNaN(d.getTime())||d.toISOString().slice(0,10)!==day?'—':d.toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'});}
   function library(d,g){
     const lead=box(pane,'co-lead');
     window.CardTrail.hero(lead,g,openCards);
