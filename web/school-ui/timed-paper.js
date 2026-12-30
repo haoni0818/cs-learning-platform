@@ -418,6 +418,11 @@ window.TimedPaper=(()=>{
           return false;
         }
         if(!live())return false;
+        if(!reply||typeof reply!=='object'||Array.isArray(reply)){
+          // Malformed success: surface the existing save failure and stop
+          // the dirty-driven autosave loop instead of throwing per retry.
+          fail('Save failed. Your text is still here.',retry);return false;
+        }
         if(reply.status!=='active'){await screenCheck();return false;}
         if(reply.item){
           const {item,...session}=reply;

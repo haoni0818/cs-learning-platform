@@ -86,8 +86,10 @@ window.NetworkRun=(()=>{
     }finally{if(active(id))pane.removeAttribute('aria-busy');}
   }
   // A missing bank or an older API must never prevent the next lesson.
+  const paperTokens=new WeakMap();
   async function paperLink(host,unit=0,advance,extra,chapter=2){
-    const valid=()=>host.isConnected&&!host.closest('[hidden],[aria-busy="true"]')&&!leaving;
+    const token=(paperTokens.get(host)||0)+1;paperTokens.set(host,token);
+    const valid=()=>paperTokens.get(host)===token&&host.isConnected&&!host.closest('[hidden],[aria-busy="true"]')&&!leaving;
     let data;
     try{data=await api('/v1/paper-drill?'+(chapter===2?'chapter=2&':'')+'unit=0');}catch{return;}
     if(!data||typeof data!=='object'||!valid()||(data.chapter||1)!==chapter||

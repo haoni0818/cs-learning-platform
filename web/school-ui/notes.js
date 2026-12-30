@@ -159,7 +159,7 @@ window.TopicNotes=(()=>{
             if(!active())return;
             // A reveal supplies the model answer only. Another section visit
             // may already have changed or cleared the learner's attempt.
-            attempts.get(id).answer=result.answer||
+            attempts.get(id).answer=(typeof result?.answer==='string'&&result.answer)||
               'No model answer for this check yet — compare your attempt '+
               'with the must-know card and explanation above.';
           }catch{

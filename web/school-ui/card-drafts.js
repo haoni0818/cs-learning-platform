@@ -198,6 +198,8 @@ window.CardDrafts=(()=>{
       try{
         const result=await api(base+'/'+next,'PUT',payload);
         if(!form.isConnected||!dialog.open)return;
+        if(!result||typeof result.id!=='string'||!result.id||!Number.isInteger(result.revision)||result.revision<0)
+          throw new Error('Save not confirmed. Please retry.');
         id=result.id;revision=result.revision;copyId=null;
         original=key();conflict=false;agree.checked=false;
       }catch(e){failure=e;if(newCopy&&e.status===409)copyId=null;}

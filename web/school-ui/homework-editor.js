@@ -84,7 +84,7 @@ window.HomeworkEditor=(()=>{
     try{
       const copy=await get(s.id);
       if(!live(s))return;
-      if(!copy||typeof copy!=='object'||(copy.active&&typeof copy.answer!=='string'))
+      if(!copy||typeof copy!=='object'||(copy.active&&(typeof copy.answer!=='string'||!Number.isInteger(copy.version)||copy.version<0)))
         throw new Error('Malformed draft response');
       if(!copy.active){inactive(s);return;}
       // A student may already have typed while this request was in flight.
@@ -104,7 +104,7 @@ window.HomeworkEditor=(()=>{
       try{
         const copy=await api('/v1/homework-draft','PUT',body);
         if(!live(s))return;
-        if(!copy||typeof copy!=='object'||(copy.active&&typeof copy.answer!=='string'))
+        if(!copy||typeof copy!=='object'||(copy.active&&(typeof copy.answer!=='string'||!Number.isInteger(copy.version)||copy.version<0)))
           throw new Error('Malformed draft response');
         if(!copy.active){inactive(s);return;}
         const changed=!!s.base.trim()!==!!copy.answer.trim();

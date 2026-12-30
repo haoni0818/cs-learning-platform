@@ -219,7 +219,7 @@ window.Materials = (() => {
         notice.textContent='';
       }
       try {
-        const row=await api(root+'/'+id);
+        const row=await api(root+'/'+encodeURIComponent(id));
         if (seq!==version) return;
         // Leave focus where the learner moved it during either request.
         if (background) readerFocus=captureReaderFocus();
@@ -241,7 +241,7 @@ window.Materials = (() => {
           const restore=captureReaderFocus();
           change.disabled=true;
           try {
-            await api(root+'/'+id+(staff?'/publication':'/read'),'PUT',staff?{published:!row.published}:undefined);
+            await api(root+'/'+encodeURIComponent(id)+(staff?'/publication':'/read'),'PUT',staff?{published:!row.published}:undefined);
             if (seq===version) await load(false,restore);
           } catch (err) {
             if (seq===version) {
