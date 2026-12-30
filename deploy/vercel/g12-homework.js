@@ -387,6 +387,7 @@ window.G12Homework=(()=>{
               position=lastEdit;
               synced();
               await draftPosition(true);
+              if(!live())return false;
             }
           }
           notify('Draft saved to your account');
