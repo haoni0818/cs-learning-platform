@@ -78,6 +78,67 @@ test('Opening an untouched Week 1 question resumes the most recent partial draft
   empty.open();assert.equal(empty.input().value,'');assert.deepEqual(empty.writes,[]);
 });
 
+function paper4(){
+  const cache=new Map(),localStorage={getItem:k=>cache.get(k),setItem:(k,v)=>cache.set(k,v)};
+  const shared={workspace(window){
+    vm.runInNewContext(readFileSync(__dirname+'/../deploy/vercel/oop.js','utf8'),{window,localStorage});
+    shared.task=window.OOPTasks[0];
+    return shared.progress=window.OOPPractice.library('fixture');
+  }};
+  return shared;
+}
+
+test('a different weekly sheet cannot refill a reset Week 1 answer on reopen',async()=>{
+  for(const reset of ['starter','clear']){
+    const shared=paper4(),{workspace}=shared;
+    const first=await page({existing:answer,workspace});
+    const {progress,task}=shared;
+    const original=reset==='starter'?task.starter:'';
+    first.open();first.input().value=original;first.input().oninput();await first.save();
+    assert.equal(first.writes.at(-1).book,original);
+    assert.equal(progress.read(task).anchor.key,'g12-week-1');
+    // A second private draft of the exact task now owns the practice link.
+    const weekly={key:'weekly-2026-w3-1',writer:'weekly-editor'};
+    assert.ok(progress.edit(task,local,{...weekly,pending:true}));
+    progress.confirm(task,local,weekly);
+    assert.equal(progress.read(task).anchor.pending,false);
+    const next=await page({existing:original,workspace,practice:{confirm:true}});
+    await next.save();next.open();await next.save();
+    assert.deepEqual(next.writes,[]);
+    assert.equal(next.input().value,original);
+    assert.equal(progress.read(task).anchor.key,weekly.key);
+    next.compare().open=true;next.get('Use practice draft').onclick();await next.save();
+    assert.equal(next.writes.at(-1).book,local);
+    assert.equal(progress.read(task).anchor.key,'g12-week-1');
+    assert.equal(progress.read(task).anchor.pending,false);
+    // Subsequent edits to the now-linked code resume normally.
+    assert.ok(progress.edit(task,'class B'));
+    const linked=await page({existing:local,workspace});await linked.save();
+    assert.equal(linked.writes.at(-1).book,'class B');
+  }
+});
+
+test('private notes and annotated starters survive opening and editing Week 1',async()=>{
+  for(const annotated of [false,true]){
+    const shared=paper4();
+    let notes;
+    const f=await page({workspace(window){
+      const progress=shared.workspace(window);
+      notes='# Plan the tests first\n'+(annotated?shared.task.starter:'');
+      assert.ok(progress.edit(shared.task,notes));
+      return progress;
+    }});
+    await f.save();f.open();await f.save();
+    assert.deepEqual(f.writes,[]);
+    assert.equal(f.input().value,shared.task.starter);
+    assert.ok(f.get('Open Paper 4 practice'));
+    assert.ok(!f.get('Use practice draft'));
+    f.input().value=answer;f.input().oninput();await f.save();
+    assert.equal(f.writes.at(-1).book,answer);
+    assert.equal(shared.progress.read(shared.task).source,notes);
+  }
+});
+
 test('A remote homework answer is protected and only matching check results update practice',async()=>{
   let result=checks(3);
   const f=await page({existing:answer,practice:{source:local},check:()=>result});
