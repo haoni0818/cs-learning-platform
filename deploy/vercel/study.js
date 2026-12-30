@@ -410,7 +410,8 @@
     // view still owns it, unless all its cards have been rated elsewhere.
     const blocked=!paused&&!!window.GoalCard.resume(state,today,topics,due.concat(earlier),()=>true);
     const apply=window.GoalCard.application(state,topics);
-    return {ready:optional&&blocked?[]:ready,paused,apply,blocked,
+    const otherApply=!optional&&!apply&&window.GoalCard.application(state,topics,{acrossChapters:true});
+    return {ready:optional&&blocked?[]:ready,paused,apply,otherApply,blocked,
       next:rows.find(r=>r.status==='waiting'&&currentCard(r.id))?.due};
   }
   function reviewCards(){
@@ -617,15 +618,23 @@
     cases.render(app,{state,mode:kind,id:number,source,exit,launch,marks:marks(),terms,day,persistent,restore,showResult,
       save:()=>!persistent||save()});
   }
+  function resumeApplication(host,run){
+    const id=run.ids[0],chapter=networks.notesChapter(null,Math.floor(id/4));
+    const action=run.results.length?'View feedback':'Resume question';
+    button(host,'deck-resume',action+' · Ch. '+chapter+' · '+skillFor(id).name,()=>{
+      if(state.sessions.apply===run)return start('apply');
+    });
+  }
   function cardToolbar(plan){
-    const {paused,apply}=plan;
+    const {paused,apply,otherApply}=plan;
     const ids=plan.blocked?[]:plan.ready.slice(0,4);
     const remaining=paused?paused.ids.length-paused.pos:ids.length;
     const strip=add(app,'div','deck-bar');
     if(plan.blocked){
       add(strip,'p','','A card review is paused in another chapter. You can still open any deck.');
-      if(!apply)return;
+      if(!apply&&!otherApply)return;
     }
+    if(otherApply&&!remaining)return resumeApplication(strip,otherApply);
     if(!remaining&&!apply){
       add(strip,'p','',plan.next?'Next review '+nextDate(plan.next)+'. You can revisit any deck now.':
         'Recall the idea, flip the card, then rate your memory.');
@@ -637,6 +646,7 @@
       add(hint,'small','',paused?remaining+(remaining===1?' card left':' cards left'):'One short round · '+ids.length+(ids.length===1?' card':' cards'));
       button(strip,'small-btn',paused?'Continue':'Review cards',reviewCards);
     }
+    if(otherApply)return resumeApplication(strip,otherApply);
     if(!apply)return;
     const skill=skillFor(apply.ids[0]).name,marked=apply.results.length>0;
     const resume=()=>start('apply');
@@ -1394,6 +1404,10 @@
       }
     }
     if(cards.length){
+      // Several remembered cards can lead to one skill. Keep a single
+      // continuation visible even when the recalled cards are folded.
+      const apply=window.GoalCard.application(state,topics,{acrossChapters:true});
+      if(apply&&cards.some(id=>transfer.get(id)===apply.ids[0]))resumeApplication(wrap,apply);
       const group=add(wrap,'details','book-group');
       group.open=learned<cards.length&&!work.some(r=>!r.correct);
       add(group,'summary','','Flashcards · '+(cards.length-learned)+' to recall'+(learned?' · '+learned+' recalled':''));

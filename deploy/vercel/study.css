@@ -236,6 +236,8 @@ dialog form{justify-content:space-between;color:var(--leaf)}
 .deck-bar .small-btn{min-height:44px;flex:none;padding:9px 18px;background:#15594a;color:white;font-size:15px;border-radius:12px}
 .deck-bar:has(.deck-resume){display:grid;grid-template-columns:minmax(0,1fr) auto;padding-bottom:4px}
 .deck-resume{grid-column:1/-1;text-align:left;color:var(--leaf);font-size:14px;border-top:1px solid #e8d5a8;overflow-wrap:anywhere}
+.deck-bar:has(>.deck-resume:only-child){padding-block:6px}
+.deck-bar>.deck-resume:only-child,.mistakes>.deck-resume{border-top:0}
 .deck-resume:hover,.deck-resume:focus-visible{text-decoration:underline;text-underline-offset:3px}
 .decks{display:grid;gap:20px 16px;grid-template-columns:repeat(2,minmax(0,1fr));padding-bottom:6px}
 .deck{position:relative;isolation:isolate;display:flex;align-items:center;gap:14px;width:100%;padding:17px 16px;text-align:left;font-weight:600;background:#fff;border:1px solid #d3e1da;border-radius:18px}

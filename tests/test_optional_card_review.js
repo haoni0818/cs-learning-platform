@@ -50,13 +50,15 @@ function fixture(state){
   const api=vm.runInNewContext(section('  const currentTopic=','  const savedItems=')+
     section('  const reviewCourse=','  const sceneProgress=')+
     section('  const cardTopic=','  function openTab(')+
+    section('  function resumeApplication(','  function topicList(')+
+    section('  function personalIssues(','  function lineIcon(')+
     section('  const plannedDay=','  function guideStep(')+
     section('  function openWeek(','  function offerChallenge(')+
     section('  const transfer=new Map(','  function applyingFromMistakes(')+
     'function main(){const done=state.days.includes(today),planToday=skillPlan();\n'+
     section('    let todayPrimary=','    completedLinks(')+
     'completedLinks(today,done,planToday);return todayPrimary;}\n'+
-    '({cardPlan,todayCard,main,openWeek,reviewCards,cardFinish})',context);
+    '({cardPlan,todayCard,main,openWeek,reviewCards,cardFinish,cardToolbar,personalIssues})',context);
   return {...api,actions,context};
 }
 
@@ -166,4 +168,42 @@ test('a same-day Again retry can resume but no review can replace another chapte
   f.actions.length=0;
   f.cardFinish({},[60],[]);
   assert.ok(f.actions.some(a=>a.label==='Try one question'));
+});
+
+test('Mistakes and the deck can reopen the one saved question outside the active chapter',()=>{
+  for(const [chapter,id,ids,source] of [[2,16,[40,42],1],[3,0,[0],1],[2,60,[150],13]]){
+    const state=done();
+    state.chapter=chapter;
+    for(const k of ids)rate(state,k,today,true);
+    const f=fixture(state);
+    f.context.window.ClassCloud.g12=chapter===3;
+    f.context.slot='cardMistake';
+    f.cardFinish({},[ids[0]],[]);
+    f.actions.find(a=>a.label==='Try one question').run();
+    const apply=state.sessions.apply;
+    assert.equal(apply.ids[0],id);
+    apply.item=1;
+    for(const answered of [false,true]){
+      apply.results=answered?[false]:[];
+      const before=JSON.stringify(state);
+      const label=(answered?'View feedback':'Resume question')+' · Ch. '+source+' · Skill '+id;
+      assert.equal(f.cardPlan(today,true).apply,null);
+      assert.ok(!f.cardPlan(today,true).otherApply);
+      const deck=f.cardPlan(today);
+      assert.equal(deck.otherApply,apply);
+      for(const show of [()=>f.cardToolbar(deck),()=>f.personalIssues({},[],ids)]){
+        f.actions.length=0;show();
+        const links=f.actions.filter(a=>a.label===label);
+        assert.equal(links.length,1);
+        assert.equal(links[0].run(),apply);
+      }
+      assert.equal(JSON.stringify(state),before);
+    }
+    apply.item=999;
+    assert.equal(f.cardPlan(today).otherApply,null);
+    delete state.sessions.apply;
+    f.context.start=()=>assert.fail('A stale link must not start another question');
+    assert.doesNotThrow(()=>f.actions[0].run());
+    assert.equal(state.sessions.apply,undefined);
+  }
 });
