@@ -17,7 +17,7 @@ class LiveTutorTransport {
    if(this.closed)return;
    this.stages.ice=Math.round(performance.now()-this.started);this.onState('Network ready · establishing Live session…');
    const r=await this.request('/api/live/start',{question_id:questionId,draft,structured,sdp:this.pc.localDescription.sdp,synthetic_demo_consent:true});this.id=r.session.id;this.stages.answer=Math.round(performance.now()-this.started);
-   if(this.closed){await this.save();return;}
+   if(this.closed){try{await this.save();}catch{this.onState('Voice session ended · transcript save failed');}return;}
    await this.pc.setRemoteDescription({type:'answer',sdp:r.transport.sdp});
    if(!this.ready)this.timer=setTimeout(()=>this.finish('Voice session did not become ready'),25000);
   }catch(e){if(!this.closed)await this.finish(e.message);}
