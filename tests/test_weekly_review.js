@@ -88,6 +88,57 @@ test('unconfirmed skills require a real unmatched observation and disappear on c
     {index:8,question:0,title:'Written prompt',reason:'Day 7 covered Q2'}
   ]);
 });
+test('a Day 7 prompt pinned before Day 2 review cannot hide a new target or inflate action counts',()=>{
+  const sheet={course:'g11',questions:['One','Two'],maxima:[5,4]};
+  for(const now of [initial('bits1'),check('now','shown',0)]){
+    const v=version({now});
+    const variant=ctx.window.WeeklyVariants.planned(v,0,'day7');
+    const pinned=variant?{variant}:{};
+    v.checks.day7=check('day7','shown',8,pinned);
+    v.checks.day2=check('day2','support',7,{first:at(2),...pinned,focus:'pixels1'});
+    assert.ok(Object.values(v.checks).every(c=>ctx.window.Weekly.check(sheet,c)));
+    const out=clone(R.analyse('g11',[pupil(v)],start+8*day,sheet));
+    assert.deepEqual(out.unconfirmed,[{index:0,stage:'day2',question:0,title:'Pixels and colour depth',
+      reason:'Day 7 checked a different skill'}]);
+    assert.equal(out.day7.shown,now.outcome==='support'?1:0);
+    assert.equal(out.checked,1);assert.equal(out.practice,0);
+    assert.deepEqual(out.groups,[]);assert.deepEqual(out.queue,[]);
+    assert.deepEqual(analyse([pupil(v,{...version({}),version:2})]).unconfirmed,[]);
+    v.checks.day7=check('day7','shown',8,{variant:'pixels1'});
+    assert.equal(analyse([pupil(v)]).unconfirmed.some(r=>r.stage==='day2'),false);
+    assert.equal(ctx.window.VerificationPriority.assess('g11',sheet,v),null);
+  }
+});
+test('check the recorded interval, deduplicate identical targets and keep different questions distinct',()=>{
+  const now=initial('bits1'),day2=check('day2','support',2,{variant:'bits1',focus:'bits1'});
+  const day7=check('day7','shown',8,{variant:'bits1'});
+  const other={...day2,question:1};
+  const result=(second,last)=>analyse([pupil(version({now,day2:second,day7:last}))]).unconfirmed;
+  assert.deepEqual(result(day2,{...day7,question:1}),[
+    {index:0,question:0,title:'Bits to bytes',reason:'Day 7 covered Q2'}]);
+  assert.deepEqual(result(other,day7),[
+    {index:0,question:1,stage:'day2',title:'Bits to bytes',reason:'Day 7 covered Q1'}]);
+  assert.deepEqual(result(other,{...day7,question:1,first:at(6)}).map(r=>r.reason),
+    ['Day 7 covered Q2','Day 7 was too early']);
+  assert.equal(result(other,{...day7,question:1,received:undefined})[1].reason,'Day 7 timing is unconfirmed');
+  assert.deepEqual(result(other,{...day7,question:1,outcome:'support'}).map(r=>r.reason),['Day 7 covered Q2']);
+});
+test('after initial success the private link opens the precise Day 2 check and question',t=>{
+  const nodes=[];
+  function createElement(tag){
+    const node={tag,append(){},replaceChildren(){},setAttribute(){}};
+    nodes.push(node);return node;
+  }
+  ctx.document={createElement};
+  t.after(()=>{delete ctx.document;});
+  const v=version({now:check('now','shown',0),day2:check('day2','support',2,{question:1}),
+    day7:check('day7','shown',7)});
+  let opened;
+  R.render(createElement('div'),'g11',[pupil(v)],{},(...args)=>{opened=args;});
+  assert.ok(nodes.some(n=>n.tag==='summary'&&n.textContent==='Day 2 focus unconfirmed · 1'));
+  nodes.find(n=>n.tag==='button'&&n.textContent.startsWith('Open Q2 · Written prompt')).onclick();
+  assert.deepEqual(opened,[0,'day2',1]);
+});
 test('prioritise help requests and unreviewed replies without mistaking delivery or private practice for learning',()=>{
   const make=task=>pupil(version({now:initial('kib1'),day2:check('day2','unchecked',2,{variant:'kib1'})},{day2:task}));
   const list=[make({state:'sent'}),make({state:'answered',reply:{stuck:false}}),make({state:'closed'}),

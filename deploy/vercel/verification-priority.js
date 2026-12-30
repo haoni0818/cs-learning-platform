@@ -49,7 +49,7 @@ window.VerificationPriority=(()=>{
           gap.reason='The student succeeded on a different task. Recheck the original skill.';
           continue;
         }
-        if(!(gap.key==='now'?V.comparable(version,key):V.matched(version,key))){
+        if(!V.matched(version,key,gap.key)){
           const elapsed=Date.parse(check.first||check.received)-Date.parse(checks.now?.received);
           gap.reason=elapsed<W.stages[key]*86400000
             ?'The student succeeded early. Check again after the full interval.'
