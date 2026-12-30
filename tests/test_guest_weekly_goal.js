@@ -39,7 +39,7 @@ test('one completed card cannot show an extra check-in beside the account receip
     add(parent,tag,cls,text){return blocks[cls]={...element(),textContent:text};},
     button:element,home(){},lineIcon(){}});
   await refresh();
-  assert.equal(summary.textContent,'Study history');
+  assert.equal(summary.textContent,'History');
   assert.doesNotMatch(heading['aria-label'],/1\/5/);
   assert.equal(blocks['weekly-total'].textContent,'This week · 0/5 days');
 });

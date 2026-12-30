@@ -474,6 +474,14 @@ window.StudyPlan=(()=>{
     const chapter=/^(?:Chapter\s+|第\s*)(\d+)(?:\s*章)?$/i.exec(item.topic)?.[1];
     return topics[item.topic]||chapter&&navigation.chapterTitle(Number(chapter))||window.CSEnglish.text(item.topic);
   }
+  function pendingCheck(focus){
+    // An exhausted topic can still have a next_on date. Only a waiting
+    // question from the same day's snapshot can be announced here.
+    if(focus?.action!=='wait'||focus.due||focus.day!==today?.day||!(focus.next_on>focus.day)||
+       typeof focus.topic!=='string'||!focus.topic.trim()||
+       [focus.capacity,focus.available].some(n=>n!==undefined&&(!Number.isInteger(n)||n<1)))return null;
+    return {day:focus.day,due:focus.next_on,name:label(focus)};
+  }
   function warmup(){
     const guide=today.guide[today.completed];
     const paper=guide?.paper,point=paper?.point;
@@ -857,7 +865,7 @@ window.StudyPlan=(()=>{
       masteryHost.replaceChildren();
       window.TopicNotes.render(masteryHost,data,{add,api,syllabus:node.name.split(' ')[0],
         button:(host,label,cls,fn)=>mapButton(host,cls,label,fn),
-        stateLabel:window.MasteryMap.displayOf(node.state).label,
+        stateLabel:node.historyUnavailable?'Unavailable':window.MasteryMap.displayOf(node.state).label,
         onBack:()=>{notesOpen=false;masteryPromise=null;masteryAt=0;loadMastery();},
         // AS practice returns to the Today focus for this topic; A2
         // opens the Past papers filter preselected to the section
@@ -976,7 +984,8 @@ window.StudyPlan=(()=>{
       // (registry names are topic labels, not notes syllabus codes);
       // A2 sections open their notes page, which carries practice.
       const pathNext=masteryModel&&masteryRegistryOk&&window.MasteryMap?.pathCandidate(masteryModel,
-        node=>node.chapter<=12?returnToFocus(node.name):(go('map'),openNotes(node)));
+        node=>node.chapter<=12?returnToFocus(node.name):(go('map'),openNotes(node)),
+        {from:path?.lesson_chapter||1});
       if(pathNext&&(list.length||!today?.finished))
         list.push({...pathNext,title:label({topic:pathNext.title}),
           cta:pathNext.pathNode.chapter<=12?'Practise this topic':'Open this topic'});
@@ -984,7 +993,7 @@ window.StudyPlan=(()=>{
       todayPrimary=window.TodayTask.plan({candidates:list,
         context:{progress:'Today’s goals '+goalProgress().n+' / 2',
           allDone:done,isNew:!path&&!today,
-          nextVerify:path?.focus?.next_on?label({topic:path.focus.topic}):null}});
+          nextVerify:pendingCheck(path?.focus)}});
       window.TodayTask.render(host,todayPrimary,item=>item.open?.());
     }
     completedLinks(primary);

@@ -431,7 +431,12 @@
     const key=node.chapter>=13?3:node.chapter===1?1:node.chapter===2?2:node.chapter+1;
     if(key===1)delete state.chapter;else state.chapter=key;
     try{history.replaceState(null,'','#today');}catch{}
-    start('skills-'+node.topicIndex,node.topicIndex);
+    const topic=node.topicIndex,ordinary='skills-'+topic;
+    // Opening the same topic from the path must not start a parallel
+    // session that hides the learner's focus round and its hint history.
+    const slot=window.StudyResume?.topicKey(state,topics,topic,day())??
+      (pendingTopic()?.topic===topic&&!state.sessions[ordinary]?'focus':ordinary);
+    start(slot,topic);
   }
   const pastMisses=()=>Object.values(state.pastScores||{}).filter(([score,max])=>score<max).length;
   function openBank(focusId=null,from='today'){
@@ -1385,6 +1390,21 @@
     try{history.replaceState(null,'','#today');}catch{}
     mode='skills';home();
   }
+  function nextReviewCheck(today){
+    // Keep the same course and eligibility as the Today review. Urgency
+    // helps choose what to do now, but the next date is chronological.
+    const waiting=followRows().concat(reviewRows()).filter(r=>
+      r.status==='waiting'&&Number.isSafeInteger(r.due)&&r.due>today);
+    const rows=personalDue(today,waiting).sort((a,b)=>a.due-b.due);
+    for(const {id,due} of rows){
+      const skill=skillFor(id);
+      if(!skill?.name||!skill.items?.length)continue;
+      const ref=state.reviews?.[id]?.sourceItem;
+      const name=Number.isInteger(ref)&&window.PaperFocus?.variantLabel?.(id,ref)||skill.name;
+      return {day:today,due,name};
+    }
+    return null;
+  }
   function reviewChoice(today){
     const {due:skills}=dueSet(personalDue(today),3);
     return window.NextReview.pick({state,today,current:currentSkill,skills,deck:cardPlan(today),course:reviewCourse(),
@@ -1684,12 +1704,18 @@
       // else is scheduled and otherwise queues in Up next. A fully
       // settled day stays "Today is complete" with no recommendation
       // pushed back in; no map data falls back to Choose a topic.
-      const pathCandidate=window.MasteryMap?.pathCandidate(
+      // The map spans both year groups. Follow the lesson or selected
+      // course so an optional task cannot switch a G12 learner back to AS.
+      const from=window.MasteryMap&&networks.notesChapter(state.chapter===3?3:scope.chapter);
+      // With a saved continuation under the map, a second optional topic
+      // competes with the exact question the learner can already resume.
+      const resuming=window.StudyResume?.find(state,topics,today);
+      const pathCandidate=!resuming&&window.MasteryMap?.pathCandidate(
         window.MasteryMap.buildGuest(state,topics,i=>networks.notesChapter(null,i),recall),
-        openPathTopic);
+        openPathTopic,{guestFrom:from});
       if(pathCandidate&&Number.isInteger(pathCandidate.pathNode.topicIndex)&&
         (list.length||!daily.allDone))list.push(pathCandidate);
-      else if(!done&&!daily.candidate)list.push({kind:'explore',id:'choose-topic',
+      else if(!resuming&&!done&&!daily.candidate)list.push({kind:'explore',id:'choose-topic',
         title:'Choose a topic',cta:'Choose a topic',
         reason:'No Daily three is scheduled today — pick a topic to practise.',
         open:()=>choosePractice()});
@@ -1702,6 +1728,7 @@
         todayPrimary=window.TodayTask.plan({candidates:list,context:{
           progress:'Today’s goals '+Math.min(goalCount,goalAvailable)+' / '+goalAvailable,
           allDone:daily.allDone&&!list.length,
+          nextVerify:daily.allDone&&!list.length?nextReviewCheck(today):null,
           isNew:!state.days.length&&!Object.keys(state.tries).length&&!paused,
           returning:lastDay!==null&&lastDay<today-1&&!done}});
         const host=document.createElement('div');
@@ -1734,8 +1761,7 @@
       };
     }
     completedLinks(today,done,planToday);
-    if(window.MasteryMap&&!step)window.MasteryMap.thumbnail(app,
-      window.MasteryMap.buildGuest(state,topics,i=>networks.notesChapter(null,i),recall),
+    if(window.MasteryMap&&!step)window.MasteryMap.thumbnail(app,studyMap(window.StudyResume?.find(state,topics,today)),
       {add,button,onOpen:()=>{location.hash='#map';}});
     const signedWeek=profiles.cloud&&window.WeeklyGoal;
     if(signedWeek)checkInWeek(today,done||state.sessions.daily?.ids.length||planToday?.ids.length);
@@ -2715,13 +2741,19 @@
     }
   }
   const inActivity=()=>!!(session||homeworkOpen||app.querySelector('.lesson,.first-answer,.oop-space'));
+  function studyMap(resume){
+    const model=window.MasteryMap.buildGuest(state,topics,i=>networks.notesChapter(null,i),recall);
+    const today=day();
+    const scope=state.chapter===3?state:plannedDay(today)?.scope||state;
+    return window.MasteryMap.guestCourse(model,networks.notesChapter(scope.chapter),resume);
+  }
   function openMap(){
     clear();session=null;reset.hidden=true;homeworkOpen=false;renderedDay=day();
     document.title='Mastery map · CS Learning';
     const bar=add(app,'div','head');
     button(bar,'exit','‹ Home',()=>{location.hash='#today';});
     if(window.EvidenceSignal)window.EvidenceSignal.legend(app);
-    window.MasteryMap.render(app,window.MasteryMap.buildGuest(state,topics,i=>networks.notesChapter(null,i),recall),{
+    window.MasteryMap.render(app,studyMap(window.StudyResume?.find(state,topics,day())),{
       add,button,
       // Chapter headings are in-map anchors; picking one returns to the
       // existing chapter practice view (old #chapter-N/#g12 links and

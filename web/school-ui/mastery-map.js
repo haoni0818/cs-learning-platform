@@ -56,7 +56,11 @@ window.MasteryMap=(()=>{
       const cards=(topic.cards||[]).map((card,j)=>10*i+j)
         .filter(id=>state.cards?.[id]!==undefined||state.cardReviews?.[id]);
       const known=cards.filter(id=>state.cards?.[id]).length;
-      const node={id:'guest-'+i,topicIndex:i,name:topic.name,chapter,
+      // Some imported topic titles include the chapter number. The map
+      // already supplies it. Keep section numbers and the source title intact.
+      const prefix=/^(?:Chapter |Ch )?(\d+)\s*·\s*(.+)$/i.exec(topic.name);
+      const name=prefix&&Number(prefix[1])===chapter?prefix[2]:topic.name;
+      const node={id:'guest-'+i,topicIndex:i,name,chapter,
         state:medianState(skills.map(s=>s.state)),skills,
         evidence:skills.flatMap(s=>s.evidence.map(e=>({...e,skill:s.name})))};
       if(cards.length)node.evidence.push({source:'flashcards',
@@ -143,6 +147,20 @@ window.MasteryMap=(()=>{
     const current=nodes.find(n=>RANK[n.state]<3)||null;
     return {chapters:list,nodes,counts,total:nodes.length,current};
   }
+  // Keep both years browsable. Only the current pointer is scoped to the
+  // active course. Older gaps follow the last chapter, never the next year.
+  function guestCourse(model,from,resume){
+    const advanced=from>=13;
+    const course=model.nodes.filter(n=>(n.chapter>=13)===advanced);
+    const pending=course.filter(n=>RANK[n.state]<RANK.independent);
+    const saved=Number.isInteger(resume?.topic)&&pending.find(n=>n.topicIndex===resume.topic);
+    const current=saved||pending.find(n=>n.chapter===resume?.chapter)||
+      pending.find(n=>n.chapter>=from)||pending[0]||null;
+    if(current)return {...model,current};
+    const name=advanced?'A Level':'AS';
+    return {...model,current,completionChapter:course.at(-1)?.chapter??from,
+      completionLabel:course.length?name+' · All practice topics mastered':'No '+name+' practice topics yet'};
+  }
   // Display collapses the five evidence states into three colours
   // (Aaron 2026-12-30): mastered = independent/delayed, learning =
   // completed/corrected, unseen = not started. Data keeps five states.
@@ -201,23 +219,25 @@ window.MasteryMap=(()=>{
   }
   const displayOf=state=>DISPLAY.find(g=>g.states.includes(state))||DISPLAY[2];
   // Phase 2: the system recommendation follows the path. The next
-  // topic is the first node in path order that is not Mastered yet —
-  // by construction every topic before it is Mastered, so the
-  // recommendation never skips an unmastered prerequisite, even when
-  // the student jumped ahead and lit later nodes first. A finished
+  // topic is the first node on the active course path that is not
+  // Mastered yet. Browsing the full map remains independent. A finished
   // chapter rolls into the next chapter with topics; empty chapters
   // have no nodes and are skipped. Returns null when there is no
   // model, no topics, or everything is Mastered, so callers fall
   // back to their existing recommendation.
-  function nextOnPath(model){
+  function nextOnPath(model,{from=1,to=20,guestFrom}={}){
     if(!model||!Array.isArray(model.nodes))return null;
-    const node=model.nodes.find(n=>displayOf(n.state).key!=='mastered')||null;
-    if(!node)return null;
+    const node=guestFrom!==undefined?guestCourse(model,guestFrom).current:
+      model.nodes.find(n=>n.chapter>=from&&n.chapter<=to&&displayOf(n.state).key!=='mastered');
+    // An unavailable Paper 3 overview is not evidence of an untouched topic.
+    if(!node||node.historyUnavailable)return null;
     const entry=(model.chapters||[]).find(c=>c.chapter===node.chapter);
     const summary=entry?chapterSummary(entry):null;
     return {node,chapter:node.chapter,
       chapterName:CHAPTER_NAMES[node.chapter]||'',
-      state:displayOf(node.state).key,
+      // Quick checks can change the prompt to Continue. Only the underlying
+      // evidence can skip a topic or add to the mastered count.
+      state:displayOf(node.displayState??node.state).key,
       proven:summary?summary.proven:0,total:summary?summary.total:0};
   }
   // Shared Today candidate for the path recommendation (kind
@@ -225,19 +245,16 @@ window.MasteryMap=(()=>{
   // verification/cards always win the main card). The reason line is
   // the path context: chapter, topic position and map progress.
   // `open(node)` is the surface's existing topic-practice entry.
-  function pathCandidate(model,open){
-    const next=nextOnPath(model);
+  function pathCandidate(model,open,range){
+    const next=nextOnPath(model,range);
     if(!next)return null;
     const {node}=next;
-    const progress=next.total?next.proven+' of '+next.total+
-      ' topics mastered in Ch '+next.chapter:'';
+    const progress=next.total?next.proven+'/'+next.total+' mastered':'';
+    const action=next.state==='learning'?'Continue':range?.guestFrom>next.chapter?'Revisit':'Next';
     return {kind:'explore',id:'path-'+node.id,title:node.name,
       cta:next.state==='learning'?'Continue this topic':'Practise this topic',
-      reason:(next.state==='learning'?'Continue':'Next')+
-        ' on your mastery path · Ch '+next.chapter+
-        (next.chapterName?' '+next.chapterName:'')+
-        (progress?' · '+progress:''),
-      verify:'Independent correct answers light this topic on the map; a later check keeps it lit.',
+      reason:action+' · Ch '+next.chapter+(progress?' · '+progress:''),
+      verify:'Answer without hints to build mastery. A later check confirms it.',
       etaMinutes:5,pathNode:node,
       open:open?()=>open(node):undefined};
   }
@@ -271,7 +288,7 @@ window.MasteryMap=(()=>{
     add(head,'h2','','Mastery map');
     add(head,'p','mm-summary',model.current?
       'Now: Ch '+model.current.chapter+' '+model.current.name:
-      model.total?'All mastered':'No topics yet');
+      model.total?model.completionLabel||'All mastered':'No topics yet');
     const list=add(wrap,'div','mm-list');
     for(const entry of model.chapters){
       const block=add(list,'div','mm-chapter');
@@ -291,18 +308,20 @@ window.MasteryMap=(()=>{
   // Homepage thumbnail: only the current chapter's bar, so the whole
   // syllabus never looms as one long grey total. Tap to open the map.
   function thumbnail(host,model,{add,button,onOpen}={}){
-    const chapter=model.current?model.current.chapter:20;
+    const chapter=model.current?.chapter??model.completionChapter??20;
     const entry=model.chapters.find(c=>c.chapter===chapter)||model.chapters[0];
     const wrap=button(host,'mm-thumb','',()=>onOpen&&onOpen());
     add(wrap,'span','mm-thumb-title','Mastery map');
     if(entry)chapterBar(wrap,entry,{add,current:true});
     if(model.current)add(wrap,'span','mm-thumb-note',
-      'Now: Ch '+model.current.chapter+' '+model.current.name+' · tap for all chapters');
+      model.current.name===CHAPTER_NAMES[chapter]?'View all chapters':
+      'Now: '+model.current.name+' · tap for all chapters');
+    else if(model.completionLabel)add(wrap,'span','mm-thumb-note',model.completionLabel);
     wrap.setAttribute('aria-label','Open mastery map'+(entry?
       '. Chapter '+entry.chapter+', '+chapterSummary(entry).proven+' of '+
       entry.nodes.length+' topics mastered':'')+
-      (model.current?'. Now: '+model.current.name:''));
+      (model.current?'. Now: '+model.current.name:model.completionLabel?'. '+model.completionLabel:''));
     return wrap;
   }
-  return {RANK,META,DISPLAY,CHAPTER_NAMES,medianState,guestSkill,buildGuest,buildSchool,chapterSummary,displayOf,nextOnPath,pathCandidate,topicList,render,thumbnail};
+  return {RANK,META,DISPLAY,CHAPTER_NAMES,medianState,guestSkill,buildGuest,guestCourse,buildSchool,chapterSummary,displayOf,nextOnPath,pathCandidate,topicList,render,thumbnail};
 })();
