@@ -2511,6 +2511,8 @@
     // An unanswered item from an older client has unknown hint history.
     // Start tracking explicitly only for a newly assigned prompt.
     const assessed=!session.catchUp&&!follow&&!peer&&!saved&&slot!=='apply'&&session.title!=='Retry'&&session.title!=='Review';
+    const mixedPractice=assessed&&(slot==='daily'||slot==='extra')&&!fromCheck&&
+      session.variants?.[id]===undefined&&!session.scheduled?.includes(id);
     if(session.item===undefined&&(scheduled||slot==='daily'||assessed))session.hintUsed=false;
     if(session.item===undefined&&fromCheck&&skill.items[session.quick.index]){
       session.item=session.quick.index;
@@ -2529,7 +2531,9 @@
       if(slot==='daily'&&!scheduled&&!session.catchUp&&!follow&&!fromCheck){
         session.item=window.PersonalReview?.afterHint?.(state,id,day(),skill.items,session.item)??session.item;
       }
-      if(topicRun&&!scheduled)session.item=window.ChapterReview.practiceIndex(state,id,day(),topics,session.item);
+      if(!scheduled&&(topicRun||mixedPractice)){
+        session.item=window.ChapterReview.practiceIndex(state,id,day(),topics,session.item,{daily:slot==='daily'});
+      }
       save();
     }
     const index=session.item;
@@ -2538,8 +2542,8 @@
     marks().mount(kicker,savedRef(id,index));
     const pendingHint=state.reviewHints?.[id];
     if((scheduled||assessed)&&pendingHint?.day===day()&&pendingHint.index===index)session.hintUsed=true;
-    if(topicRun&&!scheduled&&!topicCheck&&state.checkSeen?.[id]?.includes(index)&&recall.pendingCheck(state,id,index)){
-      add(question,'p','sub','Practice only · You’ve seen this question before.');
+    if((topicRun||mixedPractice)&&!scheduled&&!topicCheck&&state.checkSeen?.[id]?.includes(index)&&recall.pendingCheck(state,id,index)){
+      add(question,'p','sub',topicRun?'Practice only · You’ve seen this question before.':'You’ve seen this question before.');
     }
     terms(add(question,'h2'),item.prompt);
     function feedback(answer,code,confirmed=false){

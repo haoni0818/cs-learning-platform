@@ -344,6 +344,52 @@ test('an earlier three-question Chapter 19 check resumes in place after new skil
   assert.deepEqual(plain(state),before);
 });
 
+test('early mixed practice leaves the third exam question for an independent chapter check',()=>{
+  const {ChapterRound:round,ChapterReview:review,CleanProfile:profile}=window;
+  // These skills enter the next day's ordinary rotation in the respective banks.
+  for(const [course,id,d,retry] of [[11,306,20836,1],expandedExam?[3,356,20836,1]:[3,344,20819,2]]){
+    const chapter=net.notesChapter(null,Math.floor(id/4)),early=d+1,due=recall.dueFor(d,0,false);
+    const state={chapter:course,sessions:{},days:[],recent:{},cards:{},passed:{},tries:{}};
+    const first={items:[{skill:id,variant:0}],results:[false]};
+    const check={day:d,seq:1,first};
+    state.chapterChecks={[chapter]:check};
+    round.record(state,first.items[0],false,undefined,d);
+    check.retry={items:[{skill:id,variant:retry}],results:[true]};
+    round.record(state,check.retry.items[0],true,undefined,d);
+    const last=3-retry;
+    const mix=course===3?net.mixG12:recall.mix;
+    const ids=mix(state,net.cycle(state,early),early,[]);
+    assert.ok(ids.includes(id));
+    assert.ok(early<due);
+    for(const daily of [true,false]){
+      const saved=profile.copy(state);
+      const pos=ids.indexOf(id);
+      const session={day:early,ids,pos,results:ids.slice(0,pos).map(()=>true)};
+      saved.sessions[daily?'daily':'extra']=session;
+      const preferred=recall.pick(saved,id,early,3);
+      assert.equal(preferred,last);
+      const before=plain(saved);
+      const picked=review.practiceIndex(saved,id,early,topics,preferred,{daily});
+      assert.equal(picked,retry);
+      assert.deepEqual(plain(saved),before);
+      assert.ok(saved.checkSeen[id].includes(picked));
+      assert.equal(review.confirm(saved,id,picked,early,true,false,topics),false);
+      review.note(saved,id,picked);
+      saved.recent[id]=picked;
+      session.item=picked;
+      session.results.push(true);
+      const later=profile.copy(saved);
+      assert.equal(review.dailyPick(later,id,due-1,topics),null);
+      assert.deepEqual(plain(review.dailyPick(later,id,due,topics)),{id,index:last,due});
+      // Daily can confirm a due check. Extra practice still cannot.
+      assert.equal(review.practiceIndex(later,id,due,topics,last,{daily:true}),last);
+      assert.equal(review.practiceIndex(later,id,due,topics,last,{daily:false}),retry);
+      assert.equal(review.confirm(later,id,last,due,true,false,topics),true);
+      assert.equal(recall.pendingCheck(later,id),false);
+    }
+  }
+});
+
 test('chapter retries, collisions and delayed checks preserve the original operation in the real bank',()=>{
   const {ChapterRound:round,ChapterReview:review}=window;
   const add=()=>({setAttribute(){},replaceChildren(){},showModal(){},focus(){},classList:{add(){}}});
