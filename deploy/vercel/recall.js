@@ -88,10 +88,13 @@
   // Before a bank gained parallel examples a review could ask about a
   // different operation. Keep its history and dates, but do not attribute
   // those answers to the original miss. Only consider bounded public IDs.
+  // The old choice and trace banks had exactly four items. Added
+  // numerical variants have always belonged to separate operations.
+  const originalPair=(id,row,i)=>id>=24&&row.sourceItem<4&&i<4;
   function mixedHistory(id,row){
-    if(!row)return false;
-    const other=i=>variant(id,i)&&!sameOperation(id,row.sourceItem,i);
-    return other(row.lastItem)||(Array.isArray(row.used)&&row.used.length<poolSize(id,row.sourceItem)&&row.used.some(other));
+    if(!row||id<24)return false;
+    const other=i=>variant(id,i)&&originalPair(id,row,i)&&!sameOperation(id,row.sourceItem,i);
+    return other(row.lastItem)||(Array.isArray(row.used)&&row.used.length<size(id)&&row.used.some(other));
   }
 
   // Keep one entry in the Daily queue per skill. Within it, each distinct
@@ -105,7 +108,8 @@
       // The previous format stored only one schedule per skill. There
       // can be at most one such mixed history, even after reordering.
       for(const row of head.others.slice(0,3)){
-        if(validReview(id,row)&&!(mixedHistory(id,row)&&rows.some(r=>mixedHistory(id,r)))&&
+        if(validReview(id,row)&&(sameOperation(id,row.sourceItem,row.lastItem)||originalPair(id,row,row.lastItem))&&
+           !(mixedHistory(id,row)&&rows.some(r=>mixedHistory(id,r)))&&
            !rows.some(r=>sameOperation(id,r.sourceItem,row.sourceItem)))rows.push(row);
       }
     }
@@ -148,7 +152,7 @@
   function rotation(id, row, history=false) {
     if (!skill(id) || !map(row) || !variant(id,row.lastItem) || !variant(id,row.sourceItem)) return [];
     const list = Array.isArray(row.used) && row.used.length < poolSize(id,row.sourceItem) ? row.used : [];
-    const relevant=i=>history||sameOperation(id,row.sourceItem,i);
+    const relevant=i=>sameOperation(id,row.sourceItem,i)||(history&&originalPair(id,row,i));
     const used = new Set(list.filter(i=>variant(id,i) && relevant(i) &&
       i!==row.sourceItem && i!==row.lastItem));
     if (row.lastItem!==row.sourceItem&&relevant(row.lastItem)) used.add(row.lastItem);
