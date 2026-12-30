@@ -91,13 +91,14 @@ test('an independent result in bits cannot close a bytes review or substitute fo
   t.after(()=>{window.GuestRecall=real;window.PaperFocus=focus;});
   // On the original bank supply the two capabilities from the expanded
   // bank. In the combined build exercise its actual log validator.
-  if(real.size?.(14)!==24){
+  if(!real.size||real.size(14)<24){
     window.GuestRecall={...real,size:id=>id===14?24:13};
     window.PaperFocus={...focus,complete:rows=>rows?.length===1&&rows[0].id===14&&
       rows[0].total===1&&[16,17].includes(rows[0].index)};
   }
   const x=example();
   x.topics=structuredClone(topics);
+  x.topics[0].skills[0].items.length=13;
   x.topics[3].skills[2].items=Array(24).fill({prompt:'Pixel data'});
   x.plan.ids=[0,5,14];
   x.rows[0].returnedDay=today-6;
@@ -115,6 +116,49 @@ test('an independent result in bits cannot close a bytes review or substitute fo
   assert.equal(k.id,0);assert(k.index>=9&&k.index<=12);
   x.topics[0].skills[0].items.length=9;
   assert.equal(choose(x),null);
+});
+test('new storage examples count for the matching weekly operation and prevent a redundant assignment',t=>{
+  const real=window.GuestRecall,focus=window.PaperFocus;
+  // The original build predates these indices. Only simulate its missing
+  // size and index bounds here. Installed 17/32 banks use the real validator.
+  if(real.size?.(14)!==32||real.size(0)!==17){
+    t.after(()=>{window.GuestRecall=real;window.PaperFocus=focus;});
+    const size=id=>id===0?17:id===14?32:16;
+    window.GuestRecall={...real,size};
+    window.PaperFocus={...focus,complete:rows=>rows.every(r=>r.index<size(r.id))&&
+      focus.complete(rows.map(r=>r.id===0||r.id===14?{...r,index:0}:r))};
+  }
+  for(const [key,id,first,next,other] of [
+    ['pixels1',14,16,24,28],['bits1',14,20,28,24],['kib1',0,9,13,15]
+  ]){
+    const x=example();
+    x.plan.ids=[0,5,14];
+    x.topics=structuredClone(topics);
+    x.topics[Math.floor(id/4)].skills[id%4].items=Array(window.GuestRecall.size(id)).fill({prompt:'File size'});
+    x.rows[0]={week:3,number:2,returnedDay:today-6,key};
+    for(const [ago,index] of [[4,first],[2,next]]){
+      record(x,ago,id,index);
+      x.state.logs[today-ago].push({id:1,index:0,correct:true,hintUsed:false},{id:9,index:1,correct:true,hintUsed:false});
+    }
+    assert.equal(evidence(x).status,'retained',key);
+    assert.equal(evidence(x).day,today-2);
+    assert.equal(choose(x),null,key);
+    const latest=x.state.logs[today-2][0];
+    latest.index=other;
+    assert.equal(evidence(x).day,today-4);
+    const assigned=choose(x);
+    assert.equal(assigned.id,id);
+    assert.notEqual(assigned.index,other);
+    latest.index=next;
+    latest.correct=false;
+    assert.equal(evidence(x).status,'miss');
+    latest.correct=true;latest.hintUsed=true;
+    assert.equal(evidence(x).status,'helped');
+    x.state.skillMisses={[id]:[0,1,2,3].map(n=>({index:first+n,corrected:false}))};
+    const fresh=choose(x);
+    assert.equal(fresh.id,id);
+    assert.ok(fresh.index>next&&fresh.index<next+4&&fresh.index!==other);
+  }
 });
 test('a due slot cannot hide another selected personal review from the weekly planner',()=>{
   const x=example();
@@ -227,6 +271,51 @@ test('G12 preserves a Paper 3 example and avoids reusing a paused Python concept
   assert.equal(choose(x),null);
   x.state.sessions={};x.plan.due=[92];
   assert.equal(choose(x),null);
+});
+
+test('the installed G12 traces replace one programming slot and retain the two later successes',()=>{
+  const w={};
+  const early=JSON.stringify(Array.from({length:18},()=>({
+    cards:Array(4).fill({}),skills:Array.from({length:3},()=>({items:Array(4).fill({prompt:'Example'})}))
+  })));
+  const data=readFileSync(__dirname+'/../bank_data/exam_points_v1.json','utf8');
+  for(const name of ['as-hardware-bank','as-processor-bank','g11-theory','g11-algorithms','g11-extension',
+    'exam-points','networks','recall','paper-focus','weekly-targets','weekly-daily']){
+    vm.runInNewContext(src(name).replace('/*NETWORK_TOPICS*/[]',early).replace('/*EXAM_BANK*/null',()=>data),{window:w});
+  }
+  const daily=w.WeeklyDaily,bank=topics.slice(0,6).concat(w.GuestNetworks.topics);
+  const installed=JSON.parse(data).topics.length>20;
+  for(const [key,id] of Object.entries({'py-walk':352,'py-binary':353,'py-recursive':354,'py-queue':356,
+    'py-stack':357,'py-collection':360,'py-inheritance':361,'py-polymorphism':362})){
+    const x=example();
+    x.state.chapter=3;x.course='g12';x.topics=bank;
+    const after=today-6;
+    x.rows=[{week:4,number:1,returnedDay:after,key}];
+    x.plan.ids=[60,84,336];
+    const first=daily.choose(x);
+    if(!installed){assert.equal(first,null);continue;}
+    assert.equal(first.id,id);
+    assert.equal(first.slot,1);
+    assert.equal(first.reason,'Week 4 · Q1 · Homework review');
+    assert.ok(bank[Math.floor(id/4)].skills[id%4].items[first.index].prompt);
+    x.plan.due=[84];assert.equal(daily.choose(x),null);x.plan.due=[];
+    const record=(day,index)=>{
+      x.state.days.push(day);
+      x.state.logs[day]=[60,id,336].map(n=>({id:n,index:n===id?index:0,total:3,correct:true,hintUsed:false}));
+    };
+    record(today-5,first.index);
+    const second=daily.choose(x);
+    assert.equal(second.id,id);
+    assert.notEqual(second.index,first.index);
+    record(today-2,second.index);
+    assert.equal(daily.evidence('g12',key,x.state,after,today).status,'retained');
+    assert.equal(daily.choose(x),null);
+    x.state.logs[today-2][1].hintUsed=true;
+    assert.equal(daily.evidence('g12',key,x.state,after,today).status,'helped');
+    const third=daily.choose(x);
+    assert.equal(third.id,id);
+    assert.equal(new Set([first.index,second.index,third.index]).size,3);
+  }
 });
 test('session cleanup keeps the pinned numeric skill only, never grades or the reason',()=>{
   const daily={day:today,ids:[0,5,6],pos:0,results:[],variants:{6:10},weeklySkill:6,
