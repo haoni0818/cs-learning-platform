@@ -25,7 +25,11 @@ window.ExamBadges=(()=>{
   const mark=v=>Number.isFinite(v)&&v>=0?v:null;
   const name=t=>window.CardStudio.label(t);
   const paper=id=>navigation.describe({id}).label;
-  const date=day=>typeof day==='string'?day.replaceAll('-','.'):'—';
+  const date=day=>{
+    if(typeof day!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(day))return '—';
+    const parsed=new Date(day+'T00:00:00Z');
+    return Number.isNaN(parsed.getTime())||parsed.toISOString().slice(0,10)!==day?'—':day.replaceAll('-','.');
+  };
   function before(p){
     const focus=p.querySelector('.eb-root :focus');
     return {rules:p.querySelector('.eb-rules')?.open,
@@ -247,7 +251,7 @@ window.ExamBadges=(()=>{
     const info=add(root,'details','eb-rules');info.open=!!previous?.rules;
     add(info,'summary','','How do badges work?');
     add(info,'p','','A correction can earn your first pass. Meet the target at the first attempt on two new questions, first after one day and then after seven days, using Shanghai dates. Earlier submissions, recorded questions and related variants do not count as new.');
-    add(info,'p','','Badges update when marks change. Below '+d.percent+'%, start again. Checks pause while you wait for a mark. Select a badge to see the topics you passed. A dash means too few questions. Badges do not award XP or affect exam marks.');
+    add(info,'p','','Badges update when marks change. Below '+percentOf(d)+'%, start again. Checks pause while you wait for a mark. Select a badge to see the topics you passed. A dash means too few questions. Badges do not award XP or affect exam marks.');
     update();
     if(previous?.key){
       const next=root.querySelector(previous.key);

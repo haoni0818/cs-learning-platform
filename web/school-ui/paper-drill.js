@@ -194,13 +194,19 @@ window.PaperDrill=(()=>{
     const img=add(host,'img','pd-mascot');
     img.src=s.chapter===2?'/ui/signal-hill.svg':'/ui/chapter-flag.svg';img.alt='';img.width=240;img.height=176;
   }
+  const tally=(done,total)=>{
+    const cap=Number.isFinite(total)&&total>0?Math.trunc(total):0;
+    const value=Number.isFinite(done)?Math.min(cap,Math.max(0,Math.trunc(done))):0;
+    return [value,cap];
+  };
   function progress(host,data){
+    const [completed,total]=tally(data.completed,data.total);
     const summary=add(host,'span','pd-tally');
     add(summary,'span','','Chapter '+(data.chapter||1)+' drills');
-    add(summary,'strong','',data.completed+' / '+data.total);
+    add(summary,'strong','',completed+' / '+total);
     const line=add(host,'span','pd-meter');
     line.setAttribute('aria-hidden','true');
-    add(line,'span').style.width=(data.total?Math.min(100,data.completed/data.total*100):0)+'%';
+    add(line,'span').style.width=(total?completed/total*100:0)+'%';
   }
   function topics(s,data){
     if(!data.total){
@@ -222,7 +228,7 @@ window.PaperDrill=(()=>{
       const tag=add(b,'span','pd-tag');
       icon(tag,'book-2');tag.append(s.chapter===2?'Ch. 2 · Communication':'Ch. 1 · Information representation');
       add(b,'strong','pd-lead-topic',lead.title||lead.topic);
-      add(b,'span','pd-lead-meta',(lead.pending?'To correct · '+lead.pending+' · Passed ':'Passed ')+lead.passed+' / '+lead.total+
+      add(b,'span','pd-lead-meta',(lead.pending?'To correct · '+lead.pending+' · Passed ':'Passed ')+tally(lead.passed,lead.total).join(' / ')+
         (lead.blocked?' · '+lead.blocked+' on hold':''));
       const action=add(b,'span','pd-lead-action',lead.pending?'Correct now':lead.passed||lead.unit===s.recent?'Resume':'Start');
       icon(action,'arrow-right');
@@ -245,7 +251,7 @@ window.PaperDrill=(()=>{
       add(title,'strong','',g.title||g.topic);
       if(g.pending)add(title,'small','',g.pending+' to correct');
       if(g.blocked)add(title,'small','',g.blocked+' on hold');
-      add(b,'span','pd-stat',!g.total?'Not available':done?'Passed':g.passed+' / '+g.total);
+      add(b,'span','pd-stat',!g.total?'Not available':done?'Passed':tally(g.passed,g.total).join(' / '));
       icon(b,done?'circle-check':'chevron-right');
       b.disabled=!g.total;
     }
@@ -355,6 +361,8 @@ window.PaperDrill=(()=>{
     const task=add(root,'h3','pd-task',q.task);task.id='pd-task';
     paper(s,root,q,image);
     const form=add(root,'form','pd-form');
+    // IME composition Enter confirms the candidate; it must not submit.
+    form.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.isComposing||e.keyCode===229))e.preventDefault();});
     const choice=q.format==='choice'&&Array.isArray(q.options)&&q.options.length===3&&q.options.every(o=>typeof o==='string');
     const label=add(form,choice?'div':'label','pd-label',choice?'Choose one · Practice options':'Your answer');
     if(!choice)label.htmlFor='pd-answer';

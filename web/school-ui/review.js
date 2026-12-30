@@ -360,7 +360,7 @@ window.Reviews = (() => {
     }
     el('previous-review').disabled = index <= 0;
     el('next-review').disabled = index < 0 || index === order.length-1;
-    el('review-position').textContent = (index+1)+' / '+order.length;
+    el('review-position').textContent = order.length ? (index+1)+' / '+order.length : '';
     const current = cards.get(id);
     el('teacher-heading').textContent = current?.label || 'Marking queue';
     if (!changed) return;

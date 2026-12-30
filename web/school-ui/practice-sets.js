@@ -27,15 +27,33 @@ window.PracticeSets=(()=>{
     const scores=graded.length&&sum(graded)>0?' · Marked '+graded.reduce((n,q)=>n+q.score,0)+' / '+sum(graded)+' marks':'';
     return 'Submitted '+answered(required)+' / '+required.length+' required'+scores;
   };
+  // When the whole set disappears under the keyboard, land on the next
+  // usable control after it instead of dropping focus to the page body.
+  function landFocus(){
+    if(document.activeElement!==document.body)return;
+    // Widen from the set's container outwards: the next card may live
+    // outside the immediate parent. Prefer a control after the set.
+    let fallback=null;
+    for(let scope=home.parentElement;scope&&scope!==document.body;scope=scope.parentElement){
+      const candidates=[...scope.querySelectorAll(
+        'button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),summary')]
+        .filter(n=>!home.contains(n)&&n.getClientRects().length);
+      const after=candidates.find(n=>home.compareDocumentPosition(n)&Node.DOCUMENT_POSITION_FOLLOWING);
+      if(after){after.focus({preventScroll:true});return;}
+      fallback??=candidates[0]||null;
+    }
+    fallback?.focus({preventScroll:true});
+  }
   function render(){
     if(!home)return;
     const focus=document.activeElement;
-    const restore=focus && home.contains(focus) ? focus.dataset.task : null;
+    const stranded=!!focus&&home.contains(focus);
+    const restore=stranded ? focus.dataset.task : null;
     home.replaceChildren();
     home.hidden=!set||!combined;
-    if(home.hidden)return;
+    if(home.hidden){if(stranded)landFocus();return;}
     const list=itemsOf(set);
-    if(!list.length){home.hidden=true;return;}
+    if(!list.length){home.hidden=true;if(stranded)landFocus();return;}
     const required=list.filter(q=>!q.optional||q.followup), bonus=list.filter(q=>q.optional&&!q.followup);
     const unanswered=required.find(q=>!q.attempted);
     const fresh=required.filter(q=>q.newFeedback).sort((a,b)=>a.newFeedback-b.newFeedback)[0];
@@ -98,7 +116,11 @@ window.PracticeSets=(()=>{
     if(combined&&!fromHomework)return;
     if(fromHomework&&!combined){combined=true;set=model;render();return;}
     if(JSON.stringify(model)===JSON.stringify(set)){
-      if(home)home.hidden=!combined||!model;
+      if(home){
+        const stranded=home.contains(document.activeElement);
+        home.hidden=!combined||!model;
+        if(stranded&&home.hidden)landFocus();
+      }
       return;
     }
     set=model;render();
@@ -124,6 +146,8 @@ window.PracticeSets=(()=>{
       return input;
     });
     node(form,'button','Check','btn btn-sm btn-outline-primary').type='submit';
+    // IME composition Enter confirms the candidate; it must not submit.
+    form.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.isComposing||e.keyCode===229))e.preventDefault();});
     const msg=node(wrap,'p','','check-msg');
     msg.setAttribute('role','status');
     form.oninput=()=>{msg.textContent='';};

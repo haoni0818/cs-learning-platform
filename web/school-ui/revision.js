@@ -260,6 +260,8 @@ window.Revision=(()=>{
     node(root,'h3',(i+1)+'. '+(window.CSEnglish?.text(q.topic)??q.topic));
     node(root,'p',q.prompt,'rv-prompt').lang='en';
     const form=node(root,'form','','rv-form');
+    // IME composition Enter confirms the candidate; it must not submit.
+    form.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.isComposing||e.keyCode===229))e.preventDefault();});
     const input=node(form,'input','','form-control');
     input.id='rv-answer';
     input.required=true;
@@ -286,14 +288,14 @@ window.Revision=(()=>{
       working=submit.disabled=input.disabled=true;
       try{
         const result=await api('/v1/revision/check','POST',last);
-        const previousLevel=data.understanding?.chapters?.[0]?.percent;
+        const previousLevel=percent(data.understanding?.chapters?.[0]?.percent);
         data.progress=result.progress;
         if(result.understanding)syncProgress(result.understanding);
         last=null;
         markProgress();
         msg.classList.toggle('correct',result.correct);
         msg.textContent=(result.correct?'Correct.':'Try again.')+(result.feedback?' '+result.feedback:'');
-        const nextLevel=result.understanding?.chapters?.[0]?.percent;
+        const nextLevel=percent(result.understanding?.chapters?.[0]?.percent);
         if(result.correct && nextLevel>previousLevel){
           const reward=node(msg,'span','Chapter 1 · '+previousLevel+'% → '+nextLevel+'%','progress-reward');
           reward.prepend(icon(reward,'sparkles'));
@@ -372,7 +374,14 @@ window.Revision=(()=>{
             if(res.revisited)revisited.add(item.id);else revisited.delete(item.id);
             apply();refreshStats();
             if(filter==='later'&&res.revisited)renderRecords();
-          }catch(error){inform(error.message);}finally{mark.disabled=false;}
+          }catch(error){inform(error.message);}finally{
+            mark.disabled=false;
+            // In the 'later' filter success removes this row entirely.
+            if(document.activeElement===document.body){
+              const target=mark.isConnected?mark:rows.querySelector('.rv-muted-btn:not([disabled])');
+              target?.focus({preventScroll:true});
+            }
+          }
         },'rv-muted-btn');
         apply();
       }
@@ -655,7 +664,7 @@ window.Revision=(()=>{
         const study=section(r,'roster-score');
         const u=row.understanding;
         const label=node(study,'strong','Paper 1');
-        node(label,'span',(u?.percent||0)+'%');
+        node(label,'span',percent(u?.percent)+'%');
         progressBar(study,displayName(row.name)+' Paper 1',u?.percent||0);
         node(study,'small','Warm-up '+row.passed+'/7 · '+(u?.attempted||0)+' marked · '+row.items+(row.items===1?' review point':' review points'));
         const controls=section(r,'roster-actions');
@@ -671,7 +680,7 @@ window.Revision=(()=>{
             const item=section(more,'roster-chapter');
             node(item,'strong','Ch. '+c.chapter+' · '+navigation.chapterTitle(c.chapter));
             progressBar(item,'Chapter '+c.chapter,c.percent);
-            node(item,'span',c.percent+'%');
+            node(item,'span',percent(c.percent)+'%');
             node(item,'small',c.evidence.map(e=>navigation.describe({id:e.question_id}).label+' · '+e.score+'/'+e.max_marks+' · '+(e.source==='teacher'?'Teacher':'AI')).join('  /  ')||'No marked questions yet');
           }
         }

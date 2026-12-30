@@ -185,7 +185,8 @@ window.FlagReview=(()=>{
       host.removeAttribute('aria-busy');
       host.replaceChildren();
       add(host,'p','fr-error','Could not open the question. Your flag is unchanged.');
-      button(actions,'fr-primary','Try again',()=>next(s));
+      const retry=button(actions,'fr-primary','Try again',()=>next(s));
+      if(document.activeElement===document.body)retry.focus({preventScroll:true});
     }
   }
   async function reveal(s,card,results,actions,compare){
@@ -227,11 +228,13 @@ window.FlagReview=(()=>{
       if(e.status===404){
         add(results,'p','fr-muted','This flag is no longer available.');
         actions.replaceChildren();
-        button(actions,'fr-primary','Continue',()=>finish(s,card,false,results,actions));
+        const cont=button(actions,'fr-primary','Continue',()=>finish(s,card,false,results,actions));
+        if(document.activeElement===document.body)cont.focus({preventScroll:true});
         navigation.readFlags();
       }else{
         add(results,'p','fr-error','Could not load previous work. Your notes are still here.');
         compare.disabled=false;compare.textContent='Try again';
+        if(document.activeElement===document.body)compare.focus({preventScroll:true});
       }
     }
   }
@@ -247,6 +250,8 @@ window.FlagReview=(()=>{
       s.writing=false;
       for(const b of buttons)b.disabled=false;
       if(!ok){
+        const removeBtn=buttons.find(b=>b.textContent.includes('Remove'));
+        if(removeBtn&&document.activeElement===document.body)removeBtn.focus({preventScroll:true});
         results.querySelector('.fr-error')?.remove();
         const err=add(results,'p','fr-error','Could not confirm removal. Try removing again or close to refresh.');
         err.setAttribute('role','alert');

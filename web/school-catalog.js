@@ -92,10 +92,12 @@ window.SchoolCatalog = {
       el('bank-image').removeAttribute('src');
       if (imageURL) URL.revokeObjectURL(imageURL);
       imageURL = '';
+      mappingFocus = null;
       el('bank-show').disabled = false;
       el('bank-show').textContent = 'View original';
       el('bank-topics').value = '';
     }
+    let mappingFocus = null;
     function lockMapping() {
       el('bank-publish').disabled = true;
       el('bank-reload-map').disabled = true;
@@ -106,6 +108,12 @@ window.SchoolCatalog = {
       el('bank-reload-map').disabled = false;
       el('bank-topics').disabled = false;
       el('bank-publish').disabled = revision === null;
+      // Locking the mapping controls dropped focus to the body.
+      if (mappingFocus && document.activeElement === document.body) {
+        const target = el(mappingFocus), other = el(mappingFocus === 'bank-publish' ? 'bank-reload-map' : 'bank-publish');
+        (target.disabled ? other : target).focus({preventScroll:true});
+      }
+      mappingFocus = null;
     }
     async function mapping(id, version) {
       revision = null;
@@ -169,7 +177,7 @@ window.SchoolCatalog = {
         report(error);
       }
     }
-    async function list(at) {
+    async function list(at, originId = null) {
       const version = ++listVersion;
       // Keep the current page until the next one actually arrives: a failed
       // page load must not blank the catalogue or strand disabled controls.
@@ -195,6 +203,10 @@ window.SchoolCatalog = {
         el('bank-choice').disabled = !shown.length;
         el('bank-next').disabled = !hasNext;
         el('bank-back').disabled = offset === 0;
+        if (originId && document.activeElement === document.body) {
+          const target = el(originId), other = el(originId === 'bank-next' ? 'bank-back' : 'bank-next');
+          (target.disabled ? other : target).focus({preventScroll:true});
+        }
         el('bank-range').textContent = shown.length ? (at+1)+'–'+(at+shown.length) : '0 results';
         if (autoSelectVersion !== detailVersion) {
           showSelected(selected);
@@ -210,6 +222,10 @@ window.SchoolCatalog = {
         el('bank-choice').disabled = !el('bank-choice').children.length;
         el('bank-next').disabled = !hasNext;
         el('bank-back').disabled = offset === 0;
+        if (originId && document.activeElement === document.body) {
+          const target = el(originId), other = el(originId === 'bank-next' ? 'bank-back' : 'bank-next');
+          (target.disabled ? other : target).focus({preventScroll:true});
+        }
         report(error);
       }
     }
@@ -229,8 +245,8 @@ window.SchoolCatalog = {
     el('bank-refresh').addEventListener('click',open);
     el('bank-paper').addEventListener('change',() => list(0));
     el('bank-type').addEventListener('change',() => list(0));
-    el('bank-back').addEventListener('click',() => list(Math.max(0,offset-pageSize)));
-    el('bank-next').addEventListener('click',() => list(offset+pageSize));
+    el('bank-back').addEventListener('click',() => list(Math.max(0,offset-pageSize),'bank-back'));
+    el('bank-next').addEventListener('click',() => list(offset+pageSize,'bank-next'));
     el('bank-choice').addEventListener('change',() => detail(el('bank-choice').value));
     el('bank-find').addEventListener('submit',event => {
       event.preventDefault();
@@ -266,7 +282,12 @@ window.SchoolCatalog = {
         button.textContent = 'Hide original';
         message('');
       } catch (error) { if (version === detailVersion) report(error); }
-      finally { if (version === detailVersion) button.disabled = false; }
+      finally {
+        if (version === detailVersion) {
+          button.disabled = false;
+          if (document.activeElement === document.body) button.focus({preventScroll:true});
+        }
+      }
     });
     el('bank-image').addEventListener('keydown',event => {
       if (event.key === 'Enter' || event.key === ' ') {
@@ -278,6 +299,7 @@ window.SchoolCatalog = {
       if (el('bank-publish').disabled && revision !== null) return;
       if (!selected || el('bank-reload-map').disabled) return;
       topics.delete(selected);
+      mappingFocus = 'bank-reload-map';
       const version = detailVersion;
       try { await mapping(selected,version); if (version === detailVersion) message(''); }
       catch (error) { if (version === detailVersion) report(error); }
@@ -292,6 +314,7 @@ window.SchoolCatalog = {
         message('Use up to 12 distinct codes, e.g. 9618/1.2.');
         return;
       }
+      mappingFocus = 'bank-publish';
       lockMapping();
       topics.delete(id);
       try {

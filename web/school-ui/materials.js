@@ -75,14 +75,15 @@ window.Materials = (() => {
     options(selector);
     selector.onchange=()=>{
       chapter=Number(selector.value);
-      offset=0; selected=null;
+      offset=0; selected=null; pagerFocus=null;
       load();
     };
     const list=add(side,'div','','mat-list');
     list.id='material-list';
     const pager=add(side,'div','','mat-actions');
-    const prev=button(pager,'Previous',()=>{offset-=30;selected=null;load();},'btn btn-sm');
-    const next=button(pager,'Next',()=>{offset+=30;selected=null;load();},'btn btn-sm');
+    let pagerFocus=null;
+    const prev=button(pager,'Previous',()=>{offset-=30;selected=null;pagerFocus='prev';load();},'btn btn-sm');
+    const next=button(pager,'Next',()=>{offset+=30;selected=null;pagerFocus='next';load();},'btn btn-sm');
     const reader=add(grid,'article','','card mat-reader');
     reader.id='material-reader';
     // A focus target belongs to one replacement of the reader. A poll
@@ -154,6 +155,13 @@ window.Materials = (() => {
         pager.hidden=!offset && !data.more;
         prev.disabled=!offset;
         next.disabled=!data.more;
+        // Hiding the pager during load dropped focus: restore the same
+        // direction, or the opposite one at the boundary.
+        if(pagerFocus&&document.activeElement===document.body&&!pager.hidden){
+          const target=pagerFocus==='prev'?prev:next,other=pagerFocus==='prev'?next:prev;
+          (target.disabled?other:target).focus({preventScroll:true});
+        }
+        pagerFocus=null;
         const focusedId=background&&list.contains(document.activeElement)
           ?document.activeElement.dataset?.material:null;
         list.replaceChildren();
@@ -177,7 +185,11 @@ window.Materials = (() => {
           ?.focus({preventScroll:true});
         await show(selected,background,readerFocus);
       } catch (err) {
-        if (seq===version) {lastList='';error(err);}
+        if (seq===version) {
+          lastList='';error(err);
+          if(pagerFocus&&document.activeElement===document.body)selector.focus({preventScroll:true});
+          pagerFocus=null;
+        }
       }
     }
 
@@ -262,6 +274,8 @@ window.Materials = (() => {
       const form=add(wrap,'form','','card mat-compose');
       form.id='material-form';
       form.hidden=true;
+      // IME composition Enter in the title must not implicitly Publish.
+      form.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.isComposing||e.keyCode===229))e.preventDefault();});
       let pending;
       form.addEventListener('input',()=>{pending=null;});
       const fields=add(form,'fieldset');

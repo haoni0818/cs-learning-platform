@@ -87,6 +87,7 @@ test('practice set quick-check follows new check content for same question', () 
     append(...kids) { kids.forEach(k => { k.parent = this; }); this.children.push(...kids); }
     prepend(kid) { kid.parent = this; this.children.unshift(kid); }
     setAttribute() {}
+    addEventListener() {}
     remove() {
       if (this.parent) this.parent.children = this.parent.children.filter(c => c !== this);
     }

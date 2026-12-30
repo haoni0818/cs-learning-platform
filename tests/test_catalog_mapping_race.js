@@ -17,6 +17,7 @@ function fixture() {
     if (!controls.has(id)) controls.set(id, {
       dataset:{}, parentElement:{}, children:[], disabled:false,
       addEventListener(name, handler) { this[name] = handler; },
+      focus() {},
       removeAttribute() {},
     });
     return controls.get(id);

@@ -259,7 +259,7 @@ test('network-run paperLink/path tolerate null payloads', async () => {
 test('catalogue failure keeps the page and restores controls (source)', () => {
   const src = web('school-catalog.js');
   // Previous page is only cleared after a successful fetch.
-  const list = src.slice(src.indexOf('async function list(at)'));
+  const list = src.slice(src.indexOf('async function list(at'));
   assert.ok(list.indexOf('await api(') < list.indexOf("el('bank-rows').replaceChildren(...shown"),
     'rows render after fetch');
   assert.match(src, /bank-choice'\)\.disabled = !el\('bank-choice'\)\.children\.length/);

@@ -403,6 +403,8 @@ window.Recall=(()=>{
       const heading=node(panel,'h2','rc-english',q.stem||q.prompt);
       if(!heading.textContent.includes('\n'))window.TermHelp?.render(heading,heading.textContent);
       const form=node(panel,'form','rc-form');
+      // IME composition Enter confirms the candidate; it must not submit.
+      form.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.isComposing||e.keyCode===229))e.preventDefault();});
       let input,selected='',busy=false,pending;
       const choices=[];
       if(Array.isArray(q.options)&&q.options.length){

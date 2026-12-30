@@ -34,7 +34,10 @@ test('study-map background re-render restores focus to the same control', () => 
 
 test('study-map date label rejects malformed dates instead of slicing garbage', () => {
   const src = ui('study-map.js');
-  assert.match(src, /typeof d==='string'&&\/\^\\d\{4\}-\\d\{2\}-\\d\{2\}\$\/\.test\(d\)\?d\.slice\(5\)/);
+  // 02:55 patrol strengthened this to a real-date round trip (02/31 too).
+  assert.match(src, /const realDay=d=>\{/);
+  assert.match(src, /parsed\.toISOString\(\)\.slice\(0,10\)===d/);
+  assert.match(src, /const date=d=>realDay\(d\)\?d\.slice\(5\)/);
 });
 
 test('exam-badges Suggested button does not drop focus when it self-disables', () => {
