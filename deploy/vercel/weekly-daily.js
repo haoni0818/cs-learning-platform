@@ -62,7 +62,11 @@ window.WeeklyDaily=(()=>{
       .filter(({report})=>report.status!=='retained');
     open.sort((a,b)=>Number(a.report.status==='independent')-Number(b.report.status==='independent')||
       b.report.day-a.report.day);
-    return open[0]??{groups,report:summarise(rounds,groups)};
+    if(!open.length)return {groups,report:summarise(rounds,groups)};
+    const gap=open[0],{id,indices}=gap.groups[0];
+    const title=window.GuestNetworks.choiceLabel?.(id,indices[0]);
+    if(title)gap.report.title=title;
+    return gap;
   }
   function evidence(course,key,state,after,today){
     return followUp(course,key,state,after,today)?.report??null;
