@@ -27,6 +27,32 @@ const plain=value=>JSON.parse(JSON.stringify(value));
 const traces=[232,233,234];
 const bcdCount=topics[0].skills[3].items.length,traceCount=net.variantCount(traces[0]);
 
+test('a solution just shown in a Quick check cannot supply the next practice win when a fresh variant exists',()=>{
+  const d=bcdCount===24?20817:20844,id=8,n=topics[2].skills[0].items.length;
+  const state={sessions:{},days:[d],tries:{},guide:'skip',passed:{},cards:{},recent:{}};
+  for(const t of [d-2,d-1]){
+    const index=recall.pick(state,id,t,n);
+    recall.assess(state,id,index,true,false);
+    state.recent[id]=index;state.tries[id]=(state.tries[id]||0)+1;
+    recall.record(state,id,index,t,true,false,false);state.passed[id]=true;
+  }
+  const prior=recall.pick(state,id,d,n);
+  const questions=plan({...build({topics,state,chapter:1,day:d}),chapter:1,seed:d+'-1-0-false'});
+  assert.ok(questions.some(q=>q.skill===id&&q.variant===prior));
+  const first={items:questions.map(({skill,variant})=>({skill,variant})),results:questions.map(()=>true)};
+  state.chapterChecks={1:{day:d,seq:1,first}};
+  for(const q of questions)window.ChapterRound.record(state,q,true,undefined,d);
+  const before=JSON.stringify(state);
+  const next=recall.pick(state,id,d,n);
+  assert.notEqual(next,prior);
+  assert.ok(!recall.wins(state,id).includes(next));
+  assert.equal(recall.mastered(state,id),false);
+  assert.equal(JSON.stringify(state),before);
+  assert.equal(recall.pick(window.CleanProfile.copy(state),id,d,n),next);
+  state.chapterChecks[1].day=d-1;
+  assert.equal(recall.pick(state,id,d,n),prior);
+});
+
 // The five distinct Ch 2 topics in the mobile regression. Only the
 // prefix with a recorded response is evidence that a skill was tried.
 function checked(results){
