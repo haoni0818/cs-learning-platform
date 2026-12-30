@@ -50,7 +50,7 @@ def handler(default_db, port, gateway=None, identity=None):
             self.identify();db_path=self.db_path;locks=self.locks
             if not identity and path.startswith('/demo/') and path.split('/')[-1] in ROLES:
                 return self.respond(303,b'',extra=[('Location','/'),('Set-Cookie',f'demo_role={path.split("/")[-1]}; HttpOnly; SameSite=Strict; Path=/')])
-            assets={'/':('index.html','text/html; charset=utf-8'),'/app.js':('app.js','application/javascript; charset=utf-8'),'/workspace.js':('workspace.js','application/javascript; charset=utf-8'),'/knowledge.js':('knowledge.js','application/javascript; charset=utf-8'),'/editors.js':('editors.js','application/javascript; charset=utf-8'),'/live.js':('live.js','application/javascript; charset=utf-8'),'/style.css':('style.css','text/css; charset=utf-8')}
+            assets={'/':('index.html','text/html; charset=utf-8'),'/app.js':('app.js','application/javascript; charset=utf-8'),'/workspace.js':('workspace.js','application/javascript; charset=utf-8'),'/knowledge.js':('knowledge.js','application/javascript; charset=utf-8'),'/editors.js':('editors.js','application/javascript; charset=utf-8'),'/live.js':('live.js','application/javascript; charset=utf-8'),'/style.css':('style.css','text/css; charset=utf-8'),'/favicon.svg':('school-ui/bit-stack.svg','image/svg+xml')}
             if identity and path=='/':return self.respond(200,(ROOT/'web'/'pilot.html').read_bytes(),'text/html; charset=utf-8')
             if path=='/pilot.js':return self.respond(200,(ROOT/'web'/'pilot.js').read_bytes(),'application/javascript; charset=utf-8')
             if path in assets:

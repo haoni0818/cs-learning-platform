@@ -46,7 +46,7 @@ body:has(#revision:not([hidden]) #today:not([hidden])) #ai-status{display:none}
 .dy-progress .dy-ok{background:#1ab47c}
 .dy-header{display:flex;gap:12px;align-items:center}
 .dy-header .ti,.dy-paper .ti:first-child{padding:12px;font-size:23px;background:#e6deff;border-radius:15px;color:#654ca4}
-.dy-header b{font-size:16px}.dy-header p{color:#697c75;font-size:13px}
+.dy-header b{font-size:16px}.dy-header p{color:#667871;font-size:13px}
 .dy-header .dy-label{margin-left:auto;flex:none}
 .dy-form{display:grid;gap:18px}
 .dy-question{font-size:21px;font-weight:645;line-height:1.5;overflow-wrap:anywhere;color:#172b27;margin:9px 0 0;white-space:pre-line}

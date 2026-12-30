@@ -2,7 +2,7 @@
 No real student data, network, model execution or measured token savings.
 Run: python scripts/memory_retrieval_smoke.py --baseline-dir /path/to/v019/cs_learning_platform --output report.json
 """
-import argparse,json,sqlite3,statistics,subprocess,sys,tempfile,time
+import argparse,json,subprocess,sys,tempfile,time
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT))
 from platform_core import init,db
