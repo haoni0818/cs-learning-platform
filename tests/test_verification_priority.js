@@ -82,6 +82,19 @@ test('A Day 7 demonstration can resolve a Day 2 gap after initial success',()=>{
   assert.equal(assess12(v),null);
 });
 
+test('a later success explains why the same question is still on the check list',()=>{
+  const v=receipt(support,{feedback:{marks:[5,2]}}),next={type:'due',stage:'day7'};
+  for(const [extra,label] of [[{first:at(1)},/succeeded early/],[{variant:'limits1'},/different task/]]){
+    v.checks.day2=follow('shown',extra);
+    const r=assess12(v,next);
+    assert.equal(r.priority,2);assert.equal(r.question,0);
+    assert.match(r.reason,label);
+    assert.doesNotMatch(r.reason,/need for practice/);
+  }
+  v.checks.day2=follow('unchecked');assert.match(assess12(v,next).reason,/Full marks/);
+  v.checks.day2=follow('shown');assert.equal(assess12(v,next),null);
+});
+
 test('No text, identity or disclosure is needed or returned. The same observations keep the same priority',()=>{
   const v=receipt(support,{process:[row(pass),empty]});
   const expected=assess12(v,due);

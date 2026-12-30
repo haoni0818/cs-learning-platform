@@ -41,9 +41,21 @@ window.VerificationPriority=(()=>{
       if(!observed(check)||!valid(check.question))continue;
       if(check.outcome==='support'){
         gap={check,key};
-      }else if(gap&&check.question===gap.check.question&&
-        (gap.check.focus||'')===(check.variant||'')&&
-        (gap.key==='now'?V.comparable(version,key):V.matched(version,key))){
+      }else if(gap){
+        // The latest observation can be a success even when the original
+        // skill still lacks a comparable follow-up. Explain both on the row.
+        const same=check.question===gap.check.question&&(gap.check.focus||'')===(check.variant||'');
+        if(!same){
+          gap.reason='The student succeeded on a different task. Recheck the original skill.';
+          continue;
+        }
+        if(!(gap.key==='now'?V.comparable(version,key):V.matched(version,key))){
+          const elapsed=Date.parse(check.first||check.received)-Date.parse(checks.now?.received);
+          gap.reason=elapsed<W.stages[key]*86400000
+            ?'The student succeeded early. Check again after the full interval.'
+            :'The student succeeded. A matching follow-up is still due.';
+          continue;
+        }
         // A learner can also need support for the first time on Day 2
         // after a successful classroom observation.
         gap=null;
@@ -56,11 +68,11 @@ window.VerificationPriority=(()=>{
     if(gap.key==='now'||V.matched(version,gap.key)){
       const max=sheet.maxima?.[q];
       if(Number.isInteger(max)&&max>0&&version.feedback?.marks?.[q]===max)
-        return result(2,'Full marks. The teacher check showed a need for practice.',q);
+        return result(2,gap.reason||'Full marks. The teacher check showed a need for practice.',q);
       if(process[q]&&process[q].last===P.full&&window.WeeklyPython?.match(course,sheet.questions[q]))
-        return result(2,'Code passed all checks. The teacher check showed a need for practice.',q);
+        return result(2,gap.reason||'Code passed all checks. The teacher check showed a need for practice.',q);
     }
-    return result(3,'The teacher marked this for more practice.',q);
+    return result(3,gap.reason||'The teacher marked this for more practice.',q);
   }
   return Object.freeze({assess});
 })();
