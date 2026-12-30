@@ -436,19 +436,30 @@
   const nextDate=due=>due===day()+1?'tomorrow':when(due);
   // Previous releases stored only ratings. Offer an unresolved "Again"
   // for revision without inventing a date for it or for old successes.
-  function cardPlan(today){
-    const rows=window.GuestCards.queue(state,today).filter(r=>currentCard(r.id));
+  function cardPlan(today,optional=false){
+    // Only the optional Today and Your week round can cross chapters.
+    // The deck toolbar and undated Again ratings stay in the selected chapter.
+    if(optional&&(!state.days.includes(today)||!concept(state.goalCards?.[today])||
+        (reviewCourse()==='g12')!==(state.chapter===3)))return {ready:[],paused:null,apply:null};
+    const rows=window.GuestCards.queue(state,today);
     const due=rows.filter(r=>r.status==='due').map(r=>r.id);
+    const eligible=id=>currentCard(id)||optional&&
+      networks.inChapter({chapter:3},Math.floor(id/10))===(state.chapter===3)&&!!window.GuestCards.entry(state,id);
     const earlier=Object.keys(state.cards).map(Number).filter(id=>Number.isInteger(id)&&id>=0&&concept(id)&&
       state.cards[id]===false&&!window.GuestCards.entry(state,id));
-    const ready=due.concat(earlier.filter(currentCard));
-    const paused=window.GoalCard.resume(state,today,topics,ready);
+    const ready=due.filter(eligible).concat(earlier.filter(currentCard));
+    const paused=window.GoalCard.resume(state,today,topics,ready,eligible);
+    // There is only one saved review slot. An unfinished round outside this
+    // view still owns it, unless all its cards have been rated elsewhere.
+    const blocked=!paused&&!!window.GoalCard.resume(state,today,topics,due.concat(earlier),()=>true);
     const apply=window.GoalCard.application(state,topics);
-    return {ready,paused,apply,next:rows.find(r=>r.status==='waiting')?.due};
+    return {ready:optional&&blocked?[]:ready,paused,apply,blocked,
+      next:rows.find(r=>r.status==='waiting'&&currentCard(r.id))?.due};
   }
   function reviewCards(){
     if(day()!==renderedDay)return home();
-    const {ready,paused}=cardPlan(renderedDay);
+    const {ready,paused,blocked}=cardPlan(renderedDay,fromGoalReview);
+    if(blocked)return home();
     if(paused){
       state.sessions.cardReview=paused;
       return start('cardReview');
@@ -667,9 +678,13 @@
   }
   function cardToolbar(plan){
     const {paused,apply}=plan;
-    const ids=plan.ready.slice(0,4);
+    const ids=plan.blocked?[]:plan.ready.slice(0,4);
     const remaining=paused?paused.ids.length-paused.pos:ids.length;
     const strip=add(app,'div','deck-bar');
+    if(plan.blocked){
+      add(strip,'p','','A card review is paused in another chapter. You can still open any deck.');
+      if(!apply)return;
+    }
     if(!remaining&&!apply){
       add(strip,'p','',plan.next?'Next review '+nextDate(plan.next)+'. You can revisit any deck now.':
         'Recall the idea, flip the card, then rate your memory.');
@@ -898,7 +913,9 @@
     add(end,'p','',recalled+' of '+ids.length+' recalled'+whenNext);
     const candidates=ids.filter(id=>transfer.has(id)).map(id=>transfer.get(id));
     const pending=window.GoalCard.application(state,topics)?.ids[0];
-    const active=candidates.filter(id=>!mastered(id));
+    // An application has one chapter-specific slot. Keep a paused question
+    // from another chapter and avoid starting one the current deck can't resume.
+    const active=state.sessions.apply?[]:candidates.filter(id=>!mastered(id)&&(slot!=='cardReview'||currentSkill(id)));
     const target=pending??active.find(id=>!state.passed[id])??active[0];
     let action=false;
     if(missed.length){
@@ -1554,7 +1571,7 @@
   function reviewChoice(today){
     const {due:skills}=dueSet(personalDue(today),3);
     return window.NextReview.pick({state,today,current:currentSkill,scheduled:sameReviewYear,
-      skills,deck:cardPlan(today),course:reviewCourse(),
+      skills,deck:cardPlan(today,true),course:reviewCourse(),
       skillName:reviewName,cardName:id=>cardTopic(id).name});
   }
   // Both launchers use the same validated item, even when the weekly
@@ -1851,9 +1868,7 @@
         cardDone:goalCard.done});
       if(daily.candidate&&daily.candidate.id!=='goal-card')list.push({...daily.candidate,open:()=>
         daily.candidate.id==='retry'?openDay(today,'fix'):start('daily')});
-      // Flashcard goal queues behind the main card (or is the card when
-      // Daily is settled); due-card review only when the goal is done,
-      // so flashcards never appear twice.
+      // Keep optional card reviews behind both required goals.
       if(!goalCard.done){
         const resume=goalCard.reason==='Continue';
         const topic=cardTopic(goalCard.id).name;
@@ -1862,14 +1877,18 @@
           reason:resume?'Pick up where you left off · '+topic:done?'Finish today’s goals · '+topic:
             (goalCard.reason==='From a missed question'?'Review':goalCard.reason)+' · '+topic,
           open:startGoalCard});
-      }else{
-        const deck=cardPlan(today),remaining=deck.paused?
+      }else if(done){
+        const deck=cardPlan(today,true),remaining=deck.paused?
           deck.paused.ids.length-deck.paused.pos:Math.min(deck.ready.length,4);
+        const course=remaining&&reviewCourse();
         if(remaining)list.push({kind:'cards',id:'cards',
           title:remaining+' flashcard'+(remaining===1?'':'s')+' to review',
           reason:deck.paused?'Continue your review.':'Optional review · Your daily card is complete.',
           cta:deck.paused?'Continue review':'Review cards',
-          open:()=>{fromGoalReview=true;reviewCards();}});
+          open:()=>{
+            if(today!==day()||course!==reviewCourse())return home();
+            fromGoalReview=true;reviewCards();
+          }});
       }
       const lastDay=state.days.length?Math.max(...state.days):null;
       // Mastery-map phase 2: the system recommendation (lowest Today
