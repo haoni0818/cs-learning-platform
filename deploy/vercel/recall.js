@@ -146,10 +146,14 @@
   // A registered operation can earn three distinct passes without its
   // original question. Smaller banks retain their existing retry rules.
   function tracksPasses(id,source){
-    if(root.GuestNetworks?.choiceOperation?.(id,source)===undefined)return false;
-    let count=0;
+    // Use the same grouping as the picker. Numerical tasks and stack or
+    // queue traces may have operations without a choice-bank label.
+    let count=0,mixed=false;
     for(let i=0;i<size(id);i++){
-      if(i!==source&&sameOperation(id,source,i)&&++count===target)return true;
+      if(i===source)continue;
+      if(sameOperation(id,source,i))count++;
+      else mixed=true;
+      if(mixed&&count>=target)return true;
     }
     return false;
   }

@@ -21,6 +21,39 @@ const id = 72;
 const progress = (state, index, day) => r.forItem(state, id, index, day);
 const pick = (state, day) => r.pick(state, id, day, net.variantCount(id));
 
+// Run the real numerical groups on a bank with the Chapter 1 extension.
+// The previous bank has no separate numerical operations, so exercise
+// the identical scheduling path on its original mixed skill.
+const groups=r.sameOperation(3,16,20)?[[72,2,3,net.variantCount(72)]]:[3,6,14].map(skill=>[skill,16,20,32]);
+for(const [skill,left,right,size] of groups){
+  test('an initial hint leaves both operations independently provable in skill '+skill,()=>{
+    let s={};
+    for(const source of [left,right]){
+      assert.ok(r.record(s,skill,source,21000,false,false,false));
+      s=copy(s);
+    }
+    const credited=new Set();
+    for(let i=0;i<7;i++){
+      const day=s.reviews[skill].due;
+      assert.ok(Number.isInteger(day));
+      const next=r.pick(s,skill,day,size),hint=i===0;
+      assert.ok(!credited.has(next));
+      if(!hint)credited.add(next);
+      r.assess(s,skill,next,true,hint);
+      assert.ok(r.record(s,skill,next,day,true,true,hint));
+      s=copy(s);
+    }
+    assert.equal(credited.size,6);
+    assert.ok(r.mastered(s,skill));
+    for(const source of [left,right]){
+      const row=r.forItem(s,skill,source,21100);
+      assert.equal(row.independent,3);
+      assert.equal(row.status,'kept');
+      assert.ok(r.mastered(s,skill,source));
+    }
+  });
+}
+
 // Each answer crosses the signed-in profile boundary before the next one.
 function answer(state, index, day, correct=false, scheduled=false, hint=false) {
   assert.equal(r.record(state, id, index, day, correct, scheduled, hint), true);
