@@ -56,7 +56,7 @@ window.DueQueue = (() => {
       else deferred.push({item,presentOn:day});
     }
     return {today:presented,deferred,deferredCount:deferred.length,
-      nextOn:deferred.length ? Math.min(...deferred.map(d=>d.presentOn)) : null};
+      nextOn:deferred.length ? deferred.reduce((m,d)=>Math.min(m,d.presentOn),Infinity) : null};
   }
 
   function deferralCopy(count,nextOn) {

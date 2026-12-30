@@ -17,11 +17,11 @@ class LiveTutorTransport {
    await new Promise((resolve,reject)=>{const pc=this.pc;if(pc.iceGatheringState==='complete')return resolve();const done=()=>{clearTimeout(timer);pc.removeEventListener('icegatheringstatechange',check);};const check=()=>{if(pc.iceGatheringState==='complete'){done();resolve();}};const timer=setTimeout(()=>{done();reject(Error('ICE gathering timed out. Retry on a supported network.'));},10000);pc.addEventListener('icegatheringstatechange',check);});
    if(this.closed)return;
    this.stages.ice=Math.round(performance.now()-this.started);this.onState('Network ready · establishing Live session…');
-   const r=await this.request('/api/live/start',{question_id:questionId,draft,structured,sdp:this.pc.localDescription.sdp,synthetic_demo_consent:true});this.id=r.session.id;this.stages.answer=Math.round(performance.now()-this.started);
+   const r=await this.request('/api/live/start',{question_id:questionId,draft,structured,sdp:this.pc.localDescription.sdp,synthetic_demo_consent:true});if(typeof r?.session?.id==='string'&&r.session.id)this.id=r.session.id;if(!this.id||typeof r?.transport?.sdp!=='string'||!r.transport.sdp)throw Error('Voice session unavailable. Please retry.');this.stages.answer=Math.round(performance.now()-this.started);
    if(this.closed){try{await this.save();}catch{this.onState('Voice session ended · transcript save failed');}return;}
    await this.pc.setRemoteDescription({type:'answer',sdp:r.transport.sdp});
-   if(!this.ready)this.timer=setTimeout(()=>this.finish('Voice session did not become ready'),25000);
-  }catch(e){if(!this.closed)await this.finish(e.message);}
+   if(!this.ready&&!this.closed)this.timer=setTimeout(()=>this.finish('Voice session did not become ready'),25000);
+  }catch(e){if(!this.closed)await this.finish(typeof e?.message==='string'&&e.message?e.message:'Voice session unavailable. Please retry.');}
  }
  receive(e){
   if(this.closed||!e||typeof e!=='object')return;
