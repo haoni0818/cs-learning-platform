@@ -19,7 +19,7 @@ window.G12Focus=(()=>{
   function operation(id,index){
     if(!Number.isInteger(index)||index<0||index>=count(id))return;
     if(index<4)return index;
-    const base=window.GuestNetworks?.programmingPair?.(id,index);
+    const base=window.GuestNetworks?.programmingOperation?.(id,index);
     if(Number.isInteger(base)&&base>=0&&base<4)return base;
   }
   function accept(number,id,index){
@@ -98,8 +98,8 @@ window.G12Focus=(()=>{
       // Only a matching, post-return Daily row identifies the exact operation.
       // The mark alone never tells us which part of the task was missed.
       const previous=last?state.logs[last].find(r=>r.id===id)?.index:undefined;
-      const pair=allowed(previous)?window.GuestNetworks?.programmingPair?.(id,previous):undefined;
-      const choose=allowed(pair)?i=>i===pair:allowed;
+      const target=allowed(previous)?window.GuestNetworks?.programmingOperation?.(id,previous):undefined;
+      const choose=target===undefined?allowed:i=>i!==previous&&allowed(i)&&operation(id,i)===target;
       const index=window.PaperFocus.example(state,id,today,count(id),undefined,choose);
       if(choose(index))return {id,slot,number,index};
     }
