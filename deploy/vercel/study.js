@@ -2540,8 +2540,9 @@
       const blocked=new Set(followRows().filter(row=>row.status!=='kept').map(row=>row.skill));
       const planner=window.PaperFocus;
       const chosen=planner.target(homePaper.summary,scope,today,ids,due,blocked);
-      if(chosen&&canPin(chosen.id,undefined,chosen.paper)){
+      if(chosen&&canPin(chosen.id,chosen.index,chosen.paper)){
         pick=chosen.id;
+        index=chosen.index;
         paper=chosen.paper;
         const q=paperIndex(paper);
         if(q>=0)number=q+1;
