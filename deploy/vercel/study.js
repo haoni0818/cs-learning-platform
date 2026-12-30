@@ -1814,26 +1814,34 @@
       changed:()=>dailyReview?.()});
     app.append(grid);
     const pausedFocus=pendingTopic();
+    const checks=reviewRows(),retired=[];
     topicList(grid,(topic,i)=>{
       const k='skills-'+i;
       const key=pausedFocus?.topic===i&&!state.sessions[k]?'focus':k;
       const b=button(grid,'unit','',()=>start(key,i));
       const score=count('passed',i);
       const size=topic.skills.length;
-      if(score===size)lineIcon(add(b,'span','number done'),'check');
+      const plan=window.TopicPlan.practice(state,topics,i,today,checks);
+      retired.push(...plan.secure);
+      if(score===size&&!plan.pending.size)lineIcon(add(b,'span','number done'),'check');
       else if(i>=21)sketch(b,i);
       else add(b,'span','number',String(i<6?i+1:i>=15?i-2:i-5).padStart(2,'0'));
       const detail=add(b,'span','detail');
       add(detail,'strong','',i>=15?topic.name.split(' · ').at(-1):topic.name);
       const row=add(detail,'span','sub');
       const line=add(row,'span','line');
-      for(let j=0;j<size;j++)add(line,'i',state.passed[4*i+j]?'ok':'');
-      const secure=topic.skills.filter((_,j)=>mastered(i*4+j)).length;
-      add(row,'span','',state.sessions[key]?'Resume':secure===size?'Practise again':
-        secure?secure+' mastered':score+' / '+size);
+      for(let j=0;j<size;j++){
+        const id=4*i+j;
+        add(line,'i',plan.pending.has(id)?'pending':state.passed[id]?'ok':'');
+      }
+      const secure=plan.secure.length;
+      const next=plan.next===today+1?'Review tomorrow':plan.next>today?'Review '+when(plan.next):'Review pending';
+      const action=state.sessions[key]?'Resume':plan.resume==='daily'?'Resume Daily':
+        plan.resume?'Resume review':plan.due.length?'Review now':plan.pending.size?next:
+        secure===size?'Practise again':secure?secure+' mastered':score+' / '+size;
+      add(row,'span',plan.due.length&&!state.sessions[key]?'review-ready':'',action);
       add(b,'span','arrow','›').setAttribute('aria-hidden','true');
     });
-    const retired=topics.flatMap((topic,i)=>currentTopic(i)?topic.skills.map((_,j)=>4*i+j):[]).filter(mastered);
     if(retired.length){
       const section=add(app,'details','mastered-skills');
       add(section,'summary','','Mastered skills · '+retired.length);
@@ -2074,11 +2082,14 @@
       else home();
       return;
     }
-    const cards=key.startsWith('cards');
-    const ids=topics[i][cards?'cards':'skills'].map((_,n)=>(cards?10:4)*i+n);
-    const remaining=cards?ids:ids.filter(id=>!mastered(id));
-    // A completed topic has a labelled, explicit Practise again action.
-    rebuildSession(key,remaining.length?remaining:ids,topics[i].name,[],cards);
+    if(key.startsWith('cards')){
+      return rebuildSession(key,topics[i].cards.map((_,n)=>10*i+n),topics[i].name,[],true);
+    }
+    const plan=window.TopicPlan.practice(state,topics,i,today);
+    if(plan.resume)return start(plan.resume);
+    const first=plan.due[0];
+    const variants=first===undefined?undefined:{[first]:recall.pick(state,first,today,skillFor(first).items.length)};
+    rebuildSession(key,plan.ids,topics[i].name,plan.due,false,false,variants);
   }
   function showMistakes(rows,work,cards,warmups,decisions,experiments,authored,reviewed,total,n){
     const wrap=add(app,'section','mistakes');
@@ -2337,9 +2348,9 @@
         coach.solution(block,item,{right,answer,used:session.hintUsed},{add,terms});
       }
       const existing=reviewFor(id);
-      if(assessed&&right&&session.hintUsed===false){
+      if(assessed&&right&&session.hintUsed===false&&!session.reviewed){
         const n=recall.wins(state,id).length;
-        if(n)add(block,'small','review-note mastery-note',n===recall.target?
+        if(n&&(n<recall.target||!existing||existing.status==='kept'))add(block,'small','review-note mastery-note',n===recall.target?
           'Mastered · This skill leaves mixed practice. You can still choose it yourself.':
           'Skill progress: '+n+' of '+recall.target+' different questions correct first try, no hints');
       }
