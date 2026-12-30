@@ -27,6 +27,8 @@ const plain=value=>JSON.parse(JSON.stringify(value));
 const traces=[232,233,234];
 const theory=[60,61,62,64,65,66,68,69,70,72,73,74,76,77,78,80,81,82];
 const theoryCount=net.variantCount(60);
+const networks=[32,33,34,36,37,38,48,49,50];
+const networkCount=net.variantCount(50);
 const programming=[84,85,86,88,89,90,92,93,94];
 const codeCount=net.variantCount(84);
 const bcdCount=topics[0].skills[3].items.length,traceCount=net.variantCount(traces[0]);
@@ -260,6 +262,8 @@ test('all real chapter prompts map back to the same skill and variant, with no s
   assert.ok([4,8].includes(traceCount));
   assert.ok([4,16,20].includes(codeCount));
   assert.ok([4,16,20].includes(theoryCount));
+  assert.ok([4,20].includes(networkCount));
+  for(const id of networks)assert.equal(net.variantCount(id),networkCount);
   for(const id of theory)assert.equal(net.variantCount(id),theoryCount);
   for(const id of programming)assert.equal(net.variantCount(id),codeCount);
   for(const id of traces){
@@ -272,7 +276,8 @@ test('all real chapter prompts map back to the same skill and variant, with no s
   if(unitCount===17)assert.equal(bcdCount,32);
   if(unitCount===13)assert.equal(bcdCount,24);
   const paper3=[21,21,21,21,21,27].map(n=>n+3*(theoryCount-4));
-  const totals=[unitCount===17?450:unitCount===13?410:bcdCount===24?398:370,120,84,84,60,60,45,84,42,traceCount===8?81:69,45,54,...paper3,9,45+9*(codeCount-4)];
+  const communication=120+networks.length*(networkCount-4);
+  const totals=[unitCount===17?450:unitCount===13?410:bcdCount===24?398:370,communication,84,84,60,60,45,84,42,traceCount===8?81:69,45,54,...paper3,9,45+9*(codeCount-4)];
   const keys=new Set();
   for(const [i,total] of totals.entries()){
     const chapter=i+1,bank=build({topics,chapter,day});
@@ -294,17 +299,17 @@ test('all real chapter prompts map back to the same skill and variant, with no s
 test('chapter retries, collisions and delayed checks preserve the original operation in the real bank',()=>{
   const {ChapterRound:round,ChapterReview:review}=window;
   const add=()=>({setAttribute(){},replaceChildren(){},showModal(){},focus(){},classList:{add(){}}});
-  for(const id of [3,...traces,...theory,...programming]){
-    const code=programming.includes(id),paper3=theory.includes(id);
-    const chapter=paper3?Math.floor(id/4)-2:code?20:id===3?1:10;
+  for(const id of [3,...traces,...networks,...theory,...programming]){
+    const code=programming.includes(id),paper3=theory.includes(id),network=networks.includes(id);
+    const chapter=paper3?Math.floor(id/4)-2:code?20:network?2:id===3?1:10;
     const rows=build({topics,chapter,day}).items.filter(q=>q.skill===id);
-    const expanded=paper3?theoryCount>=16:code?codeCount>=16:id===3?bcdCount>=24:traceCount===8;
+    const expanded=paper3?theoryCount>=16:code?codeCount>=16:network?networkCount===20:id===3?bcdCount>=24:traceCount===8;
     assert.equal(rows.length,net.variantCount(id)??bcdCount);
     if(expanded)assert.equal(typeof recall.sameOperation,'function');
     // Derive the operation from the displayed question independently of
     // the bank's index mapping. Earlier banks have a single rotation.
     function operation(i){
-      if(code||paper3)return i%4;
+      if(code||paper3||network)return i%4;
       const q=item(id,i);
       if(id!==3)return /queue/i.test(q.prompt)?'queue':'stack';
       return q.format==='denary'?'decode':/12 bits/i.test(q.prompt)?'encode12':'encode8';
@@ -313,7 +318,7 @@ test('chapter retries, collisions and delayed checks preserve the original opera
       const v=source.variant;
       const same=i=>recall.sameOperation?.(id,v,i)??true;
       if(expanded&&code)assert.equal(net.programmingOperation(id,v),operation(v));
-      if(expanded&&paper3)assert.equal(net.choiceOperation(id,v),operation(v));
+      if(expanded&&(paper3||network))assert.equal(net.choiceOperation(id,v),operation(v));
       if(expanded&&traces.includes(id))assert.equal(net.traceKind(id,v),operation(v));
       if(expanded)for(const q of rows){
         assert.equal(same(q.variant),operation(v)===operation(q.variant),'skill '+id+' variants '+v+' and '+q.variant);
