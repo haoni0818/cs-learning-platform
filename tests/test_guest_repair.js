@@ -20,6 +20,7 @@ const coach=window.RepairCoach, skill=id=>bank.topics[Math.floor(id/4)].skills[i
 test('feedback keys track the exact exercise and keep a transfer question for any other answer',()=>{
   for(const [id,rows] of data.matches.entries()){
     const unit=skill(id);
+    assert.equal(window.GuestRecall.size(id),unit.items.length);
     for(const [index,keys] of rows.entries()){
       const q=unit.items[index];
       assert.equal(coach.normalise(q,q.answer),q.answer);
@@ -47,7 +48,8 @@ test('quick checks preserve the direction and width of each appended group',()=>
   for(const [id,index,expected] of [[0,9,'4 KiB'],[14,16,'160 bits'],[14,20,'24 bytes'],
     [1,16,'0001 0000 0001'],[2,16,'0B5'],[3,16,'205'],
     [3,20,'0011 0000 0010'],[5,16,'1111 1111 0000'],[6,16,'258'],[6,20,'−6']]){
-    for(let n=index;n<index+4;n++){
+    const appended=index+([3,6,14].includes(id)?8:4);
+    for(const start of [index,appended])for(let n=start;n<start+4;n++){
       const check=coach.exercise(id,n);
       assert.equal(check.options[check.key],expected);
       assert.ok(check.why&&check.prompt);
@@ -55,7 +57,7 @@ test('quick checks preserve the direction and width of each appended group',()=>
   }
 });
 test('a pixel-count miss keeps the required output unit and the specific tip',()=>{
-  for(const [index,unit] of [[16,'bits'],[20,'bytes']]){
+  for(const [index,unit] of [[16,'bits'],[20,'bytes'],[24,'bits'],[28,'bytes']]){
     const q=skill(14).items[index];
     const [width,height]=q.prompt.match(/\d+/g).map(Number);
     const code=coach.match(14,index,String(width*height));

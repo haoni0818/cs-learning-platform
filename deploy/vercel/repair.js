@@ -40,16 +40,17 @@ window.RepairCoach=((data)=>{
   }
   function exercise(id,index,code){
     if(!row(id,index))return;
-    const next=index>=16&&window.RepairRegisters?.[id+'/'+(index-index%4)];
+    const group=window.GuestRecall.operationGroup(id,index);
+    const next=group&&window.RepairRegisters?.[id+'/'+(group===1?16:20)];
     if(next)return valid(id,index,code)?{...next,tip:data.guides[code].tip}:next;
     if(valid(id,index,code)){
       const guide=data.guides[code];
-      if(id===14&&index>=20&&code==='raw_pixel_count')
+      if(id===14&&group===2&&code==='raw_pixel_count')
         return {...window.RepairSizes[2],title:guide.title,tip:guide.tip};
       return guide;
     }
     if(id===0&&index>=9)return window.RepairSizes[0];
-    if(id===14&&index>=16)return window.RepairSizes[index<20?1:2];
+    if(id===14&&group)return window.RepairSizes[group];
     return checks[id];
   }
   function display(item,value){

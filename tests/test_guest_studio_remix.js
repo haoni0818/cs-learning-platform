@@ -13,12 +13,13 @@ const topics=JSON.parse(execFileSync(process.platform==='win32'?'python':'python
   '-B','-c','import json; from scripts.build_vercel import bank; print(json.dumps(bank()["topics"]))'
 ],{cwd:root,encoding:'utf8'}));
 
-test('both versions keep the givens and grading of every public practice item',()=>{
+test('both versions keep the givens and grading of every published Studio recipe',()=>{
   const originals=structuredClone(topics);
   let total=0;
   const numbers=s=>s.match(/\d+/g).sort();
   for(const [skill,unit] of topics.flatMap(t=>t.skills).entries()){
     for(const [index,q] of unit.items.entries()){
+      if(index>=window.StudioRemix.size(skill))continue;
       const prompts=new Set([q.prompt]);
       for(const style of [0,1]){
         const remixed=make(topics,skill,index,style);
@@ -68,6 +69,21 @@ test('both versions keep the givens and grading of every public practice item',(
   }
   assert.equal(total,820);
   assert.deepEqual(topics,originals);
+});
+
+test('practice additions stay outside the published Studio recipe range',()=>{
+  const scope={window:{}};
+  for(const name of ['recall','studio-remix','studio-round'])
+    vm.runInNewContext(readFileSync(path.join(root,'deploy/vercel/'+name+'.js'),'utf8'),scope);
+  const {GuestRecall,StudioRemix,StudioRound}=scope.window;
+  for(const [id,limit] of [[0,13],[1,20],[2,20],[3,24],[5,20],[6,24],[14,24]]){
+    assert.ok(GuestRecall.size(id)>limit);
+    assert.equal(StudioRemix.size(id),limit);
+    assert.equal(StudioRemix.make(topics,id,limit,0),null);
+    const rows=index=>StudioRound.items(topics,{ids:[id],results:[true],variants:{[id]:index}});
+    assert.equal(rows(limit).length,0);
+    assert.equal(rows(limit-1).length,1);
+  }
 });
 
 test('reject invalid coordinates, missing items and changes to the original conditions',()=>{

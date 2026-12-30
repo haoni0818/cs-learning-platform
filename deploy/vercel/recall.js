@@ -48,11 +48,14 @@
   // Original positions remain stable for saved questions, drafts and
   // dated attempts. The prefix comparison bank has only nine originals.
   const size = id => id>=24 ? (root.GuestNetworks?.variantCount?.(id)??4) :
-    id===0 ? 13 : id===16 ? 9 : [3,6,14].includes(id) ? 24 : [1,2,5].includes(id) ? 20 : 16;
+    id===0 ? 17 : id===16 ? 9 : [3,6,14].includes(id) ? 32 : [1,2,5].includes(id) ? 24 : 16;
   const originalSize=id=>id===0||id===16?9:16;
   function operationGroup(id,index){
     const n=originalSize(id);
-    return index<n?0:1+Math.floor((index-n)/4);
+    // BCD, signed reads and pixel data alternate operations in blocks of
+    // four. The second release adds four more items to each existing pool.
+    if(index<n)return 0;
+    return [3,6,14].includes(id)&&index%8>=4?2:1;
   }
   function sameOperation(id,source,index){
     if(id>=24){
@@ -63,7 +66,7 @@
     }
     return operationGroup(id,source)===operationGroup(id,index);
   }
-  const poolSize=(id,source)=>id>=24?size(id):source<originalSize(id)?originalSize(id):4;
+  const poolSize=(id,source)=>id>=24?size(id):source<originalSize(id)?originalSize(id):8;
   const variant = (id,index) => natural(index) && index<size(id);
   const map = value => value !== null && typeof value === 'object' && !Array.isArray(value);
   const verified = row => natural(row?.independent) && row.independent <= row.stage ? row.independent : undefined;

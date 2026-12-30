@@ -69,7 +69,7 @@ test('existing verified review evidence counts, summary counters and assisted ro
 });
 
 test('only small known sets of public variant numbers cross profile sync',()=>{
-  const bad={skillWins:{0:[0,1,13],1:[0,1,1],2:[0,1,2,3],3:[0,'note'],4:[0,1,2],
+  const bad={skillWins:{0:[0,1,17],1:[0,1,1],2:[0,1,2,3],3:[0,'note'],4:[0,1,2],
     5:[-1],6:[],7:{answer:'text'},24:[0,1,4],27:[1,2,3],94:[1,2,3],95:[0]}};
   const clean=profiles.copy(bad);
   assert.deepEqual(plain(clean.skillWins),{4:[0,1,2],6:[],94:[1,2,3]});
@@ -136,14 +136,14 @@ test('the authored bank, warm-ups and follow-ups preserve all operands, source p
     }
   }
   const signed=bank[1].skills[2].items;
-  assert.equal(signed.length,24);
+  assert.equal(signed.length,32);
   for(const q of signed.slice(0,16))assert.match(exam.stem(q.prompt),/register.*\n[01]{8}\nConvert/);
   for(const q of signed.slice(16))assert.match(exam.stem(q.prompt),/12-bit two’s complement integer into denary\.\n[01]{12}$/);
   for(const q of bank[1].skills[1].items.slice(16))assert.match(exam.stem(q.prompt),/12-bit two’s complement.*−\d+\.$/);
   for(const q of bank[0].skills[2].items.slice(16))assert.match(exam.stem(q.prompt),/12-bit.*three digits\.\n[01]{12}$/);
   const bcd=bank[0].skills[3].items;
-  for(const q of bcd.slice(16,20))assert.match(exam.stem(q.prompt),/BCD.*into denary\.\n[01]{12}$/);
-  for(const q of bcd.slice(20))assert.match(exam.stem(q.prompt),/denary number \d{3} into 12-bit Binary Coded Decimal/);
+  for(const q of bcd.slice(16))assert.match(exam.stem(q.prompt),q.format==='denary'?
+    /BCD.*into denary\.\n[01]{12}$/:/denary number \d{3} into 12-bit Binary Coded Decimal/);
   for(const q of bank[2].skills[0].items)assert.match(q.answer,/^[01]{7}$/);
   const week=window.WeekOne.items.map(q=>exam.stem(q.prompt));
   assert.match(week[2],/\n100001100101$/);

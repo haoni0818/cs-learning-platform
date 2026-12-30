@@ -13,7 +13,7 @@ class PublicStudy(unittest.TestCase):
     def test_storage_and_raw_bitmap_variants_keep_the_requested_units(self):
         units = site._examples(site.TOPICS[0][0], 0)
         self.assertTrue(all("more bytes" in q.prompt for q in units[:9]))
-        for q, size in zip(units[9:], (8192, 5120, 6144, 9216), strict=True):
+        for q, size in zip(units[9:], (8192, 5120, 6144, 9216, 2048, 3072, 7168, 10240), strict=True):
             self.assertIn(f"{size} bytes", q.prompt)
             self.assertEqual((q.unit, q._notation), ("KiB", "denary"))
             self.assertEqual(int(q.answer) * 1024, size)
@@ -26,23 +26,24 @@ class PublicStudy(unittest.TestCase):
             with self.subTest(index=i):
                 width, height, depth = map(int, re.findall(r"\d+", q.prompt))
                 bits = width * height * depth
-                unit = "bits" if i < 20 else "bytes"
+                unit = "bits" if i < 20 or 24 <= i < 28 else "bytes"
                 self.assertEqual((width, bits % 8), (8, 0))
                 self.assertEqual((q.unit, q._notation), (unit, "denary"))
                 self.assertIn(f"pixel data in {unit}. Ignore metadata, padding and compression.", q.prompt)
                 self.assertNotIn("header", q.hint + q.explanation)
                 self.assertIn(f"{bits} bits", q.explanation)
                 self.assertTrue(daily_items.check(q, str(bits if unit == "bits" else bits // 8)))
-        self.assertEqual([int(q.answer) for q in images[16:]], [64, 96, 192, 240, 12, 16, 18, 28])
+        self.assertEqual([int(q.answer) for q in images[16:]],
+                         [64, 96, 192, 240, 12, 16, 18, 28, 80, 112, 256, 288, 20, 42, 22, 36])
 
     def test_twelve_bit_variants_have_the_right_direction_width_and_sign(self):
         # Read the printed operands independently of the generators.
         for skill, values in (
-            (1, [273, 516, 1056, 2060]),
-            (2, [0xC25, 0x09D, 0x4E0, 0xA6F]),
-            (3, [307, 452, 806, 920, 207, 460, 809, 700]),
-            (5, [-72, -136, -144, -260]),
-            (6, [36, 288, 520, 1025, -11, -15, -42, -132]),
+            (1, [273, 516, 1056, 2060, 321, 640, 1032, 2050]),
+            (2, [0xC25, 0x09D, 0x4E0, 0xA6F, 0x0F2, 0xB04, 0x71C, 0xD58]),
+            (3, [307, 452, 806, 920, 207, 460, 809, 700, 608, 194, 750, 336, 405, 890, 601, 530]),
+            (5, [-72, -136, -144, -260, -32, -65, -192, -513]),
+            (6, [36, 288, 520, 1025, -11, -15, -42, -132, 80, 264, 576, 1040, -8, -25, -64, -129]),
         ):
             rows = site._examples(site.TOPICS[skill // 4][0], skill % 4)[16:]
             for index, (q, n) in enumerate(zip(rows, values, strict=True), start=16):
@@ -59,7 +60,7 @@ class PublicStudy(unittest.TestCase):
                         with self.assertRaises(ValueError):
                             daily_items.check(q, q.answer[-2:])
                         continue
-                    if skill == 3 and index >= 20:
+                    if skill == 3 and (20 <= index < 24 or index >= 28):
                         self.assertIn("8421 binary coded decimal (BCD)", q.prompt)
                         self.assertIn(f"denary {n} in 12 bits", q.prompt)
                         self.assertIn("0", str(n))
@@ -137,7 +138,7 @@ class PublicStudy(unittest.TestCase):
             self.assertEqual(set(data), {"topics"})
             self.assertEqual([len(t["cards"]) for t in data["topics"]], [4, 4, 3, 5, 4, 4])
             counts = [len(s["items"]) for t in data["topics"] for s in t["skills"]]
-            self.assertEqual(counts, [13, 20, 20, 24, 16, 20, 24, 16] + [16] * 6 + [24, 16, 9] + [16] * 7)
+            self.assertEqual(counts, [17, 24, 24, 32, 16, 24, 32, 16] + [16] * 6 + [32, 16, 9] + [16] * 7)
             for topic in data["topics"]:
                 self.assertEqual(set(topic), {"name", "skills", "cards"})
                 self.assertEqual(len(topic["skills"]), 4)
