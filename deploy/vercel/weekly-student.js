@@ -43,7 +43,7 @@ window.WeeklyStudent=(()=>{
       (priority(a)===0?(a.due||'9999').localeCompare(b.due||'9999'):0)||W.byWeek(a,b))[0];
   }
   // This footer belongs to the homework card, not the daily goal count.
-  function today(host,open){
+  function today(host,open,onCandidate){
     if(!cloud?.weekly)return;
     const api=cloud.weekly(course());
     if(!api.agenda)return;
@@ -57,8 +57,9 @@ window.WeeklyStudent=(()=>{
       catch{/* The Week 1 controls remain usable during a connection issue. */}
       if(!row.isConnected||token!==request)return;
       row.replaceChildren();row.hidden=data?.count===0;
-      if(row.hidden)return;
+      if(row.hidden){onCandidate?.(null);return;}
       if(!data){
+        onCandidate?.(null);
         action(row,'Check weekly assignments →',()=>open());
         return;
       }
@@ -81,6 +82,13 @@ window.WeeklyStudent=(()=>{
       add(body,'span','',label);
       add(lead,'span','wk-next-arrow','›').setAttribute('aria-hidden','true');
       action(row,'All weeks',()=>open()).className='wk-next-all';
+      // Open weekly work joins the Today planner as homework (the
+      // row below the main card stays as the full entry).
+      const pendingWork=check||(s.status&&s.open&&(!s.status.version||s.status.draft));
+      onCandidate?.(pendingWork?
+        {kind:'homework',id:'weekly-'+(check?check.id||check.title:W.key(s)),
+          title:name,cta:check?'Open check':'Continue homework',
+          open:()=>check?open(null,check):open(W.key(s))}:null);
       if(data.pending===null)add(row,'span','wk-next-warn','Checks unavailable. Open All weeks to retry.');
     }
     update();

@@ -113,3 +113,23 @@ test('drilldown displayOf maps five states to three colours',()=>{
   assert.equal(map.displayOf('completed').key,'learning');
   assert.equal(map.displayOf('unseen').key,'unseen');
 });
+
+test('school A2 sections light from attempts overview, capped at completed',()=>{
+  const map=load();
+  const filter={chapters:{'13':{sections:[{code:'13.1',name:'Data types'},{code:'13.3',name:'Floating point'}]}},
+    groups:[{gid:'9618_s21_31_q1',section:'13.3',sources:[{id:'9618_s21_31_q1'},{id:'9618_s21_32_q1'}]},
+            {gid:'9618_s21_31_q2',section:'13.1',sources:[{id:'9618_s21_31_q2'}]}]};
+  const attempts={questions:[
+    {question_id:'9618_s21_32_q1',count:2,graded:{score:9,max_marks:10}},
+    {question_id:'9618_w22_11_q1',count:1,graded:{score:10,max_marks:10}},
+    {question_id:'9618_s21_31_q2',count:0,graded:null}]};
+  const model=map.buildSchool({topics:[]},filter,null,attempts);
+  const byId=Object.fromEntries(model.nodes.map(n=>[n.id,n]));
+  assert.equal(byId['a2-13.3'].state,'completed'); // never independent/delayed
+  assert.match(byId['a2-13.3'].evidence[0].label,/latest mark 9\/10/);
+  assert.equal(byId['a2-13.3'].note,undefined);
+  assert.equal(byId['a2-13.1'].state,'unseen');
+  assert.match(byId['a2-13.1'].note,/no attempts yet/);
+  // Without the overview the sections stay unseen (fetch failure path).
+  assert.equal(map.buildSchool({topics:[]},filter).nodes[0].state,'unseen');
+});

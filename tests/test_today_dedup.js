@@ -65,3 +65,23 @@ test('render shows Up next with reasons, not After that',()=>{
   assert.doesNotMatch(text(card),/After that/);
   assert.equal(text(card).match(/Daily three/g).length,2); // title + CTA only
 });
+
+test('parity: school verification carries lag, guest homework joins planner',()=>{
+  const planner=readFileSync(path.join(__dirname,'../student_path.py'),'utf8');
+  // Server supplies lag_days for due spaced checks and delayed transfer.
+  assert.match(planner,/self\.items\[-1\]\["lag_days"\]=elapsed/);
+  assert.match(planner,/\["lag_days"\]=\(self\.today-day\)\.days/);
+  // School candidate wires lagDays and omits reason so the shared
+  // delayed-check copy shows, matching the guest surface.
+  assert.match(school,/lagDays:Number\.isInteger\(q\.lag_days\)\?q\.lag_days:undefined/);
+  assert.match(school,/reason:q\.lag_days>=1\?undefined:/);
+  // Guest homework reports candidates into the planner by source and
+  // the main card re-plans in place; no null refreshPlan stub remains.
+  assert.doesNotMatch(guest,/const refreshPlan=null/);
+  assert.match(guest,/refreshPlan\?\.\('week1',summary&&\(!summary\.version\|\|summary\.editing\)/);
+  assert.match(guest,/kind:'homework',id:'g11-week1'/);
+  assert.match(guest,/c=>refreshPlan\?\.\('weekly',c\)/);
+  const weekly=readFileSync(path.join(__dirname,'../deploy/vercel/weekly-student.js'),'utf8');
+  assert.match(weekly,/function today\(host,open,onCandidate\)/);
+  assert.match(weekly,/kind:'homework',id:'weekly-'/);
+});

@@ -102,8 +102,10 @@ window.TodayTask=(()=>{
   // privacy review enables collection.
   const METRIC_TASK={homework:'homework',followup:'correction',
     verification:'delayed_check',daily:'daily',cards:'flashcards',explore:'other'};
-  function render(host,result,onOpen){
-    window.CSMetrics?.todayView();
+  function render(host,result,onOpen,options={}){
+    // A re-plan of the same Today view (async homework arriving) is
+    // not a new view for metrics.
+    if(!options.skipViewMetric)window.CSMetrics?.todayView();
     const doc=host.ownerDocument;
     const add=(p,tag,cls='',txt)=>{const n=doc.createElement(tag);n.className=cls;
       if(txt!=null)n.textContent=txt;p.append(n);return n;};
