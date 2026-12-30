@@ -2979,7 +2979,7 @@
       const done=run.results.length===run.ids.length;
       const score=done?run.results.filter(Boolean).length+' of '+run.ids.length+' correct':
         run.results.length+' of '+run.ids.length+' answered';
-      const note=add(host,'p','sub',action?date+' · '+score+'. This round closed at midnight.':'Daily results · '+date);
+      const note=add(host,'p','round-closed',action?date+' · '+score+'. This round closed at midnight.':'Daily results · '+date);
       note.setAttribute('role','status');
       if(!action){host.prepend(note);return;}
       const nav=host.querySelector('form,.daily-nav')||action;

@@ -70,7 +70,7 @@ test('a delayed Continue cannot assign or save an uncheckable next question',()=
     f.action().onclick(); // the suspended tab has not fired its timer yet
     f.restore();
     assert.equal(f.app.querySelector('article'),question);
-    assert.match(f.app.querySelector('.sub').textContent,/31 Dec · 1 of 3 answered/);
+    assert.match(f.app.querySelector('.round-closed').textContent,/31 Dec · 1 of 3 answered/);
     assert.equal(JSON.stringify(f.run),before);
     assert.equal(f.writes(),0);
     assert.equal(f.window.left,undefined);
@@ -87,7 +87,7 @@ test('midnight preserves the actual checked score for short and full rounds',()=
     assert.equal(f.timer().ms,1000);
     f.midnight();f.timer().fn();f.restore();
     assert.equal(f.timer(),null);
-    assert.match(f.app.querySelector('.sub').textContent,new RegExp('31 Dec · '+(size-1)+' of '+size+' correct'));
+    assert.match(f.app.querySelector('.round-closed').textContent,new RegExp('31 Dec · '+(size-1)+' of '+size+' correct'));
     assert.equal(f.app.all().filter(n=>n.role==='status').length,1);
     assert.equal(f.writes(),0);
     assert.equal(f.action().textContent,'Back to today');

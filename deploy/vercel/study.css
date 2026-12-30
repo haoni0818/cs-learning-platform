@@ -95,6 +95,8 @@ details p{color:var(--muted)}
 .daily-nav{display:flex;align-items:center;gap:clamp(10px,3vw,20px)}
 .daily-nav .exit{flex:none;min-height:48px;padding:0 6px;font-weight:650}
 .daily-nav .primary{flex:1;min-width:0;padding-inline:10px}
+.lesson .round-closed{margin:0 0 14px;padding:10px 12px;border-radius:10px;font-size:14px;line-height:1.45;
+  color:#334f60;background:#edf4f8;text-align:left;font-weight:550}
 .daily-history .daily-key{font-weight:650}
 .daily-history h2:focus{outline:none}
 .lesson .question[hidden]{display:none}
