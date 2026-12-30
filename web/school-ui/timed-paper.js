@@ -109,7 +109,11 @@ window.TimedPaper=(()=>{
         button(wrap,'tp-primary','Retry',()=>home(id),'refresh');
       }
     }
-    function picker(wrap,{papers,recent}){
+    function picker(wrap,data){
+      const papers=(Array.isArray(data?.papers)?data.papers:[])
+        .filter(x=>x&&typeof x==='object'&&typeof x.paper_id==='string');
+      const recent=(Array.isArray(data?.recent)?data.recent:[])
+        .filter(x=>x&&typeof x==='object');
       const card=box(wrap,'tp-card'),hero=box(card,'tp-hero');
       const copy=box(hero,'');
       add(copy,'span','tp-caption','Computer Science · 9618');
@@ -172,12 +176,26 @@ window.TimedPaper=(()=>{
       }
     }
     function accept(data){
-      model=data;
-      deadline=Date.now()+Math.max(0,data.remaining_seconds)*1000;
+      const raw=Array.isArray(data?.items)?data.items:[];
+      // A malformed entry would shift every later position; refuse the
+      // paper instead of silently renumbering questions.
+      const items=raw.some(x=>!x||typeof x!=='object')?[]:
+        raw.map(x=>({...x,answer:typeof x.answer==='string'?x.answer:'',flagged:!!x.flagged}));
+      model={...data,items};
+      deadline=Date.now()+Math.max(0,Number.isFinite(data?.remaining_seconds)?data.remaining_seconds:0)*1000;
     }
-    function show(data,pos=data.position){
-      release();if(model!==data)accept(data);el.replaceChildren();el.dataset.view='paper';
-      index=Math.min(data.items.length-1,Math.max(0,pos||0));
+    function show(data,pos=data?.position){
+      release();accept(data);el.replaceChildren();el.dataset.view='paper';
+      data=model;
+      if(!data.items.length){
+        model=null;
+        const head=box(el,'tp-head');
+        button(head,'tp-quiet tp-control','Back',()=>reset(true),'arrow-left');
+        add(head,'span','tp-name','Timed practice');
+        add(box(el,'tp-home'),'p','tp-muted','This paper has no questions. Choose another paper.');
+        return;
+      }
+      index=Math.min(data.items.length-1,Math.max(0,Number.isFinite(pos)?Math.trunc(pos):0));
       const item=data.items[index],viewing=!active();
       flagged=item.flagged;verify=false;changedAt=0;
       const head=box(el,'tp-head');
@@ -240,6 +258,9 @@ window.TimedPaper=(()=>{
       h.focus({preventScroll:true});
     }
     async function question(item,host,tools){
+      if(typeof item?.question_id!=='string'||!item.question_id){
+        host.replaceChildren();add(host,'p','tp-reading','This question is unavailable.');return;
+      }
       const run=page,id=encodeURIComponent(item.question_id);
       const sample=item.question_id.startsWith('demo-');
       add(host,'p','tp-reading','Loading question…');
@@ -283,6 +304,7 @@ window.TimedPaper=(()=>{
           expand.setAttribute('aria-pressed',String(on));
           expand.firstChild.className='ti ti-'+(on?'minimize':'maximize');
         });
+        expand.setAttribute('aria-pressed','false');
       }catch{
         if(!live()||run!==page)return;
         if(scanURL)URL.revokeObjectURL(scanURL);scanURL=null;
@@ -348,8 +370,14 @@ window.TimedPaper=(()=>{
       }
       if(!live())return;
       const draft={answer:field.value,flagged};
-      const remote=latest.items[index];
-      const conflict=dirty()&&(remote.answer!==draft.answer||remote.flagged!==draft.flagged);
+      const remote=Array.isArray(latest?.items)?latest.items[index]:undefined;
+      if(!remote||typeof remote!=='object'){
+        // Keep verify set so the countdown cannot loop, but always offer
+        // a way back instead of leaving the paper read-only forever.
+        fail('Could not check the saved version. Your text is still here.',()=>screenCheck());
+        return;
+      }
+      const conflict=dirty()&&((typeof remote.answer==='string'?remote.answer:'')!==draft.answer||!!remote.flagged!==draft.flagged);
       if(latest.status==='active'&&model.revision===latest.revision){
         accept(latest);verify=false;warning.replaceChildren();
         controls();edit();return;
@@ -422,7 +450,7 @@ window.TimedPaper=(()=>{
         'This attempt is closed. Copy any text you need before viewing the saved paper.');
       for(const [name,value] of [['Your draft',draft],['Saved on the server',remote]]){
         const label=add(pane,'label','tp-version',name+(value.flagged?' · Flagged':''));
-        const area=add(label,'textarea');area.readOnly=true;area.value=value.answer;area.placeholder='No answer';
+        const area=add(label,'textarea');area.readOnly=true;area.value=typeof value.answer==='string'?value.answer:'';area.placeholder='No answer';
       }
       const actions=box(pane,'tp-row');
       if(retry)button(actions,'tp-quiet','Save my version',()=>{

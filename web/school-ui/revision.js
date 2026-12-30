@@ -94,9 +94,11 @@ window.Revision=(()=>{
         node(b,'span',meta.label);node(b,'strong',en(meta.topic));icon(b,'arrow-up-right');
       }
     }
-    input.oninput=populate;
+    input.oninput=e=>{if(!e?.isComposing)populate();};
+    input.addEventListener('compositionend',populate);
     dialog.onkeydown=ev=>{
-      if (ev.key==='Enter' && !ev.isComposing && ev.target===input){ev.preventDefault();list.firstElementChild?.click();}
+      if(ev.isComposing)return;
+      if (ev.key==='Enter' && ev.target===input){ev.preventDefault();list.firstElementChild?.click();}
       if(!['ArrowDown','ArrowUp'].includes(ev.key))return;
       ev.preventDefault();
       const all=[input,...list.children],at=all.indexOf(ev.target);

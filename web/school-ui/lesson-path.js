@@ -20,7 +20,10 @@ window.LessonPath=(()=>{
     art.src=correction?'/ui/trek.svg':'/ui/cards.svg';
     const text=add(front,'div','lp-content');
     const tag=add(text,'div','lp-tag');
-    const round=!correction&&item.warmup;
+    const round=!correction&&item.warmup&&typeof item.warmup==='object'?{
+      goal:Math.min(10,Math.max(1,Math.trunc(item.warmup.goal)||1)),
+      done:0}:null;
+    if(round)round.done=Math.min(round.goal,Math.max(0,Math.trunc(item.warmup.done)||0));
     if(round){
       el.dataset.bounded='true';
       const remaining=round.goal-round.done;
@@ -49,9 +52,9 @@ window.LessonPath=(()=>{
     add(text,'h2','',item.title);
     const step=add(text,'p','lp-next');
     if(correction){
-      add(step,'strong','',item.pending+' to correct');
+      add(step,'strong','',(Number.isInteger(item.pending)&&item.pending>0?item.pending:0)+' to correct');
     }else{
-      add(step,'span','','Round '+(item.stage+1)+'');
+      add(step,'span','','Round '+((Number.isInteger(item.stage)&&item.stage>=0?item.stage:0)+1)+'');
       if(item.label!==item.title)add(step,'strong','',item.label);
     }
     const tip=correction?'Use your hint to finish this question.':
@@ -63,8 +66,13 @@ window.LessonPath=(()=>{
   function hero(p,j,play,overview,review,open,chapter=1){
     const network=chapter===2,last=network?10:7,limit=network?36:30;
     const el=add(p,'article','lp-hero');
-    el.id='sp-hero';el.dataset.kind='lesson';el.dataset.unit=j.unit;el.dataset.chapter=chapter;
-    const total=j.progress.reduce((a,b)=>a+b,0);
+    el.id='sp-hero';el.dataset.kind='lesson';el.dataset.unit=Number.isInteger(j.unit)?j.unit:1;el.dataset.chapter=chapter;
+    j=j&&typeof j==='object'?j:{};
+    const progress=(Array.isArray(j.progress)?j.progress:[]).slice(0,last);
+    const total=progress.reduce((a,b,i)=>{
+      const cap=network?(i===9?9:3):(i===6?6:4);
+      return a+(Number.isFinite(b)?Math.min(cap,Math.max(0,b)):0);
+    },0);
     if(review)reviewCard(el,review,open);
     else{
       const front=add(el,'div','lp-front');
@@ -76,7 +84,7 @@ window.LessonPath=(()=>{
       const final=j.unit===last;
       add(text,'h2','',network?j.title:j.topic);
       const step=add(text,'p','lp-next');
-      add(step,'span','','Question '+(j.step+1)+'');
+      add(step,'span','','Question '+((Number.isInteger(j.step)&&j.step>=0?j.step:0)+1)+'');
       add(step,'strong','',j.skill);
       const reason=j.completed_today&&!j.resumed?j.completed_today+(j.completed_today===1?' set finished today.':' sets finished today.')+' Keep going when ready.':
         final&&!j.resumed?'One question per topic.':
@@ -96,8 +104,10 @@ window.LessonPath=(()=>{
     const caption=add(heading,'span','',total+' / '+limit);icon(caption,'chevron-right');
     const track=add(route,'span','lp-track');
     track.setAttribute('aria-hidden','true');
-    j.progress.forEach((n,i)=>{
-      const max=network?(i===9?9:3):(i===6?6:4), state=n===max?'done':i===j.unit-1?'now':n?'partial':'later';
+    progress.forEach((raw,i)=>{
+      const max=network?(i===9?9:3):(i===6?6:4);
+      const n=Math.min(max,Math.max(0,Number.isFinite(raw)?raw:0));
+      const state=n===max?'done':i===j.unit-1?'now':n?'partial':'later';
       const tray=add(track,'span','lp-station');
       tray.dataset.state=state;
       const point=add(tray,'span','lp-point');
@@ -113,8 +123,9 @@ window.LessonPath=(()=>{
     const mark=add(b,'span','lp-mix-icon');icon(mark,today?.finished?'check':'bolt');
     const copy=add(b,'span','lp-mix-label');
     add(copy,'strong','','Daily three');
+    const done=Math.min(3,Math.max(0,Math.trunc(today?.completed)||0));
     add(copy,'small','',today?.finished?'Done · See solutions':
-        today?.completed||today?.tries?'Continue · '+today.completed+' / 3':'New topics daily');
+        done||today?.tries?'Continue · '+done+' / 3':'New topics daily');
     icon(b,'chevron-right');
   }
   return {hero,mixed};
