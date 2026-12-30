@@ -38,6 +38,18 @@ function openToday(window,state,course,day){
   return round;
 }
 
+test('a correction cannot move the date of an overdue independent week check',()=>{
+  const w=fixture(),e=w.ReviewSets,t=w.RecapG11.find(row=>row.id==='stack');
+  const state=history(e,t,[[0,false],[1,true],[2,true]]);
+  const round=openToday(w,state,'g11',10);
+  assert.equal(round.items[0].index,0);
+  assert(e.record(state,round.items,[result(round.items[0],false,true)],10,save));
+  const row=e.clean(state).stack;
+  assert.deepEqual(plain(row.wins),[1,2]);
+  assert.equal(row.day,2);
+  assert.equal(e.status(row,10),'Week check');
+});
+
 for(const [course,id,miss] of [['g11','stack',0],['g12','gates',4]]){
   test(course+' three other wins never hide an unresolved question',()=>{
     const w=fixture(),e=w.ReviewSets;
@@ -94,9 +106,13 @@ test('G12 repeated misses go to the back, and the next day opens the remaining e
   assert.deepEqual(pending(),[4]);
   const three=openToday(w,state,'g12',7);
   assert.equal(three.items[0].index,4);
+  // Even a caller reporting a first-pass success cannot turn this open
+  // question into a new independent win.
   assert(three.finish([result(three.items[0])]));
   assert.deepEqual(pending(),[]);
-  assert.equal(e.status(e.clean(state)[t.id],7),'Check tomorrow');
+  assert.equal(e.status(e.clean(state)[t.id],7),'Corrected');
+  assert.equal(e.clean(state)[t.id].step,0);
+  assert.equal(e.clean(state)[t.id].wins,undefined);
 });
 
 test('three topics at a time, oldest misses first, with no same-day automatic repeat',()=>{

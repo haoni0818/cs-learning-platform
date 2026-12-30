@@ -58,15 +58,23 @@ window.ReviewSets=(()=>{
       const r=results[pos],topic=all().find(t=>t.id===q.id);
       if(!topic||!r||q.id!==r.id||q.index!==r.index||!Number.isInteger(r.index)||
         !topic.items[r.index]||typeof r.first!=='boolean'||typeof r.correct!=='boolean'||(r.first&&!r.correct))return false;
-      const prev=next[r.id],result=r.first?'first':r.correct?'corrected':'retry';
+      const prev=next[r.id];
+      // A correction can close an older gap after a different question earned
+      // a first try. Keep those wins and the date of the last independent
+      // answer. Replaying a known answer must not postpone a week check.
+      if(q.replay&&r.correct&&prev?.result==='first'&&prev.pending?.includes(r.index)){
+        prev.pending=prev.pending.filter(i=>i!==r.index);
+        continue;
+      }
+      const first=r.first&&!q.replay,result=first?'first':r.correct?'corrected':'retry';
       const progress=prev&&prev.day<=day?prev.step:0;
-      const step=!r.first?0:progress&&prev.day<day&&prev.index!==r.index?2:Math.max(1,progress);
-      next[r.id]={index:r.index,day,result,step,missed:!r.first||!!prev?.missed};
-      if(r.first){
+      const step=!first?0:progress&&prev.day<day&&prev.index!==r.index?2:Math.max(1,progress);
+      next[r.id]={index:r.index,day,result,step,missed:!first||!!prev?.missed};
+      if(first){
         const wins=prev?.result==='first'&&prev.day<=day?prev.wins||[prev.index]:[];
         next[r.id].wins=[...wins.filter(i=>i!==r.index),r.index].slice(-3);
       }
-      if(!r.first)next[r.id].lastMiss=r.index;
+      if(!first)next[r.id].lastMiss=r.index;
       else if(prev?.lastMiss!==undefined)next[r.id].lastMiss=prev.lastMiss;
       if(next[r.id].missed){
         const pending=new Set(prev?.pending);
@@ -144,7 +152,7 @@ window.ReviewSets=(()=>{
     }
     if(items.some(t=>mastered(after[t.id])))return 'Three different questions correct on the first try. Mastered topics leave suggestions.';
     const twice=items.filter(t=>after[t.id]?.step===2&&before[t.id]?.step===1);
-    const kept=items.filter(t=>after[t.id]?.step===2&&before[t.id]?.step===2&&before[t.id].day+7<=day);
+    const kept=items.filter(t=>!t.replay&&after[t.id]?.step===2&&before[t.id]?.step===2&&before[t.id].day+7<=day);
     if(kept.length)return kept.length===1?'Correct a week later · '+kept[0].topic:
       'Correct a week later in '+kept.length+' topics.';
     if(twice.length)return twice.length===1?'First try on two days · '+twice[0].topic:
@@ -160,7 +168,10 @@ window.ReviewSets=(()=>{
       // day, start with the oldest outstanding question, even in a new tab.
       const retry=row&&(row.day<day||row.result!=='retry')?row.pending?.[0]:undefined;
       const index=retry??(row?(row.index+1)%items.length:start??0);
-      return {...items[index],choices:items[index].choices.slice(),topic:name,id,index};
+      // Rotation can also land on an outstanding item. Only that exact
+      // question has already shown its answer and still needs correction.
+      const replay=row?.pending?.includes(index)===true;
+      return {...items[index],choices:items[index].choices.slice(),topic:name,id,index,replay};
     });
   }
   function misses(state){
