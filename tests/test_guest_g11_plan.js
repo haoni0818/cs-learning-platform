@@ -84,3 +84,59 @@ test('AS 5–12 each add complete original rounds and flashcards with unambiguou
   assert.equal(prompts.size,384);
   assert.equal(fronts.size,128);
 });
+
+test('Chapter 10 traces explain the actual removal and both distractors in the displayed order',()=>{
+  const {G11Extension:bank}=load('g11-theory','g11-algorithms','g11-extension');
+  const {GuestNetworks:net}=load('networks');
+  const topic=bank[5].topics[2];
+  assert.equal(topic.name,'Stack and queue operations');
+  // Each letter inserts an item. A minus sign pops or dequeues one item.
+  // The selected output, including a removal before the final insertion,
+  // is determined by the trace rather than by the author's answer field.
+  const traces=[
+    ['queue','ABC-','removed',{B:/second dequeue/,C:/rear/}],
+    ['stack','ABC--','top',{B:/second/,C:/first item popped/}],
+    ['queue','AB-C','removed',{B:/behind A/,C:/not joined/}],
+    ['stack','AB--','removed',{B:/first pop/,C:/never pushed/}],
+    ['stack','ABC-','top',{A:/below B/,C:/removed/}],
+    ['queue','ABC-','front',{A:/already left/,C:/rear behind B/}],
+    ['queue','AB-C-','removed',{A:/left before C/,C:/joined after B/}],
+    ['stack','AB-C','removed',{A:/below B/,C:/after the pop/}],
+    ['stack','ABC-','removed',{A:/bottom/,B:/underneath C/}],
+    ['queue','ABC--','front',{A:/first dequeue/,B:/second dequeue/}],
+    ['stack','AB-C','top',{A:/before C/,B:/popped before C/}],
+    ['queue','AB-C','rear',{A:/left before C/,B:/front/}]
+  ];
+  const questions=topic.skills.flatMap(s=>s.items);
+  assert.equal(questions.length,traces.length);
+  assert.equal(questions.map(q=>q.options.join('')).join(' '),'CAB CAB ABC ACB ABC ACB BAC ABC ACB BAC ABC ABC');
+  for(const [i,[kind,steps,ask,reasons]] of traces.entries()){
+    const q=questions[i],data=[];
+    let removed;
+    for(const action of steps){
+      if(action==='-')removed=kind==='queue'?data.shift():data.pop();
+      else data.push(action);
+    }
+    const expected=ask==='removed'?removed:ask==='front'?data[0]:data.at(-1);
+    assert.equal(q.answer,expected,q.prompt);
+    assert.equal(q.options[q.key],expected);
+    assert.equal(q.tips[q.key],null);
+    assert.match(q.explanation,new RegExp('\\b'+expected+'\\b'));
+    const foreign=kind==='queue'?/stack|pop|push|LIFO/i:/queue|FIFO|rear|front/i;
+    assert.doesNotMatch([q.hint,q.explanation,...q.tips].join(' '),foreign,q.prompt);
+    for(const option of q.options){
+      const rendered={};
+      net.explain({classList:{add(){}}},q,option,option===expected,false,{
+        add:(_,tag,cls,text)=>rendered[cls.split(' ')[0]]={text},
+        terms:(el,text)=>{el.text=text;}
+      });
+      assert.equal(rendered['network-why'].text,q.explanation);
+      if(option===expected)assert.equal(rendered['network-tip'],undefined);
+      else{
+        const reason=rendered['network-tip'].text;
+        assert.ok(reason.startsWith(option+' '),q.prompt+' / '+option);
+        assert.match(reason,reasons[option],q.prompt+' / '+option);
+      }
+    }
+  }
+});

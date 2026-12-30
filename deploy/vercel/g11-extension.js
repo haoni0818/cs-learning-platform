@@ -6,7 +6,7 @@ window.G11Extension=(()=>{
   const titles=['System software','Security, privacy and data integrity','Ethics and ownership','Databases',
     'Algorithm design and problem-solving','Data types and structures','Programming','Software development'];
   const words=v=>typeof v==='string'&&v.trim();
-  function make({name,concepts,extra,groupSkills=false},n){
+  function make({name,concepts,extra,feedback,groupSkills=false},n){
     if(!words(name)||concepts.length!==3||extra.length!==2||!extra.every(words)||
        concepts.some(row=>![7,8].includes(row.length)||!row.every(words)||new Set(row.slice(3,7)).size!==4)||
        new Set(concepts.map(row=>row[0])).size!==3)throw Error('Invalid topic '+name);
@@ -21,8 +21,16 @@ window.G11Extension=(()=>{
         if(seed%2)order.reverse();
         order.push(...order.splice(0,(seed>>>3)%3));
         const options=order.map(i=>concepts[i][0]);
-        return {prompt,format:'choice',answer,hint,explanation,unit:'',key:order.indexOf(index),options,
-          tips:order.map(i=>i===index?null:concepts[i][1])};
+        // For traces, a label can play a different role in every question.
+        // Keep the feedback tied to that trace even after shuffling options.
+        const guide=feedback?.[answer]?.[v];
+        if(feedback&&(!words(guide?.hint)||!words(guide?.explanation)||
+            options.some(option=>option!==answer&&!words(guide.tips?.[option])))){
+          throw Error('Missing practice feedback for '+name+' '+answer+' '+v);
+        }
+        return {prompt,format:'choice',answer,hint:guide?.hint??hint,explanation:guide?.explanation??explanation,
+          unit:'',key:order.indexOf(index),options,
+          tips:order.map(i=>i===index?null:guide?guide.tips[concepts[i][0]]:concepts[i][1])};
       })
     }));
     return {name,cards,skills};
