@@ -1,7 +1,7 @@
 /* Presentation-only workspace controls. Backend remains authoritative for assessment and access. */
 let activeWorkspace=null, practiceView=null, workspaceRole=null, savedPane=null, savedQuestion=null;
 const scrollBehavior=()=>matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth';
-const normSearch=s=>String(s??'').normalize('NFKC').toLowerCase().replace(/\s+/g,' ').trim();
+const normSearch=s=>String(s??'').normalize('NFKC').toLowerCase().replace(/[\u2018\u2019\u02bc]/g,"'").replace(/[\u201c\u201d]/g,'"').replace(/[\u2010-\u2015]/g,'-').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim();
 const teacherReviewDrafts=new Map();let reviewStatusFilter="all",reviewSearchFilter="";
 function resetWorkspace(role){if(workspaceRole!==role){savedPane=null;savedQuestion=null;teacherReviewDrafts.clear();reviewStatusFilter="all";reviewSearchFilter="";}workspaceRole=role;activeWorkspace=null;practiceView=null;}
 function mountWorkspace(role,defs){

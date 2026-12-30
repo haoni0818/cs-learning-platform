@@ -151,7 +151,7 @@ window.ExamBadges=(()=>{
       const circle=add(step,'b');
       if(earned)icon(circle,'check');else circle.textContent=empty?'–':String(i+1);
       add(step,'span','',item);
-      step.setAttribute('aria-label',item+', '+(earned?'Earned':empty?'More questions needed':'Not yet'));
+      step.setAttribute('role','img');step.setAttribute('aria-label',item+', '+(earned?'Earned':empty?'More questions needed':'Not yet'));
     });
     add(left,'p','eb-message',message(t));
     if(t.target){

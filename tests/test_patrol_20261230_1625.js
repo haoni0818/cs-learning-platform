@@ -80,7 +80,7 @@ test('answer boxes opt out of spellcheck/autocapitalise/autocorrect', () => {
 test('coarse-pointer inputs reach 16px so iOS does not zoom on focus', () => {
   const cases = [
     ['../web/school-ui/workspace.css', /@media\(pointer:coarse\)\{#answer\{font-size:16px\}\}/],
-    ['../web/school-ui/insights.css', /@media\(pointer:coarse\)\{\.ix-select\{font-size:16px\}\}/],
+    ['../web/school-ui/insights.css', /@media\(pointer:coarse\)\{\.ix \.ix-select,\.ix-assignment \.ix-picker select,\.ix \.ix-picker-mobile\{font-size:16px\}\}/],
     ['../deploy/vercel/past-papers.css', /@media\(pointer:coarse\)\{\.past-pin input/],
     ['../deploy/vercel/p3-round.css', /@media\(pointer:coarse\)\{\.p3-round select,\.p3-round input\{font-size:16px\}\}/],
     ['../deploy/vercel/g12-homework.css', /@media\(pointer:coarse\)\{\.library textarea,\.library-lines\{font-size:16px\}\}/],
