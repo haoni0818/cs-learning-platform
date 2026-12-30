@@ -26,9 +26,12 @@ const item=(id,i)=>topics[Math.floor(id/4)].skills[id%4].items[i];
 const plain=value=>JSON.parse(JSON.stringify(value));
 const traces=[232,233,234];
 const bcdCount=topics[0].skills[3].items.length,traceCount=net.variantCount(traces[0]);
+const unitCount=topics[0].skills[0].items.length,bitmapCount=topics[3].skills[2].items.length;
 
 test('a solution just shown in a Quick check cannot supply the next practice win when a fresh variant exists',()=>{
-  const d=bcdCount===24?20817:20844,id=8,n=topics[2].skills[0].items.length;
+  // Each append-only release changes the deterministic shuffle. Use an
+  // actual same-day collision from each installed question bank.
+  const d=unitCount===13?20917:bcdCount===24?20817:20844,id=8,n=topics[2].skills[0].items.length;
   const state={sessions:{},days:[d],tries:{},guide:'skip',passed:{},cards:{},recent:{}};
   for(const t of [d-2,d-1]){
     const index=recall.pick(state,id,t,n);
@@ -203,7 +206,10 @@ test('all real chapter prompts map back to the same skill and variant, with no s
     assert.equal(recall.variant(id,traceCount-1),true);
     assert.equal(recall.variant(id,traceCount),false);
   }
-  const totals=[bcdCount===24?398:370,120,84,84,60,60,45,84,42,traceCount===8?81:69,45,54,21,21,21,21,21,27,9,45];
+  assert.ok([9,13].includes(unitCount));
+  assert.equal(bitmapCount,unitCount===13?24:16);
+  if(unitCount===13)assert.equal(bcdCount,24);
+  const totals=[unitCount===13?410:bcdCount===24?398:370,120,84,84,60,60,45,84,42,traceCount===8?81:69,45,54,21,21,21,21,21,27,9,45];
   const keys=new Set();
   for(const [i,total] of totals.entries()){
     const chapter=i+1,bank=build({topics,chapter,day});
@@ -312,6 +318,15 @@ test('normalise full prompts, keep all skill edges, and reserve identical wordin
   assert.ok(picked.every(row=>row.variant===1));
 });
 
+test('a returned G12 skill can reserve a specific rule or a clause question before Daily starts',()=>{
+  const id=89,chapter=net.notesChapter(null,Math.floor(id/4)),state={};
+  const normal=window.PaperFocus.example(state,id,day,net.variantCount(id));
+  const exact=(normal+2)%4;
+  const daily={ids:[68,id,332],pick:id,index:exact};
+  const bank=build({topics,state,day,chapter,daily});
+  const reserved=bank.items.filter(q=>q.skill===id&&bank.exclude.includes(q.key));
+  assert.deepEqual(plain(reserved.map(q=>q.variant)),[exact]);
+});
 test('daily preview, active sessions, teacher recommendations and scheduled checks are reserved without writes',()=>{
   const state={logs:{},tries:{},sessions:{
     practice:{day,ids:[1,2,3],pos:1,item:2,variants:{1:3,2:5,3:4}},
@@ -319,16 +334,16 @@ test('daily preview, active sessions, teacher recommendations and scheduled chec
     old:{day:day-1,ids:[5],item:2}
   },skillWins:{6:[3]},recent:{7:4},skillMisses:{8:[{index:2,corrected:false}],9:[{index:1,corrected:true}]}};
   recall.record(state,10,3,day-8,false);
-  const first=recall.pick(state,0,day,9);
+  const first=recall.pick(state,0,day,unitCount);
   state.logs[day-1]=[0,11,12].map(id=>({id,index:id===0?first:0,correct:true,scheduled:false}));
   state.logs[day]=[{id:13,index:1,correct:false}];
   const before=JSON.stringify(state),daily={ids:[0,14,'follow-up'],pick:0};
   const bank=build({topics,state,day,chapter:1,daily});
   const key=(id,i)=>bank.items.find(row=>row.skill===id&&row.variant===i).key;
-  const teacher=window.PaperFocus.example(state,0,day,9);
+  const teacher=window.PaperFocus.example(state,0,day,unitCount);
   assert.notEqual(teacher,first);
   const expected=[[0,teacher],[1,3],[2,2],[3,4],[10,recall.pick(state,10,day,16)],
-    [13,1],[14,recall.pick(state,14,day,16)]];
+    [13,1],[14,recall.pick(state,14,day,bitmapCount)]];
   assert.deepEqual([...bank.exclude].sort(),expected.map(pair=>key(...pair)).sort());
   for(const entry of [[0,first],[6,3],[7,4],[8,2],[9,1],[10,3],[13,1]])
     assert.ok(bank.seen.includes(key(...entry)));
