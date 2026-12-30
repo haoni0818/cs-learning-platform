@@ -152,6 +152,10 @@ def decide(path,episode_id,decision,actor):
 
 def dashboard(path,roster,now=None):
     from platform_core import db
+    if isinstance(roster,(str,bytes,dict)):raise ValueError('An explicit roster is required')
+    try:roster=list(roster)
+    except TypeError:raise ValueError('An explicit roster is required') from None
+    if any(not isinstance(x,str) or not x for x in roster):raise ValueError('An explicit roster is required')
     now=time.time() if now is None else now
     records=[];summaries=[]
     with db(path) as c:
@@ -167,7 +171,7 @@ def dashboard(path,roster,now=None):
                                     'reply':t['reply'] if t else None,'outcome':_outcome(c,e,now) if e['decision']=='confirmed' else {'status':'strategy_review_required'}})
                 stats=evidence(c,learner,kind,now)
                 if stats:summaries.append({'learner':learner,'type_id':kind,'strategies':stats})
-    records.sort(key=lambda r:(r['started'],r['id']),reverse=True)
+    records.sort(key=lambda r:(r['started'],str(r['id'])),reverse=True)
     return {'episodes':records[:100],'total':len(records),'summaries':summaries,'policy_version':POLICY_VERSION,
             'note':'Local observational prototype; only delivered strategies confirmed before the follow-up submission, first distinct variant 1–7 days later, no extra same-type interventions. No causal inference or automatic global policy changes. Voice is not scored for strategy effectiveness.'}
 

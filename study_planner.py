@@ -37,6 +37,13 @@ CREATE UNIQUE INDEX IF NOT EXISTS one_open_study_step ON study_steps(session_id)
 
 def _deadline_ok(s):return type(s['deadline']) in (int,float) and math.isfinite(s['deadline'])
 
+def _now(now):
+    now=time.time() if now is None else now
+    # NaN/inf would crash the remaining-time math or mint a session whose
+    # deadline never arrives; reject instead of storing it.
+    if type(now) not in (int,float) or not math.isfinite(now):raise ValueError('Invalid current time')
+    return now
+
 def _session(c,learner,active=True):
     clause='AND ended IS NULL' if active else ''
     return c.execute(f'SELECT * FROM study_sessions WHERE learner=? {clause} ORDER BY created DESC,rowid DESC LIMIT 1',(learner,)).fetchone()
@@ -59,7 +66,8 @@ def _rank(t,goal):
     elif state=='not_assessed':kind='coverage'
     else:return None
     order={'balanced':('weak','due','verify','coverage'), 'weaknesses':('weak','verify','due','coverage'),
-           'due_review':('due','weak','verify','coverage'), 'coverage':('coverage','weak','due','verify')}[goal]
+           'due_review':('due','weak','verify','coverage'), 'coverage':('coverage','weak','due','verify')}.get(goal if isinstance(goal,str) else '')
+    if order is None:return None  # corrupt stored goal: recommend nothing
     return order.index(kind),kind
 
 
@@ -182,7 +190,7 @@ def _view(c,learner,now):
 
 def view(path,learner,*,now=None):
     from platform_core import db
-    now=time.time() if now is None else now
+    now=_now(now)
     with db(path) as c:
         c.execute('BEGIN')
         if activity.current(c,learner):raise ValueError('Finish the assigned activity first')
@@ -191,7 +199,7 @@ def view(path,learner,*,now=None):
 
 def start(path,learner,minutes=15,goal='balanced',focus_type=None,*,now=None):
     from platform_core import db
-    now=time.time() if now is None else now
+    now=_now(now)
     if type(minutes) is not int or minutes not in MINUTES or goal not in GOALS or (focus_type is not None and not isinstance(focus_type,str)):
         raise ValueError('Choose a supported study goal and time budget')
     with db(path) as c:
@@ -211,7 +219,7 @@ def start(path,learner,minutes=15,goal='balanced',focus_type=None,*,now=None):
 
 def advance(path,learner,sid,step_id,command='check',*,now=None):
     from platform_core import db
-    now=time.time() if now is None else now
+    now=_now(now)
     if command not in ('check','complete_review','skip','stop'):raise ValueError('Unknown study action')
     with db(path) as c:
         c.execute('BEGIN IMMEDIATE')
@@ -237,6 +245,10 @@ def advance(path,learner,sid,step_id,command='check',*,now=None):
 def class_summary(path,roster):
     """Teacher aggregate only; no answers, conversations or inferred emotions."""
     from platform_core import db
+    if isinstance(roster,(str,bytes,dict)):raise ValueError('An explicit roster is required')
+    try:roster=list(roster)
+    except TypeError:raise ValueError('An explicit roster is required') from None
+    if any(not isinstance(x,str) or not x for x in roster):raise ValueError('An explicit roster is required')
     with db(path) as c:
         c.execute('BEGIN')
         states=Counter();outcomes=Counter();reasons=Counter()

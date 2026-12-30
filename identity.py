@@ -1,7 +1,7 @@
 """Local authenticated pilot identities. One account belongs to one isolated class.
 No external identity provider; no public deployment or real student data yet.
 """
-import hashlib, hmac, re, secrets, time, threading, os
+import hashlib, hmac, math, re, secrets, time, threading, os
 from pathlib import Path
 from platform_core import db, init
 
@@ -59,6 +59,9 @@ class Identity:
         with db(self.path) as c:return tuple(r[0] for r in c.execute("SELECT username FROM accounts WHERE class_id=? AND kind='student' AND enabled=1 ORDER BY username",(class_id,)))
     def login(self,username,password,now=None):
         now=time.time() if now is None else now
+        # A non-finite clock must not clear the failure throttle (NaN) or
+        # mint a session that never expires (inf).
+        if type(now) not in (int,float) or not math.isfinite(now):return None
         if not isinstance(username,str) or not isinstance(password,str) or len(username)>48 or len(password)>256 or not _encodable(username) or not _encodable(password):return None
         # Local prototype only; bounded scrypt and global failed-login throttle.
         with self.guard:
@@ -80,6 +83,7 @@ class Identity:
     def session(self,token,now=None):
         if not isinstance(token,str) or len(token)>128 or not _encodable(token):return None
         now=time.time() if now is None else now
+        if type(now) not in (int,float) or not math.isfinite(now):return None
         with db(self.path) as c:
             row=c.execute('SELECT a.username,a.class_id,a.kind FROM sessions s JOIN accounts a ON a.username=s.username WHERE s.token_hash=? AND s.expires>? AND a.enabled=1',(token_hash(token),now)).fetchone()
         return dict(row) if row else None

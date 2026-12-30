@@ -62,7 +62,10 @@ async function getTicket(call) {
     signal:call.abort.signal,cache:'no-store',
   });
   if (!response.ok) throw Error('Voice ticket unavailable (HTTP '+response.status+').');
-  return response.json();
+  const value = await response.json().catch(() => null);
+  if (value?.protocol !== 'cs.voice.v2' || typeof value.ticket !== 'string' || !value.ticket)
+    throw Error('Voice ticket unavailable. Please try again.');
+  return value;
 }
 
 function finish(call, message) {
@@ -193,7 +196,7 @@ form.addEventListener('submit', async event => {
     };
     socket.onclose = () => finish(call, 'Disconnected without confirmation from the voice service.');
     socket.onerror = () => finish(call, 'Could not connect. Check your network and service capacity.');
-  } catch (err) { finish(call, err.message); }
+  } catch (err) { finish(call, typeof err?.message==='string'&&err.message?err.message:'Call unavailable. Please try again.'); }
 });
 
 stop.addEventListener('click', () => {
@@ -202,7 +205,7 @@ stop.addEventListener('click', () => {
   call.stopping = true;
   call.stream?.getTracks().forEach(track => track.stop());
   if (call.socket?.readyState !== WebSocket.OPEN) return finish(call, 'Call cancelled.');
-  call.socket.send('stop');
+  try { call.socket.send('stop'); } catch { return finish(call, 'Call ended locally.'); }
   stop.disabled = true;
   state.textContent = 'Ending call…';
   clearTimeout(call.timer);

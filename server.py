@@ -26,13 +26,30 @@ def _loads_no_duplicates(data):
         return dict(pairs)
     return json.loads(data,object_pairs_hook=unique)
 
-def _json_safe(value):
-    # Corrupt rows can carry inf/NaN; emit null for those fields instead of
-    # invalid JSON (Infinity/NaN) that breaks the client's whole parse.
+def _json_safe(value,_depth=0):
+    # Corrupt rows can carry inf/NaN, BLOBs, lone surrogates or absurd
+    # nesting; degrade those fields to null/replacement text instead of
+    # invalid JSON or a TypeError/RecursionError that 503s the whole view.
+    if _depth>100:return None
     if isinstance(value,float):return value if math.isfinite(value) else None
-    if isinstance(value,dict):return {k:_json_safe(v) for k,v in value.items()}
-    if isinstance(value,(list,tuple)):return [_json_safe(v) for v in value]
-    return value
+    if isinstance(value,bytes):return None
+    if isinstance(value,str):
+        try:value.encode('utf-8')
+        except UnicodeEncodeError:return value.encode('utf-8','replace').decode('utf-8')
+        return value
+    if isinstance(value,dict):
+        out={}
+        for k,v in value.items():
+            if isinstance(k,str):key=_json_safe(k,_depth+1)
+            elif isinstance(k,bytes):key=k.decode('utf-8','replace')
+            elif isinstance(k,float) and not math.isfinite(k):key='null'
+            elif k is None or isinstance(k,(int,bool,float)):key=k
+            else:key=str(k)
+            out[key]=_json_safe(v,_depth+1)
+        return out
+    if isinstance(value,(list,tuple)):return [_json_safe(v,_depth+1) for v in value]
+    if value is None or isinstance(value,(int,bool)):return value
+    return str(value)
 
 def handler(default_db, port, gateway=None, identity=None):
     if identity is not None and gateway is not None:raise ValueError('External API disabled in authenticated pilot')

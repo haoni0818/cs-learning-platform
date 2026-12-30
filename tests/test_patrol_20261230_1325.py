@@ -93,7 +93,7 @@ class DemoDraftAndTutorTests(unittest.TestCase):
     def test_api_reports_non_json_failures_readably(self):
         js = read("web", "app.js")
         self.assertIn("const v=await r.json().catch(()=>null);", js)
-        self.assertIn("v?.error||'Request failed (HTTP '+r.status+')'", js)
+        self.assertIn("typeof v?.error==='string'&&v.error?v.error:'Request failed (HTTP '+r.status+')'", js)
 
     def test_voice_controls_return_from_back_forward_cache(self):
         js = read("web", "app.js")

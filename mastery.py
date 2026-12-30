@@ -67,9 +67,13 @@ def build_map(topics, types, questions, attempts):
     """Latest teacher-reviewed submission per variant; two recent distinct variant groups.
     Inputs are already scoped to a learner. Unreviewed answers provide no mastery evidence.
     """
-    out=[];by_type={};question_by_id={q['id']:q for q in questions}
+    out=[];by_type={}
+    # Non-text ids (BLOB rows) cannot be map keys or JSON values; such
+    # questions degrade to untagged instead of crashing the whole map.
+    questions=[q for q in questions if isinstance(q,dict) and isinstance(q.get('id'),str)]
+    question_by_id={q['id']:q for q in questions}
     for q in questions:
-        if q['type_id'] is not None:by_type.setdefault(q['type_id'],[]).append(q)
+        if isinstance(q.get('type_id'),str):by_type.setdefault(q['type_id'],[]).append(q)
     evidence={}
     # Corrupt attempts/questions degrade to no evidence instead of crashing
     # the whole map (unknown question, zero/text max_marks, NaN score,
@@ -77,15 +81,16 @@ def build_map(topics, types, questions, attempts):
     def num(v):return type(v) in (int,float) and math.isfinite(v)
     usable=[a for a in attempts if isinstance(a,dict) and num(a.get('created'))]
     for a in sorted(usable,key=lambda a:(a['created'],str(a.get('id'))),reverse=True):
-        q=question_by_id.get(a.get('question_id'))
-        if q is None or q.get('type_id') is None:continue
+        q=question_by_id.get(a.get('question_id')) if isinstance(a.get('question_id'),str) else None
+        if q is None or not isinstance(q.get('type_id'),str) or not isinstance(q.get('variant_id'),str):continue
         if not num(a.get('score')) or not num(q.get('max_marks')) or q['max_marks']<=0:continue
         key=(q['type_id'],q['variant_id'])
         evidence.setdefault(key,{'question_id':q['id'],'variant_id':q['variant_id'],'created':a['created'],'attempt_id':a['id'],'ratio':a['score']/q['max_marks']})
     for t in topics:
+        if not isinstance(t,dict) or not isinstance(t.get('id'),str):continue
         rows=[]
         for k in types:
-            if k['topic_id']!=t['id']:continue
+            if not isinstance(k,dict) or not isinstance(k.get('id'),str) or k.get('topic_id')!=t['id']:continue
             qs=by_type.get(k['id'],[])
             ev=sorted((e for (tid,_),e in evidence.items() if tid==k['id']),key=lambda e:(e['created'],str(e['attempt_id'])),reverse=True)
             last_two=ev[:2]
@@ -94,6 +99,6 @@ def build_map(topics, types, questions, attempts):
             elif any(e['ratio']<.8 for e in last_two):state='needs_practice'
             elif len(last_two)<2:state='more_evidence'
             else:state='target_met'
-            rows.append({'id':k['id'],'title':k['title'],'state':state,'question_count':len(qs),'available_variants':len({q['variant_id'] for q in qs}),'reviewed_variants':len(ev),'recent_evidence':[{'variant_id':e['variant_id'],'question_id':e['question_id'],'ratio':e['ratio']} for e in last_two]})
+            rows.append({'id':k['id'],'title':k['title'],'state':state,'question_count':len(qs),'available_variants':len({q['variant_id'] for q in qs if isinstance(q.get('variant_id'),str)}),'reviewed_variants':len(ev),'recent_evidence':[{'variant_id':e['variant_id'],'question_id':e['question_id'],'ratio':e['ratio']} for e in last_two]})
         out.append({'id':t['id'],'title':t['title'],'total_types':len(rows),'covered_types':sum(r['reviewed_variants']>0 for r in rows),'target_met_types':sum(r['state']=='target_met' for r in rows),'types':rows})
     return out

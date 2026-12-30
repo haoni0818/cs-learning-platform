@@ -41,7 +41,7 @@ test('assign activity cannot be submitted twice after a render failure', () => {
 });
 
 test('pilot login panel shows when the session check fails', () => {
-  assert.match(web('pilot.js'), /\}catch\(e\)\{panel\.hidden=false;notice\(e\.message\);}/);
+  assert.match(web('pilot.js'), /\}catch\(e\)\{panel\.hidden=false;notice\(typeof e\?\.message==='string'&&e\.message\?e\.message:'Sign-in unavailable\.'\);}/);
 });
 
 test('live transcript save can be retried after a failure', async () => {

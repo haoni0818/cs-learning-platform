@@ -66,23 +66,28 @@ def _context(c, learner, attempt_id):
 def history(path,learner,attempt_id):
     with db(path) as c:
         _context(c,learner,attempt_id)
-        return [dict(r) for r in c.execute('SELECT seq,question,reply FROM tutor_turns WHERE attempt_id=? ORDER BY seq',(attempt_id,))]
+        # Most recent 200, like question_history: a corrupt/legacy pile of
+        # turns must not be loaded and shipped whole. Normal threads are
+        # capped at MAX_TURNS, so this only trims damaged data.
+        rows=c.execute('SELECT seq,question,reply FROM tutor_turns WHERE attempt_id=? ORDER BY seq DESC LIMIT 200',(attempt_id,)).fetchall()
+        return [dict(r) for r in reversed(rows)]
 
 def ask(path,learner,attempt_id,message,provider=None):
     if not isinstance(message,str) or not message.strip() or len(message)>2000:raise ValueError('Enter 1–2000 characters')
     # Read scope from the server-side identity, never from the caller's payload.
     with db(path) as c:
         context=_context(c,learner,attempt_id)
-        turns=[dict(r) for r in c.execute('SELECT seq,question,reply FROM tutor_turns WHERE attempt_id=? ORDER BY seq',(attempt_id,))]
-    if len(turns)>=MAX_TURNS:raise ValueError('Demo conversation limit reached')
+        total=c.execute('SELECT COUNT(*) FROM tutor_turns WHERE attempt_id=?',(attempt_id,)).fetchone()[0]
+        turns=[dict(r) for r in reversed(c.execute('SELECT seq,question,reply FROM tutor_turns WHERE attempt_id=? ORDER BY seq DESC LIMIT 6',(attempt_id,)).fetchall())]
+    if total>=MAX_TURNS:raise ValueError('Demo conversation limit reached')
     # Model interface receives only this attempt and its own bounded history. No learner identifier, other records or hidden rubric.
-    reply=(provider or ScriptedTutor()).respond(context,turns[-6:],message.strip())
+    reply=(provider or ScriptedTutor()).respond(context,turns,message.strip())
     if not isinstance(reply,str) or not reply.strip() or len(reply)>4000:raise ValueError('Tutor response unavailable')
     with db(path) as c:
         c.execute('BEGIN IMMEDIATE')
         _context(c,learner,attempt_id)
         n=c.execute('SELECT COUNT(*) FROM tutor_turns WHERE attempt_id=?',(attempt_id,)).fetchone()[0]
-        if n!=len(turns):raise ValueError('Conversation changed; refresh and try again')
+        if n!=total:raise ValueError('Conversation changed; refresh and try again')
         c.execute('INSERT INTO tutor_turns VALUES(?,?,?,?,?)',(attempt_id,n+1,message.strip(),reply,time.time()))
     return {'seq':n+1,'question':message.strip(),'reply':reply}
 
@@ -106,7 +111,8 @@ def _question_context(c,learner,question_id,draft=None):
     return result
 
 def _question_turns(c,learner,question_id):
-    return [dict(r) for r in c.execute('SELECT seq,question,reply FROM question_tutor_turns WHERE learner=? AND question_id=? ORDER BY seq',(learner,question_id))]
+    rows=c.execute('SELECT seq,question,reply FROM question_tutor_turns WHERE learner=? AND question_id=? ORDER BY seq DESC LIMIT 200',(learner,question_id)).fetchall()
+    return [dict(r) for r in reversed(rows)]
 
 def question_history(path,learner,question_id):
     with db(path) as c:
@@ -171,20 +177,20 @@ def question_ask(path,learner,question_id,message,draft=None,provider=None,*,str
         if snap is not None:
             context['structured_context']=snap
             context['draft']=None # structured snapshot is authoritative for this request
-        turns=_question_turns(c,learner,question_id)
+        total=c.execute('SELECT COUNT(*) FROM question_tutor_turns WHERE learner=? AND question_id=?',(learner,question_id)).fetchone()[0]
         combined=_combined_turns(c,learner,question_id,limit=6)
         context['learning_evidence']=learner_snapshot(path,learner,question_id,connection=c)
         memory=context['learning_evidence']
         decision=adaptive_teaching.recommendation(c,learner,memory['current_type_id'],memory['explicit_learning_preferences'],combined,message)
         context['teaching_strategy']=decision
-    if len(turns)>=MAX_TURNS:raise ValueError('Demo conversation limit reached')
+    if total>=MAX_TURNS:raise ValueError('Demo conversation limit reached')
     reply=(provider or ScriptedTutor()).respond(context,combined[-6:],message.strip())
     if not isinstance(reply,str) or not reply.strip() or len(reply)>4000:raise ValueError('Tutor response unavailable')
     with db(path) as c:
         c.execute('BEGIN IMMEDIATE')
         _question_context(c,learner,question_id)
         n=c.execute('SELECT COUNT(*) FROM question_tutor_turns WHERE learner=? AND question_id=?',(learner,question_id)).fetchone()[0]
-        if n!=len(turns):raise ValueError('Conversation changed; refresh and try again')
+        if n!=total:raise ValueError('Conversation changed; refresh and try again')
         saved=time.time()
         c.execute('INSERT INTO question_tutor_turns VALUES(?,?,?,?,?,?)',(learner,question_id,n+1,message.strip(),reply,saved))
         adaptive_teaching.capture(c,learner,question_id,n+1,decision,saved)
