@@ -57,7 +57,7 @@ test('only an open signed-in panel reads the report and keeps grade totals separ
   await api.refresh();
   assert.equal(calls.length, 1);
   assert.match(panel.textContent, /27 Dec 2026 .*00:01 Shanghai/);
-  assert.match(panel.textContent, /signed in.*attendance/);
+  assert.match(panel.textContent, /Only goals completed while signed in appear here/);
   const [g11, g12] = tables();
   assert.match(g11.textContent, /G11 1 of 2 completed both Student Flashcard 2 of 2 Daily three 1 of 2/);
   assert.match(g11.textContent, /CS-AAAAAAAA Done Done CS-BBBBBBBB Done No report/);
