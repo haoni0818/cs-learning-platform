@@ -81,9 +81,9 @@ window.WeeklyBrief=(()=>{
     rect(40,537,515,24,light);
     const columns=[51,185,257,320,392,472];
     ['In class','Delay','Initial','Matched','Missing*','Explained'].forEach((t,i)=>text(columns[i],553,t,9.5,true,leaf));
-    const groups=[['Needed practice','2 days',o.base2,o.match2,o.gain2],
-      ['Needed practice','7 days',o.base7,o.match7,o.gain7],
-      ['Demonstrated','7 days',o.keepBase,o.keptMatch,o.kept]];
+    const groups=[['Needed practice','2+ days',o.base2,o.match2,o.gain2],
+      ['Needed practice','7+ days',o.base7,o.match7,o.gain7],
+      ['Demonstrated','7+ days',o.keepBase,o.keptMatch,o.kept]];
     groups.forEach(([group,delay,base,pairs,shown],i)=>{
       const y=578+i*24;
       [group,delay,base,pairs,base-pairs,count(shown,pairs)].forEach((v,j)=>text(columns[j],y,v,10.5,j===5));

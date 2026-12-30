@@ -183,11 +183,11 @@ window.WeeklyReport=(()=>{
       ['Full marks checked',o.fullObserved,o.full,'Full marks'],
       ['Full marks but needs practice',o.fullGap,o.fullObserved,'Full marks checked on the same question'],
       ['Day 2 matches',o.match2,o.base2,'Initially needed practice'],
-      ['Explained by day 2',o.gain2,o.match2,'Day 2 skill matches'],
+      ['Explained after 2+ days',o.gain2,o.match2,'Day 2 skill matches since the in-class check'],
       ['Day 7 matches',o.match7,o.base7,'Initially needed practice'],
-      ['Explained by day 7',o.gain7,o.match7,'Day 7 skill matches'],
+      ['Explained after 7+ days',o.gain7,o.match7,'Day 7 skill matches since the in-class check'],
       ['Initially successful with a day 7 match',o.keptMatch,o.keepBase,'Initially successful'],
-      ['Still explained on day 7',o.kept,o.keptMatch,'Initially successful with a day 7 skill match'],
+      ['Still explained after 7+ days',o.kept,o.keptMatch,'Initially successful with a day 7 skill match'],
       ['Requested help',o.asked,o.times.reduce((a,b)=>a+b,0),'Answers with summaries'],
       ['Edited after review',o.changed,o.review,'Reviewed answers'],
       ['Felt ready but needed practice',o.readyGap,o.readyObserved,'Felt ready and checked on the same question'],
@@ -248,8 +248,8 @@ window.WeeklyReport=(()=>{
         '当堂需要练习的 '+o.base7+' 人次中，'+o.match7+' 人次在至少七天后完成了同技能配对复测'+(o.match7?'，其中 '+o.gain7+' 人次能独立讲清。':'。'));
     }
     if(o.keptMatch)lines.push(en?
-      'Among '+o.keptMatch+' matched follow-ups for initially successful learners, '+o.kept+' still demonstrated the skill after seven days.':
-      '当堂已讲清且一周后有可比复测的 '+o.keptMatch+' 人次中，'+o.kept+' 人次仍能讲清。');
+      'Among '+o.keptMatch+' matched follow-ups for initially successful learners, '+o.kept+' still demonstrated the skill after at least seven days.':
+      '当堂已讲清且至少七天后有可比复测的 '+o.keptMatch+' 人次中，'+o.kept+' 人次仍能讲清。');
     lines.push(en?'Counts refer to submissions or answers, not unique students. Optional records and missing follow-ups limit interpretation. These observations cannot establish causality.':
       '跨周按人次或题次统计，同一学生可重复计入。自愿分享和复测缺失会影响代表性，数据不能证明教学效果的因果关系。');
     return lines.join(' ');
@@ -306,7 +306,7 @@ window.WeeklyReport=(()=>{
     tile('Shared a summary',o.shared,o.submitted,'Received '+o.submitted+' / Expected '+o.places+'');
     if(o.retry)tile('Passed after revision',o.fixed,o.retry,'Rechecked after initial failure');
     else tile('Explained in class',o.shown,o.observed,'Checked by the teacher');
-    tile('Explained a week later',o.gain7,o.match7,'Matched follow-ups after initial difficulty');
+    tile('Explained after 7+ days',o.gain7,o.match7,'Matched follow-ups after initial difficulty in class');
     add(lead,'p','','Only the latest submission per student per week counts. A student can count in multiple weeks. Blanks mean no comparable records.');
     const summary=add(page,'section','wk-box');
     const top=add(summary,'div','wk-bar');
@@ -384,11 +384,11 @@ window.WeeklyReport=(()=>{
     }
     add(oral,'h3','','Can students explain it later?');
     table(oral,['Classroom result','Initial','Matched','Explained / matched','Unmatched'],[
-      ['Needs practice → day 2',o.base2,o.match2,ratio(o.gain2,o.match2),o.base2-o.match2],
-      ['Needs practice → day 7',o.base7,o.match7,ratio(o.gain7,o.match7),o.base7-o.match7],
-      ['Explained → day 7',o.keepBase,o.keptMatch,ratio(o.kept,o.keptMatch),o.keepBase-o.keptMatch]
+      ['Needs practice → 2+ days',o.base2,o.match2,ratio(o.gain2,o.match2),o.base2-o.match2],
+      ['Needs practice → 7+ days',o.base7,o.match7,ratio(o.gain7,o.match7),o.base7-o.match7],
+      ['Explained → 7+ days',o.keepBase,o.keptMatch,ratio(o.kept,o.keptMatch),o.keepBase-o.keptMatch]
     ]);
-    add(oral,'p','wk-sub','Follow-ups match the student, version, question and skill after 48 or 168 hours. Keep custom questions on the same skill. Missing, early or different questions count as unmatched.');
+    add(oral,'p','wk-sub','Follow-ups match the student, version, question and skill at least 48 or 168 hours after the in-class check. Keep custom questions on the same skill. Missing, early or different questions count as unmatched.');
     const extra=add(page,'section','wk-box');
     add(extra,'span','wk-kicker','REFLECTION    /    Optional feedback');
     add(extra,'h3','','Which step was hardest?');

@@ -1807,6 +1807,29 @@ test('summary receipt recovery requires the same choices. Malformed optional dat
   assert.equal((await teacherApi.report(s)).out.shared,0);
 });
 
+test('period reports exclude preview receipts and checks even while the teacher marks test work',async()=>{
+  const db=fixture(),{pupil,s}=await lesson(db);
+  db.docs.get('members/example-g11').fields.preview={booleanValue:true};
+  const draft=await pupil.api.save(s,1,answers,null);
+  await pupil.api.submit(s,1,answers,draft.stamp,help);
+  const {api,ctx}=await client(db,3,{location:new URL('https://fixture.invalid/?includeTest=1#weekly')});
+  for(const name of ['weekly-python','weekly-bank','weekly-variants','weekly-report'])
+    vm.runInContext(read(name),ctx);
+  // A class report must not reuse the in-flight marking roster.
+  const [marking,empty]=await Promise.all([api.roster(s),api.report(s)]);
+  assert.equal(marking.students.length,2);
+  assert.deepEqual([empty.out.places,empty.out.submitted],[1,0]);
+  await api.returnWork(s,db.members[0].code,1,{marks:[2,4],comment:'Test'});
+  await api.assess(s,db.members[0].code,1,{stage:'now',outcome:'shown',question:0});
+  const enrolled=(await client(db,1)).api;
+  const saved=await enrolled.save(s,1,answers,null);
+  await enrolled.submit(s,1,answers,saved.stamp,help);
+  const {out}=await api.report(s);
+  assert.deepEqual([out.places,out.submitted,out.marked,out.observed,out.shown],[1,1,0,0,0]);
+  const testRow=(await api.roster(s)).students.find(r=>r.code===db.members[0].code);
+  assert.equal(testRow.versions[0].checks.now.outcome,'shown');
+});
+
 test('a due date does not opt a private draft into submission or disclose AI choices',async()=>{
   const db=fixture(),{teacher,pupil,s}=await lesson(db);
   await pupil.api.save(s,1,['first',''],null,['hint','']);
