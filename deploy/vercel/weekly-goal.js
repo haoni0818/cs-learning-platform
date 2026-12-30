@@ -315,7 +315,7 @@ window.WeeklyGoal=(()=>{
       if(normal&&options.length){
         for(const d of options){
           const saved=resume(state,topics,today,d,account);
-          const title=saved?'Resume '+label(d)+' · '+(1+saved.progress.results.length)+'/4':'Make up '+label(d);
+          const title=saved?'Resume '+label(d)+' · '+(1+saved.progress.results.length)+'/4 done':'Make up '+label(d);
           button(actions,'weekly-make',title,()=>launch(d,saved));
         }
       }else if(!normal&&local&&window.GoalSync?.pending()){

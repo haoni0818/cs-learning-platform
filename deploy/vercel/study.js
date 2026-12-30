@@ -2736,7 +2736,7 @@
       }
       if(existing&&session.reviewed){
         window.ReviewProgress.result(block,existing,{right,when,follow,used:session.hintUsed});
-      }else if(existing){
+      }else if(existing&&!session.catchUp){
         const note=session.optional?'Extra practice · Schedule unchanged':existing.due===null?'3 reviews passed':
           existing.status==='due'?'Your scheduled review is still due.':'Next review · '+when(existing.due);
         add(block,'small','review-note',note+(follow?' · Homework unchanged':''));
@@ -2762,7 +2762,10 @@
     else if(origin?.id===id)add(question,'span','review-context',origin.number?
       'A new example on the same topic. Your homework mark stays the same.':'Your teacher recommended this skill after Week 1.');
     else if(slot==='focus'&&!sceneProgress().earned.includes('coast'))add(question,'span','review-context','Finish this topic to unlock Paper boat.');
-    else if(session.optional)add(question,'span','review-context','Extra practice · Schedule unchanged');
+    else if(session.catchUp){
+      if(pos===ids.length-1)add(question,'span','review-context',session.catchUp.target<session.day?
+        'Check this answer to finish your make-up.':'Check this answer to finish today’s check-in.');
+    }else if(session.optional)add(question,'span','review-context','Extra practice · Schedule unchanged');
     const form=add(question,'form');
     let a;
     if(choice){

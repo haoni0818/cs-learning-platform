@@ -62,7 +62,7 @@ test('a make-up resumes its own fixed variants, previous answers and current fee
     const fresh=fixture(current.storage);
     const snapshot=JSON.stringify(state);
     const resumed=await dashboard(fresh,state);
-    assert.match(resumed.actions[0].title,/^Resume .*3\/4$/);
+    assert.match(resumed.actions[0].title,/^Resume .*3\/4 done$/);
     assert.match(resumed.actions[1].title,/^Make up /);
     let writes=0;
     fresh.api.checkIn=async target=>{writes++;return {days:[normal(today),{day:target,kind:'makeup'}]};};
@@ -119,7 +119,7 @@ test('a rated flashcard survives navigation when storage is blocked and a failed
   assert.equal(ui.cards.record(state,round.card,today,true),true);
   ui.pause({catchUp:round,pos:0,results:[]},state);
   const next=await dashboard(ui,state);
-  assert.match(next.actions[0].title,/^Resume .*1\/4$/);
+  assert.match(next.actions[0].title,/^Resume .*1\/4 done$/);
   ui.api.attendance=async()=>{throw Error('Offline');};
   await next.actions[0].click();
   assert.equal(next.lessons.length,0);
