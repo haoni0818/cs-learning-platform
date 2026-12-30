@@ -90,9 +90,12 @@ window.NetworkRun=(()=>{
     const valid=()=>host.isConnected&&!host.closest('[hidden],[aria-busy="true"]')&&!leaving;
     let data;
     try{data=await api('/v1/paper-drill?'+(chapter===2?'chapter=2&':'')+'unit=0');}catch{return;}
-    if(!valid()||(data.chapter||1)!==chapter||!data.total)return;
-    const g=unit&&data.units.find(r=>r.unit===unit);
-    const label='Paper drills · '+data.completed+' / '+data.total;
+    if(!data||typeof data!=='object'||!valid()||(data.chapter||1)!==chapter||
+      !Number.isFinite(data.total)||data.total<=0)return;
+    const units=Array.isArray(data.units)?data.units.filter(r=>r&&typeof r==='object'):[];
+    const g=unit&&units.find(r=>r.unit===unit);
+    const completed=Number.isFinite(data.completed)&&data.completed>0?Math.trunc(data.completed):0;
+    const label='Paper drills · '+completed+' / '+data.total;
     if(!unit){
       const link=host.querySelector('.nr-papers')||button(host,'nr-papers','',()=>
         window.PaperDrill.open(0,link,false,chapter,()=>{if(valid())paperLink(host,0,null,null,chapter);}));
@@ -101,7 +104,7 @@ window.NetworkRun=(()=>{
       return;
     }
     let primary=host.querySelector('.nr-original');
-    const available=g&&g.passed+g.blocked<g.total;
+    const available=g&&(Number(g.passed)||0)+(Number(g.blocked)||0)<(Number(g.total)||0);
     const promote=available&&(g.pending||!g.passed);
     if(!primary){
       primary=button(host,'nr-original','',()=>window.PaperDrill.open(unit,primary,false,chapter,()=>{
@@ -112,14 +115,15 @@ window.NetworkRun=(()=>{
     primary.textContent=g?.pending?'Finish the paper drill':g?.passed?'Try another paper drill':'Try one exam part';
     primary.hidden=!available;
     primary.className='nr-original'+(promote?' cr-btn':'');
-    advance.classList.toggle('cr-btn',!promote);
-    advance.classList.toggle('nr-skip',!!promote);
+    advance?.classList.toggle('cr-btn',!promote);
+    advance?.classList.toggle('nr-skip',!!promote);
     if(promote){
       icon(primary,'arrow-right');
       host.prepend(primary);
     }else{
-      extra.querySelector('summary').after(primary);
-      if(restore)advance.focus({preventScroll:true});
+      const summary=extra?.querySelector?.('summary');
+      if(summary)summary.after(primary);else host.append(primary);
+      if(restore)advance?.focus({preventScroll:true});
     }
   }
   function map(d){
@@ -129,7 +133,8 @@ window.NetworkRun=(()=>{
     path(page,d,2,load);
   }
   function path(page,d,chapter,play){
-    const first=chapter===1,limit=d.units.length;
+    d=d&&typeof d==='object'?d:{};
+    const first=chapter===1,limit=Array.isArray(d.units)?d.units.length:0;
     page.dataset.chapter=chapter;
     const units=Array.isArray(d.units)?d.units.filter(u=>u&&typeof u==='object'):[];
     const next=units[d.recommended-1]||units.find(u=>u.status!=='complete')||units.at(-1)||{unit:limit,title:'',completed:0};
@@ -140,10 +145,12 @@ window.NetworkRun=(()=>{
     icon(status,d.finished?'circle-check':'book-2');
     const name=first?'Information representation':'Communication';
     status.append('Chapter '+chapter+(d.finished?' complete':' · '+name));
-    const title=node(body,'h2','',d.finished?name:next.title);
+    const title=node(body,'h2','',d.finished?name:(typeof next.title==='string'?next.title:name));
     const line=box(body,'nr-total');
-    meter(line,d.completed,d.total,'Chapter '+chapter+' passes');
-    node(line,'strong','',d.completed+' / '+d.total);
+    const doneTotal=Number.isFinite(d.completed)&&d.completed>0?Math.trunc(d.completed):0;
+    const grandTotal=Number.isFinite(d.total)&&d.total>0?Math.trunc(d.total):0;
+    meter(line,doneTotal,grandTotal,'Chapter '+chapter+' passes');
+    node(line,'strong','',doneTotal+' / '+grandTotal);
     const resume=!!d.current?.tries||next.completed>0;
     const action=d.finished?'View results':resume?'Continue':final?'Start challenge':d.completed?'Next set':'Start lesson';
     button(body,'cr-btn nr-start'+(first?' cr-start':''),action,()=>play(next.unit),'arrow-right');
@@ -151,7 +158,7 @@ window.NetworkRun=(()=>{
     const head=box(page,'cr-road-title');
     node(head,'h3','','Your path');
     const completed=units.filter(u=>u.status==='complete'&&u.unit!==limit).length;
-    paperLink(node(head,'small','nr-paper-slot',completed+' / '+(limit-1)+' sets'),0,null,null,chapter);
+    paperLink(node(head,'small','nr-paper-slot',completed+' / '+Math.max(0,limit-1)+' sets'),0,null,null,chapter);
     const list=box(page,'nr-road');
     for(const u of units){
       const done=u.status==='complete',locked=u.status==='locked',now=!done&&u.unit===d.recommended;
@@ -162,12 +169,12 @@ window.NetworkRun=(()=>{
       if(locked||done||u.unit===limit)icon(dot,locked?'lock':done?'check':'flag');
       else dot.textContent=u.unit;
       const label=node(b,'span','nr-name');
-      node(label,'strong','',u.title);
-      if(locked)node(label,'small','','Pass all '+(limit-1)+' sets to unlock');
-      else if(now&&d.current)node(label,'small','',d.current.skill);
+      node(label,'strong','',typeof u.title==='string'?u.title:'Set '+(Number.isInteger(u.unit)?u.unit:''));
+      if(locked)node(label,'small','','Pass all '+Math.max(0,limit-1)+' sets to unlock');
+      else if(now&&d.current&&typeof d.current.skill==='string')node(label,'small','',d.current.skill);
       else if(!done&&u.description)node(label,'small','',u.description);
       if(!locked){
-        node(b,'span','nr-count',done?'Review':u.completed+' / '+u.total);
+        node(b,'span','nr-count',done?'Review':(Number.isFinite(u.completed)?Math.max(0,Math.trunc(u.completed)):0)+' / '+(Number.isFinite(u.total)?Math.max(0,Math.trunc(u.total)):0));
         icon(b,'chevron-right');
       }
     }

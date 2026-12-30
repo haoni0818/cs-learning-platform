@@ -146,10 +146,25 @@ async def _state(db, tenant, learner, day, until_step=2, until_attempt=2_147_483
     return plan, {r["step_index"]:dict(r) for r in rows}
 
 
+def _topics(plan):
+    # A persisted plan can name a topic retired by a later deploy. Substitute
+    # a supported topic deterministically (same in render and check) instead
+    # of 500-ing the student's Daily for the rest of the day.
+    supported = daily_items.SUPPORTED_TOPICS
+    out = []
+    for topic in plan["topics"]:
+        if topic in supported and topic not in out:
+            out.append(topic)
+        else:
+            out.append(next(t for t in supported if t not in out
+                            and t not in plan["topics"]))
+    return out
+
+
 def _render(tenant, learner, day, plan, rows, *, quick=False):
     completed = sum(r["correct"] for r in rows.values())
     steps = []
-    for index,topic in enumerate(plan["topics"]):
+    for index,topic in enumerate(_topics(plan)):
         last = rows.get(index)
         start = plan.get("start_variants",(0,0,0))[index]
         _, item = _current(tenant,learner,day,topic,last,quick=quick,start_variant=start)
@@ -213,7 +228,8 @@ async def _check(db, tenant, learner, body):
     boundary = (index,attempt) if replay else ()
     plan, rows = await _state(db,tenant,learner,day,*boundary)
     starts = plan.get("start_variants",[0,0,0])
-    if plan["topics"][index]!=body.topic or (body.start_variant or 0)!=starts[index]:
+    topics = _topics(plan)
+    if topics[index]!=body.topic or (body.start_variant or 0)!=starts[index]:
         raise _stale()
     last = rows.get(index)
     if replay:
@@ -231,7 +247,7 @@ async def _check(db, tenant, learner, body):
         # A restored plan can exist even before the first check. Preserve its topics.
         if not plan.get("persisted"):
             await db.execute("""INSERT INTO school_daily_paths(tenant_id,learner_id,day,topics,reasons,start_variants)
-                VALUES($1,$2,$3,$4,$5,$6)""",tenant,learner,day,plan["topics"],plan["reasons"],starts)
+                VALUES($1,$2,$3,$4,$5,$6)""",tenant,learner,day,topics,plan["reasons"],starts)
         code = mistake_guide.identify(item,body.answer) if not correct and attempt%2 else None
         await db.execute("""INSERT INTO school_daily_checks
             (tenant_id,learner_id,day,request_id,step_index,attempt,correct,variant,answer_digest,guide_code)

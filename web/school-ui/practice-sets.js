@@ -18,12 +18,13 @@ window.PracticeSets=(()=>{
     .filter(q=>q&&typeof q==='object'&&typeof q.question_id==='string');
   const sum=items=>items.reduce((n,q)=>n+(Number.isFinite(q.max_marks)?q.max_marks:0),0);
   const answered=items=>items.filter(q=>q.attempted).length;
-  const status=q=>Number.isInteger(q.score)?q.score+' / '+q.max_marks+' marks':
-    !q.attempted?q.max_marks+' marks':q.optional&&!q.followup?'Saved':'Awaiting marks';
+  const marks=q=>Number.isFinite(q.max_marks)&&q.max_marks>0?q.max_marks:null;
+  const status=q=>Number.isInteger(q.score)&&marks(q)?q.score+' / '+marks(q)+' marks':
+    !q.attempted?(marks(q)?marks(q)+' marks':'Not started'):q.optional&&!q.followup?'Saved':'Awaiting marks';
   const summary=items=>{
     const required=items.filter(q=>!q.optional||q.followup);
     const graded=required.filter(q=>Number.isInteger(q.score));
-    const scores=graded.length?' · Marked '+graded.reduce((n,q)=>n+q.score,0)+' / '+sum(graded)+' marks':'';
+    const scores=graded.length&&sum(graded)>0?' · Marked '+graded.reduce((n,q)=>n+q.score,0)+' / '+sum(graded)+' marks':'';
     return 'Submitted '+answered(required)+' / '+required.length+' required'+scores;
   };
   function render(){
@@ -47,8 +48,8 @@ window.PracticeSets=(()=>{
     const tag=node(top,'span','Personal set','set-tag');
     const tagIcon=node(tag,'i','','ti ti-pencil-check');tagIcon.setAttribute('aria-hidden','true');tag.prepend(tagIcon);
     node(top,'small',required.length+' required · '+sum(required)+' marks'+(bonus.length?' · '+bonus.length+' optional':''));
-    node(banner,'h2',set.title);
-    node(banner,'p',set.intro);
+    node(banner,'h2',typeof set.title==='string'&&set.title?set.title:'Personal set');
+    if(typeof set.intro==='string'&&set.intro)node(banner,'p',set.intro);
     const actions=node(banner,'div','','set-buttons');
     const begin=clickable(actions,available&&!canOpen?'Unavailable':start+' →','btn',()=>window.StudyPlan.homework(next,'tasks'));
     begin.dataset.task='start';begin.disabled=!canOpen;
@@ -70,9 +71,9 @@ window.PracticeSets=(()=>{
       const num=node(row,'span',item.attempted?'✓':optional?'＋':String(i+1).padStart(2,'0'),'set-number');
       num.setAttribute('aria-hidden','true');
       const label=node(row,'div');
-      node(label,'strong',item.title);
+      node(label,'strong',typeof item.title==='string'&&item.title?item.title:meta.label);
       node(label,'small',(optional?'Optional · ':item.followup?'Teacher follow-up · ':'')+meta.label);
-      if(item.focus)node(label,'small',window.CSEnglish.text(item.focus));
+      if(typeof item.focus==='string'&&item.focus)node(label,'small',window.CSEnglish.text(item.focus));
       const result=node(row,'span',available&&row.disabled?'Unavailable':
         item.newFeedback?'New feedback · '+status(item):status(item),'set-result');
       if(!optional&&!item.attempted&&!row.disabled)window.Insights?.draftAction(result,id);
@@ -105,7 +106,7 @@ window.PracticeSets=(()=>{
     const wrap=document.createElement('details');
     wrap.className='set-check';
     node(wrap,'summary','Try new values · Not marked');
-    node(wrap,'p',data.prompt);
+    if(typeof data.prompt==='string'&&data.prompt)node(wrap,'p',data.prompt);
     const form=node(wrap,'form');
     const answers=Array.isArray(data.answers)?data.answers:[];
     const fields=answers.map((_,index)=>{
@@ -126,7 +127,7 @@ window.PracticeSets=(()=>{
         const digits=m[2].replace(/^0+(?=\d)/,'');return digits==='0'?'0':(m[1]==='-'?'-':'')+digits;};
       const wrong=fields.findIndex((f,i)=>fold(f.value)!==fold(answers[i]));
       msg.classList.toggle('incorrect',wrong!==-1);
-      if(wrong===-1)msg.textContent='Correct.'+data.feedback;
+      if(wrong===-1)msg.textContent='Correct.'+(typeof data.feedback==='string'?data.feedback:'');
       else{
         msg.textContent='Check value '+(wrong+1)+'. Trace each step.';
         fields[wrong].select();
@@ -134,7 +135,7 @@ window.PracticeSets=(()=>{
     };
     const why=node(wrap,'details','','set-why');
     node(why,'summary','See working');
-    node(why,'p',data.feedback);
+    node(why,'p',typeof data.feedback==='string'?data.feedback:'');
     checks.set(key,wrap);
     return wrap;
   }
@@ -146,19 +147,20 @@ window.PracticeSets=(()=>{
     shown=document.createElement('div');
     shown.className='set-guide';
     const top=node(shown,'div','','set-line');
-    node(top,'strong',(item.optional&&!item.followup?'Optional':String(pos+1).padStart(2,'0'))+' · '+item.title);
+    node(top,'strong',(item.optional&&!item.followup?'Optional':String(pos+1).padStart(2,'0'))+' · '+(typeof item.title==='string'&&item.title?item.title:'Question'));
     if(!history.state?.csHomework)clickable(top,'Back to set','set-back',()=>window.StudyPlan.go('tasks'));
-    node(shown,'p',item.guide);
+    if(typeof item.guide==='string'&&item.guide)node(shown,'p',item.guide);
     if(item.check)shown.append(quickCheck(item));
     el('editor').prepend(shown);
   }
   function staff(parent,model,previous){
+    model=model&&typeof model==='object'?model:{};
     const details=node(parent,'details','','roster-set');
     details.open=!!previous?.querySelector('.roster-set[open]');
-    node(details,'summary',model.title+' · '+summary(itemsOf(model)));
+    node(details,'summary',(typeof model.title==='string'&&model.title?model.title:'Personal set')+' · '+summary(itemsOf(model)));
     for(const q of itemsOf(model)){
       const row=node(details,'div');
-      node(row,'span',(q.optional?'Optional · ':'')+q.title);
+      node(row,'span',(q.optional?'Optional · ':'')+(typeof q.title==='string'&&q.title?q.title:'Question'));
       node(row,'span',navigation.describe({id:q.question_id}).label);
       node(row,'strong',q.attempted?status(q):'Unanswered');
     }

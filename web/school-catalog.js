@@ -34,7 +34,7 @@ window.SchoolCatalog = {
       truth_table: 'Truth table', worked_response: 'Show working', written_response: 'Written answer',
       structured_response: 'Structured answer',
     };
-    let initialized = false, offset = 0, listVersion = 0, detailVersion = 0;
+    let initialized = false, offset = 0, listVersion = 0, detailVersion = 0, hasNext = false;
     let selected = '', revision = null, imageURL = '';
     const message = value => { el('bank-message').textContent = value; };
     const path = id => base + '/' + encodeURIComponent(id);
@@ -171,14 +171,11 @@ window.SchoolCatalog = {
     }
     async function list(at) {
       const version = ++listVersion;
-      questions.clear(); scans.clear(); topics.clear();
-      el('bank-rows').replaceChildren();
-      clearDetail();
+      // Keep the current page until the next one actually arrives: a failed
+      // page load must not blank the catalogue or strand disabled controls.
       const autoSelectVersion = detailVersion;
-      el('bank-choice').replaceChildren();
       el('bank-choice').disabled = true;
       el('bank-next').disabled = el('bank-back').disabled = true;
-      el('bank-range').textContent = '';
       message('Loading…');
       const query = new URLSearchParams({limit:String(pageSize+1), offset:String(at)});
       if (el('bank-paper').value) query.set('paper',el('bank-paper').value);
@@ -186,13 +183,17 @@ window.SchoolCatalog = {
       try {
         const rows = await api(base + '?' + query);
         if (version !== listVersion) return;
+        if (!Array.isArray(rows)) throw Error('Catalogue response was not a list');
+        questions.clear(); scans.clear(); topics.clear();
+        clearDetail();
         const shown = rows.slice(0,pageSize);
         offset = at;
+        hasNext = rows.length > pageSize;
         el('bank-rows').replaceChildren(...shown.map(displayRow));
         el('bank-rows').scrollTop = 0;
         el('bank-choice').replaceChildren(...shown.map(q => new Option(label(q)+' · '+topic(q)+' · '+q.max_marks+' marks',q.id)));
         el('bank-choice').disabled = !shown.length;
-        el('bank-next').disabled = rows.length <= pageSize;
+        el('bank-next').disabled = !hasNext;
         el('bank-back').disabled = offset === 0;
         el('bank-range').textContent = shown.length ? (at+1)+'–'+(at+shown.length) : '0 results';
         if (autoSelectVersion !== detailVersion) {
@@ -202,7 +203,15 @@ window.SchoolCatalog = {
         } else {
           message('No questions match these filters.');
         }
-      } catch (error) { if (version === listVersion) report(error); }
+      } catch (error) {
+        if (version !== listVersion) return;
+        // Restore the previous page's controls so the teacher can retry
+        // paging or pick another question instead of starting over.
+        el('bank-choice').disabled = !el('bank-choice').children.length;
+        el('bank-next').disabled = !hasNext;
+        el('bank-back').disabled = offset === 0;
+        report(error);
+      }
     }
     async function open() {
       try {

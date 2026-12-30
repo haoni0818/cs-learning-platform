@@ -67,7 +67,7 @@ test('progress date label survives missing or malformed next_on', () => {
 
 test('class relay guards empty topics, cardless lesson and unknown catalogue topic', () => {
   const src = school('class-relay.js');
-  assert.match(src, /lesson\?\.cards\?\.some/);
+  assert.match(src, /Array\.isArray\(lesson\?\.cards\)/); // 00:55: stronger guard
   assert.match(src, /topics\.length\?\['warm',topics\[pick%topics\.length\]\.topic\]:\['warm',null\]/);
   assert.match(src, /if\(topic\) \{ const b=button/);
   assert.match(src, /item\?\.label\|\|window\.CardStudio\.label\(x\.topic\)/);

@@ -2,7 +2,7 @@ const $=id=>document.getElementById(id), content=$('content');
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
 const add=(parent,...children)=>{parent.append(...children);return parent;};
 const notice=s=>{$('notice').textContent=s;};
-async function api(path,data){const r=await fetch(path,data===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const v=await r.json().catch(()=>null);if(!r.ok)throw Error(v?.error||'Request failed (HTTP '+r.status+')');if(v===null)throw Error('Request failed (HTTP '+r.status+')');return v;}
+async function api(path,data){const r=await fetch(path,{...(data===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}),signal:AbortSignal.timeout(120000)});const v=await r.json().catch(()=>null);if(!r.ok)throw Error(v?.error||'Request failed (HTTP '+r.status+')');if(v===null)throw Error('Request failed (HTTP '+r.status+')');return v;}
 function action(text,fn,cls){const b=el('button',text,cls);b.type='button';b.onclick=async()=>{b.disabled=true;try{await fn();}catch(e){notice(e.message);}finally{b.disabled=false;}};return b;}
 function field(name,type,value){const l=el('label',name), i=el(type);i.value=value??'';l.append(i);return [l,i];}
 function heading(text){content.append(el('h2',text));}
@@ -53,7 +53,7 @@ const draftControllers=new Map();
 let draftEdits=0;
 const draftConflict=e=>/^Draft changed in another tab\b/.test(e?.message);
 function bindDraft(q,ed,help,saved,activity,status){
- let revision=saved?.revision??0, last='', timer, chain=Promise.resolve(), disposed=false, clean=saved?'Saved on server':'No unsaved changes', failed='';
+ let revision=saved?.revision??0, last='', timer, retryTimer, retries=0, chain=Promise.resolve(), disposed=false, clean=saved?'Saved on server':'No unsaved changes', failed='';
  if(saved){ed.restore(saved);help.value=saved.help_report;}
  const snapshot=()=>({answer:ed.payload()===null?ed.draft.value:'',structured:ed.payload(),help_report:help.value});
  last=JSON.stringify(snapshot());status.textContent=clean;
@@ -66,16 +66,23 @@ function bindDraft(q,ed,help,saved,activity,status){
    status.textContent='Saving…';
    try{
     const res=await api('/api/drafts/save',{question_id:q.id,activity_id:activity?.id??null,payload:JSON.parse(raw),revision});
-    revision=res.revision;last=raw;failed='';clean=status.textContent='Saved on server';
+    revision=res.revision;last=raw;failed='';retries=0;clean=status.textContent='Saved on server';
     if(JSON.stringify(snapshot())!==last)status.textContent='Unsaved changes';
-   }catch(e){failed=status.textContent='Not saved: '+e.message;throw e;}
+   }catch(e){failed=status.textContent='Not saved: '+e.message;
+    // A transient failure must not strand the draft until the next edit:
+    // retry with backoff (a version conflict needs a reload, not retries).
+    if(!disposed&&!draftConflict(e)){clearTimeout(retryTimer);
+     retryTimer=setTimeout(()=>flush().catch(()=>{}),Math.min(30000,5000*2**retries++));}
+    throw e;}
   };
   chain=chain.catch(()=>{}).then(run);
   return chain;
  }
- function changed(){if(disposed)return;draftEdits++;status.textContent='Unsaved changes';clearTimeout(timer);timer=setTimeout(()=>flush().catch(()=>{}),400);}
+ function changed(){if(disposed)return;draftEdits++;status.textContent='Unsaved changes';clearTimeout(timer);clearTimeout(retryTimer);retries=0;timer=setTimeout(()=>flush().catch(()=>{}),400);}
+ const online=()=>{if(!disposed&&failed&&!draftConflict({message:failed.slice(11)}))flush().catch(()=>{});};
+ window.addEventListener('online',online);
  ed.node.addEventListener('input',changed);ed.node.addEventListener('change',changed);ed.node.addEventListener('draftchange',changed);help.addEventListener('change',changed);
- const controller={flush,get revision(){return revision;},dirty:()=>!disposed&&JSON.stringify(snapshot())!==last,reset:r=>{clearTimeout(timer);ed.clear();ed.node.dispatchEvent(new Event('draftchange'));help.value='unknown';clearTimeout(timer);revision=r;failed='';last=JSON.stringify(snapshot());clean=status.textContent='Submitted';},dispose:()=>{disposed=true;clearTimeout(timer);}};draftControllers.set(q.id,controller);return controller;
+ const controller={flush,get revision(){return revision;},dirty:()=>!disposed&&JSON.stringify(snapshot())!==last,reset:r=>{clearTimeout(timer);clearTimeout(retryTimer);retries=0;ed.clear();ed.node.dispatchEvent(new Event('draftchange'));help.value='unknown';clearTimeout(timer);revision=r;failed='';last=JSON.stringify(snapshot());clean=status.textContent='Submitted';},dispose:()=>{disposed=true;clearTimeout(timer);clearTimeout(retryTimer);window.removeEventListener?.('online',online);}};draftControllers.set(q.id,controller);return controller;
 }
 async function flushDrafts(){
  const results=await Promise.allSettled([...draftControllers.values()].map(c=>c.flush()));
