@@ -18,7 +18,12 @@ window.CardStudio=(()=>{
   }
   function remember(rows){
     const en=text=>window.CSEnglish?.text(text)??text;
-    items=(rows||[]).map(({topic,label,chapter,prompt,aliases})=>({topic,label:en(label),chapter,prompt:en(prompt),aliases:aliases||[]}));
+    const str=v=>typeof v==='string'?v:'';
+    items=(Array.isArray(rows)?rows:[]).filter(r=>r&&typeof r==='object'&&typeof r.topic==='string'&&r.topic)
+      .map(r=>({topic:r.topic,label:en(str(r.label)||r.topic),
+        chapter:Number.isInteger(r.chapter)&&r.chapter>=1&&r.chapter<=12?r.chapter:1,
+        prompt:en(str(r.prompt)),
+        aliases:Array.isArray(r.aliases)?r.aliases.filter(a=>typeof a==='string'):[]}));
     index=new Map(items.map(t=>[t.topic,t]));
     return items;
   }
@@ -35,7 +40,7 @@ window.CardStudio=(()=>{
   }
   // Chapter references fold to one form so "chapter 01", "ch1" and
   // "第1章" all find Chapter 1, like the other search surfaces.
-  const normalize=q=>q.normalize('NFKC').toLowerCase().replace(/[\s·、,，_\-]/gu,'')
+  const normalize=q=>String(q??'').normalize('NFKC').toLowerCase().replace(/[\s·、,，_\-]/gu,'')
     .replace(/第0*(\d+)章/g,'chapter$1')
     .replace(/\bch(?:apter)?\.?0*(\d+)/g,'chapter$1');
   function matches(row,term){
@@ -48,10 +53,12 @@ window.CardStudio=(()=>{
     f.value=String(n);return f;
   }
   function draw(parent,data,write,browse){
-    remember(data.topics);
+    data=data&&typeof data==='object'?data:{};
+    const topics=remember(data.topics).map(t=>({...data.topics.find(r=>r&&r.topic===t.topic),...t}));
     const root=box(parent,'cs-root'),top=box(root,'cs-top');
-    const lookup=new Map(data.topics.map(t=>[t.topic,t]));
-    const ideas=data.suggestions;
+    const lookup=new Map(topics.map(t=>[t.topic,t]));
+    const ideas=(Array.isArray(data.suggestions)?data.suggestions:[])
+      .filter(i=>i&&typeof i==='object'&&typeof i.topic==='string');
     const hero=box(top,'cs-hero');
     const art=add(hero,'img','cs-art');art.alt='';art.src='/ui/creator.svg';
     const copy=box(hero,'cs-copy');
@@ -63,8 +70,8 @@ window.CardStudio=(()=>{
       add(copy,'h2','',idea?label(idea.topic):'Teach a classmate');
       add(copy,'p','',idea?idea.reason:'Pick a topic. Write one question and explain the answer.');
       const actions=box(copy,'cs-actions');
-      const create=button(actions,'co-dark cs-new','Create card',()=>write(idea?.topic||data.topics[0]?.topic),'pencil');
-      if(!idea&&!data.topics.length)create.disabled=true;
+      const create=button(actions,'co-dark cs-new','Create card',()=>write(idea?.topic||topics[0]?.topic),'pencil');
+      if(!idea&&!topics.length)create.disabled=true;
       if(ideas.length>1)button(actions,'co-link cs-cycle','Another topic',()=>{
         params.idea=(params.idea+1)%ideas.length;cycle();copy.querySelector('.cs-cycle').focus({preventScroll:true});
       },'refresh');
@@ -72,10 +79,11 @@ window.CardStudio=(()=>{
     copy.setAttribute('aria-live','polite');cycle();
     const stats=box(top,'cs-stats'),heading=box(stats,'cs-line');
     add(heading,'strong','','Chapter coverage');
-    add(heading,'span','cs-mini',data.published+' topics published');
-    const count=box(stats,'cs-count');add(count,'b','',data.chapters);add(count,'span','','/ 12 chapters');
+    const num=v=>Number.isFinite(v)&&v>0?Math.trunc(v):0;
+    add(heading,'span','cs-mini',num(data.published)+' topics published');
+    const count=box(stats,'cs-count');add(count,'b','',num(data.chapters));add(count,'span','','/ 12 chapters');
     const byChapter=new Map();
-    for(const row of data.topics){
+    for(const row of topics){
       if(!byChapter.has(row.chapter))byChapter.set(row.chapter,[]);
       byChapter.get(row.chapter).push(row);
     }
@@ -84,11 +92,11 @@ window.CardStudio=(()=>{
       const done=topics.some(t=>t.state==='published');
       const seg=add(trail,'span',done?'is-lit':'');seg.title=chapter(n)+(done?' · Covered':'');
     }
-    const goal=[3,6,12].find(n=>n>data.chapters);
+    const goal=[3,6,12].find(n=>n>num(data.chapters));
     const names={3:'Across chapters',6:'Connecting ideas',12:'All chapters'};
     const line=box(stats,'cs-goal');icon(line,'award');
-    add(line,'span','',goal?'Cover '+(goal-data.chapters)+' more to earn “'+names[goal]+'”':'All chapters earned');
-    add(stats,'p','cs-mini','Publish a card in each chapter. Topics in review · '+data.pending+'.');
+    add(line,'span','',goal?'Cover '+(goal-num(data.chapters))+' more to earn “'+names[goal]+'”':'All chapters earned');
+    add(stats,'p','cs-mini','Publish a card in each chapter. Topics in review · '+num(data.pending)+'.');
     const head=box(root,'cs-head');
     add(head,'h2','','Choose a topic');
     const search=box(head,'cs-search');icon(search,'search');
@@ -125,7 +133,7 @@ window.CardStudio=(()=>{
       for(const b of navButtons)b.setAttribute('aria-pressed',String(!term&&Number(b.dataset.chapter)===params.chapter));
       for(const b of filterButtons)b.setAttribute('aria-pressed',String(b.dataset.filter===params.filter));
       select.value=String(params.chapter);select.hidden=!!term;
-      const rows=data.topics.filter(t=>(term?matches(t,term):t.chapter===params.chapter)&&filters[params.filter][1](t));
+      const rows=topics.filter(t=>(term?matches(t,term):t.chapter===params.chapter)&&filters[params.filter][1](t));
       grid.replaceChildren();
       result.textContent=(term?'All chapters':chapter(params.chapter))+' · '+rows.length+' topics';
       if(!rows.length){

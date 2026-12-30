@@ -21,17 +21,23 @@ def load_catalog(c, path):
 def load_catalog_data(c,data):
     seen_topics=set();seen_types=set();seen_q=set()
     def required(row,*keys):
-        if not isinstance(row,dict) or not all(isinstance(row.get(k),str) and row[k].strip() for k in keys):
+        def ok(v):
+            if not isinstance(v,str) or not v.strip() or len(v)>500:return False
+            try:v.encode('utf-8')
+            except UnicodeEncodeError:return False
+            return True
+        if not isinstance(row,dict) or not all(ok(row.get(k)) for k in keys):
             raise ValueError('Invalid taxonomy row')
     # Validate the whole shape before inserting anything, so a malformed
     # bundle fails with a readable ValueError instead of a TypeError /
     # KeyError part-way through (and leaves no partial taxonomy behind).
     if not isinstance(data,dict) or not isinstance(data.get('topics'),list) \
-            or not isinstance(data.get('question_tags'),list):
+            or not isinstance(data.get('question_tags'),list) \
+            or len(data['topics'])>1000 or len(data['question_tags'])>100000:
         raise ValueError('Invalid taxonomy')
     for t in data['topics']:
         required(t,'id','title')
-        if not isinstance(t.get('types'),list):raise ValueError('Invalid taxonomy row')
+        if not isinstance(t.get('types'),list) or len(t['types'])>1000:raise ValueError('Invalid taxonomy row')
         for k in t['types']:required(k,'id','title')
     for tag in data['question_tags']:
         required(tag,'question_id','type_id','variant_id')

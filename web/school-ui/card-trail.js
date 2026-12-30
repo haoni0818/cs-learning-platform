@@ -53,8 +53,11 @@ window.CardTrail=(()=>{
   function draw(p,g,start){
     if(!p||!g||typeof g!=='object')return;
     // Malformed catalogue payloads must not take down the flashcards home.
-    g={...g,topics:Array.isArray(g.topics)?g.topics.filter(t=>t&&typeof t==='object'):[],
-       shared:Array.isArray(g.shared)?g.shared.filter(t=>t&&typeof t==='object'):[],
+    const count=v=>Number.isFinite(v)&&v>0?Math.trunc(v):0;
+    const clean=t=>({...t,chapter:count(t.chapter),seen:count(t.seen),total:count(t.total),
+      due:count(t.due),known:count(t.known),retained:count(t.retained)});
+    g={...g,topics:Array.isArray(g.topics)?g.topics.filter(t=>t&&typeof t==='object').map(clean):[],
+       shared:Array.isArray(g.shared)?g.shared.filter(t=>t&&typeof t==='object').map(clean):[],
        summary:Object.fromEntries(['total','known','retained'].map(k=>[k,
          Number.isFinite(g.summary?.[k])&&g.summary[k]>0?Math.trunc(g.summary[k]):0]))};
     shared(p,g,start);
@@ -80,7 +83,7 @@ window.CardTrail=(()=>{
     }
     for(const i of chapters){
       const rows=g.topics.filter(t=>t.chapter===i);
-      const completed=rows.filter(r=>r.known===r.total).length;
+      const completed=rows.filter(r=>r.total>0&&r.known>=r.total).length;
       const due=rows.reduce((n,r)=>n+r.due,0);
       const b=button(nav,'cp-chapter',()=>go(i));b.dataset.chapter=i;
       add(b,'b','',String(i).padStart(2,'0'));
@@ -120,7 +123,7 @@ window.CardTrail=(()=>{
         const next=!!preferred&&r.topic===preferred.topic&&preferred.kind==='learn';
         const b=button(row,'co-topic cp-node',()=>start('topic',r.topic,null,null,r.chapter));
         b.dataset.topic=r.topic;
-        b.dataset.state=r.due?'due':r.retained===r.total?'gold':r.known===r.total?'ok':next?'next':r.seen?'partial':'new';
+        b.dataset.state=r.due?'due':r.total>0&&r.retained>=r.total?'gold':r.total>0&&r.known>=r.total?'ok':next?'next':r.seen?'partial':'new';
         const coin=add(b,'span','cp-coin');
         if(['new','partial'].includes(b.dataset.state))coin.textContent=String(i+1);
         else icon(coin,{due:'refresh',gold:'sparkles',ok:'check',next:'bolt'}[b.dataset.state]);

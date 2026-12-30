@@ -239,6 +239,8 @@ def _check_accessors(doc, views):
         count = _integer(accessor["count"], 0, 2**31 - 1)
         element = (_COMPONENT_BYTES[accessor["componentType"]]
                    * _TYPE_COMPONENTS[accessor["type"]])
+        if "sparse" in accessor:
+            _check_sparse(accessor, count, element, views)
         if "bufferView" not in accessor:
             continue  # sparse/zero-filled accessor holds no buffer data
         view = views[_integer(accessor["bufferView"], 0, len(views) - 1)]
@@ -251,6 +253,26 @@ def _check_accessors(doc, views):
         needed = 0 if count == 0 else offset + (count - 1) * stride + element
         if needed > view["byteLength"]:
             raise ValueError
+
+def _check_sparse(accessor, count, element, views):
+    # A sparse overlay still references real bufferViews; an unchecked one
+    # passes publish validation and only fails on the student device.
+    sparse = accessor["sparse"]
+    if not isinstance(sparse, dict):
+        raise ValueError
+    n = _integer(sparse.get("count"), 0, count)
+    indices, values = sparse.get("indices"), sparse.get("values")
+    if not isinstance(indices, dict) or not isinstance(values, dict):
+        raise ValueError
+    index_bytes = {5121: 1, 5123: 2, 5125: 4}.get(indices.get("componentType"))
+    if index_bytes is None:
+        raise ValueError
+    for part, size in ((indices, index_bytes), (values, element)):
+        view = views[_integer(part.get("bufferView"), 0, len(views) - 1)]
+        offset = _integer(part.get("byteOffset", 0), 0, view["byteLength"])
+        if offset + n * size > view["byteLength"]:
+            raise ValueError
+
 
 def check_glb(data):
     """Check one GLB 2.0 JSON chunk and its single, local binary buffer."""

@@ -195,14 +195,21 @@ class Counters:
     @classmethod
     def from_json(cls, text):
         payload = json.loads(text)
-        if not isinstance(payload, dict) or payload.get("version") != 1 \
+        if not isinstance(payload, dict) or type(payload.get("version")) is not int \
+                or payload.get("version") != 1 \
                 or not isinstance(payload.get("counters"), dict):
             raise ValueError("unsupported metrics counters file")
         # Counters are non-negative tallies; a negative or astronomical
         # value means a damaged file and must not reach dashboard maths.
-        return cls({str(k): v for k, v in payload["counters"].items()
-                    if (type(v) is int or (type(v) is float and math.isfinite(v)))
-                    and 0 <= v <= 10 ** 9})
+        # record() only ever writes ints, except backlog_median_sum.
+        def valid(k, v):
+            if not isinstance(k, str) or len(k) > 200:
+                return False
+            if type(v) is int:
+                return 0 <= v <= 10 ** 9
+            return (k.endswith("|backlog_median_sum") and type(v) is float
+                    and math.isfinite(v) and 0 <= v <= 10 ** 9)
+        return cls({k: v for k, v in payload["counters"].items() if valid(k, v)})
 
 
 def _ratio(numerator, denominator):

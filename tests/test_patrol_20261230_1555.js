@@ -72,7 +72,7 @@ test('empty/invalid server fields have guards', () => {
   const creator = source('../web/school-ui/creator.js');
   assert.match(creator, /create\.disabled=true/);
   assert.match(creator, /No topics available yet/);
-  assert.match(creator, /aliases:aliases\|\|\[\]/);
+  assert.match(creator, /aliases:Array\.isArray\(r\.aliases\)\?r\.aliases\.filter/);
 });
 
 test('paper filter honours reduced motion', () => {
