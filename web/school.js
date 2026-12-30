@@ -622,6 +622,7 @@ async function enterWorkspace(who) {
     if(location.hash==='#bank')el('bank-link').click();
     if(location.hash==='#insights')window.Insights?.open();
     if(location.hash==='#transfer')window.Insights?.open('transfer');
+    if(location.hash==='#verification')window.Insights?.open('verification');
     if(location.hash==='#daily-review')window.Insights?.open('daily');
     if(location.hash==='#community')window.Community?.open();
     if(location.hash==='#relay')window.Community?.relay();

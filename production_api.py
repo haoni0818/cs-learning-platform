@@ -219,6 +219,7 @@ app.include_router(teacher_daily.routes(teacher,budget,lesson=teacher_lessons.le
 app.include_router(chapter_run.routes(student,budget))
 app.include_router(network_run.routes(student,budget))
 app.include_router(recall.routes(student,budget))
+app.include_router(recall.teacher_routes(teacher,budget))
 app.include_router(chapter_class.routes(teacher,budget))
 app.include_router(quick_checks.routes(student,teacher,budget))
 app.include_router(paper_practice.routes(student,budget))
