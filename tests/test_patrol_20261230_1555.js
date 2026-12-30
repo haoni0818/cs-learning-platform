@@ -21,7 +21,7 @@ test('due queue rejects bad items/today and copy never shows NaN', () => {
   const {plan, deferralCopy} = window.DueQueue;
   assert.throws(() => plan(null, 20000), /Unknown due-queue/);
   assert.throws(() => plan([null], 20000), /Unknown due-queue/);
-  assert.throws(() => plan([], NaN), /Unknown due-queue/);
+  assert.throws(() => plan([], NaN), /Invalid due-queue day/);
   assert.equal(deferralCopy(NaN, 20001), '');
   assert.equal(deferralCopy(-2, 20001), '');
   assert.match(deferralCopy(2.9, Infinity), /^2 more are paced over/);
