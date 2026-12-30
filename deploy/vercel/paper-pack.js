@@ -197,12 +197,12 @@ window.PaperPack=(()=>{
     function unchanged(){
       valid(localStorage.getItem(key)===previous,'Another tab changed this paper. Copy any unsaved text and reopen it.');
     }
-    function save(state){
+    function save(state,replace=false){
       const text=JSON.stringify(inspect(cloud?{versions:[],draft:state.draft}:state));
       unchanged();
       localStorage.setItem(key,text);
       previous=text;work=state;
-      places?.updated(state.draft);
+      places?.updated(state.draft,replace);
       rememberOrigin();
     }
     // Only the server revision goes in this side key. A missing revision
@@ -218,7 +218,7 @@ window.PaperPack=(()=>{
     const compare=()=>!!remote&&!reviewed&&!!work.draft&&!same(work.draft.answers,remote.answers);
     function applyCopy({current,answers}){
       valid(!pending&&!stale()&&remote&&check(answers)&&ids.includes(current));
-      writeDraft(current,answers);
+      writeDraft(current,answers,!same(work.draft?.answers,answers));
       reviewed=true;
       rememberOrigin();
     }
@@ -257,10 +257,10 @@ window.PaperPack=(()=>{
       }
       return {answers,conflicts};
     }
-    function writeDraft(current,answers){
+    function writeDraft(current,answers,replace=false){
       const draft=same(answers,latest()?.answers)?null:
         {base:work.versions.length,current,updated:new Date().toISOString(),answers:{...answers}};
-      save({versions:work.versions,draft});
+      save({versions:work.versions,draft},replace);
     }
     function rebase(choices={}){
       const plan=merge();
@@ -270,7 +270,7 @@ window.PaperPack=(()=>{
         valid(['draft','latest'].includes(choices[id]),'Choose which answer to keep.');
         if(choices[id]==='draft')plan.answers[id]=work.draft.answers[id];
       }
-      writeDraft(work.draft.current,plan.answers);
+      writeDraft(work.draft.current,plan.answers,true);
       if(remote&&same(work.draft?.answers,remote.answers)){
         reviewed=true;
         rememberOrigin();
