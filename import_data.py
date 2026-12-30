@@ -10,11 +10,13 @@ def canonical(x):return json.dumps(x,sort_keys=True,ensure_ascii=False,separator
 def fingerprint(x):return hashlib.sha256(canonical(x).encode()).hexdigest()
 def string(x,limit,empty=False):
     if not isinstance(x,str) or len(x)>limit or (not empty and not x.strip()):raise ValueError('Invalid or oversized text field')
+    try:x.encode('utf-8')
+    except UnicodeEncodeError:raise ValueError('Invalid or oversized text field')
     return x
 
 def import_bundle(identity,class_id,bundle,*,commit=False):
     if class_id not in identity.classes():raise ValueError('Unknown class')
-    if not isinstance(bundle,dict) or bundle.get('schema')!=1 or set(bundle)-{'schema','questions','taxonomy','attempts'}:raise ValueError('Use canonical import schema 1')
+    if not isinstance(bundle,dict) or type(bundle.get('schema')) is not int or bundle.get('schema')!=1 or set(bundle)-{'schema','questions','taxonomy','attempts'}:raise ValueError('Use canonical import schema 1')
     qs=bundle.get('questions',[]);attempts=bundle.get('attempts',[])
     if not isinstance(qs,list) or not isinstance(attempts,list) or len(qs)>10000 or len(attempts)>50000:raise ValueError('Invalid batch size')
     path=identity.class_path(class_id);upgrade(path);roster=set(identity.roster(class_id))
@@ -42,6 +44,7 @@ def import_bundle(identity,class_id,bundle,*,commit=False):
                 result['questions_added']+=1
         if 'taxonomy' in bundle:
             tags=bundle['taxonomy']
+            if not isinstance(tags,dict) or not isinstance(tags.get('question_tags'),list) or any(not isinstance(t,dict) or not isinstance(t.get('question_id'),str) for t in tags['question_tags']):raise ValueError('Invalid taxonomy: expected question_tags list of objects with question_id')
             # Retagging a previously answered untagged question would change the
             # interpretation of old evidence; require a separate reviewed migration.
             for t in tags['question_tags']:

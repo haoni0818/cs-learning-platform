@@ -163,9 +163,19 @@ window.FocusBlock=(()=>{
     else if(live)setPrimary('player-pause','Pause '+noun);
     else if(mode==='done')setPrimary('player-play','Start a 5-min break');
     else setPrimary('player-play','Start block');
-    secondary.hidden=mode!=='done'&&mode!=='paused'&&!onBreak();
+    const hideSecondary=mode!=='done'&&mode!=='paused'&&!onBreak();
+    // Hiding the focused button drops keyboard focus to the body; hand
+    // it to the primary action first (Reset/End break/Another block and
+    // a break ending under a focused End break all land here).
+    if(hideSecondary&&!secondary.hidden&&document.activeElement===secondary)
+      primary.focus({preventScroll:true});
+    secondary.hidden=hideSecondary;
     secondary.textContent=mode==='done'?'Another block':onBreak()?'End break':'Reset block';
-    presetBtns.forEach(b=>{b.disabled=live||mode==='paused';});
+    presetBtns.forEach(b=>{
+      if((live||mode==='paused')&&!b.disabled&&document.activeElement===b)
+        primary.focus({preventScroll:true});
+      b.disabled=live||mode==='paused';
+    });
     if(mode!=='done')dock.querySelector('.fb-status').textContent='';
   }
   function ticker(){
@@ -259,7 +269,7 @@ window.FocusBlock=(()=>{
     weekText.textContent=total
       ?total+(total===1?' block · ':' blocks · ')+minutes+' min'
       :'No blocks yet';
-    dotsEl.setAttribute('aria-label','Blocks in the last seven days: '+days
+    dotsEl.setAttribute('role','img');dotsEl.setAttribute('aria-label','Blocks in the last seven days: '+days
       .map((d,i)=>d.slice(5).replace('-','/')+' '+counts[i]).join(', '));
   }
   // --- shell --------------------------------------------------------------

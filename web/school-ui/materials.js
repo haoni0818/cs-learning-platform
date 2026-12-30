@@ -25,7 +25,7 @@ window.Materials = (() => {
         !file.size || file.size>6*1024*1024) throw Error('Choose a PDF up to 6 MiB.');
     return new Promise((resolve,reject)=>{
       const reader=new FileReader();
-      reader.onerror=()=>reject(Error('Could not read this file.'));
+      reader.onerror=reader.onabort=()=>reject(Error('Could not read this file.'));
       reader.onload=()=>resolve(reader.result);
       reader.readAsDataURL(file.slice(0,file.size,'application/pdf'));
     });
@@ -85,6 +85,13 @@ window.Materials = (() => {
     const next=button(pager,'Next',()=>{offset+=30;selected=null;load();},'btn btn-sm');
     const reader=add(grid,'article','','card mat-reader');
     reader.id='material-reader';
+    // Reader buttons (Mark as read / Download / Publish) are rebuilt on
+    // every load; remember which one had focus so a poll or the reload
+    // after Mark as read does not drop keyboard focus to body.
+    let readerFocus=null;
+    const captureReaderFocus=()=>{
+      if (reader.contains(document.activeElement)) readerFocus=document.activeElement.id||null;
+    };
     if (staff) {
       editor=compose();
       button(bar,'New resource',()=>{
@@ -123,6 +130,7 @@ window.Materials = (() => {
     }
 
     async function load(background=false) {
+      captureReaderFocus();
       const seq=background ? version : ++version;
       if (!background) {
         notice.textContent='Loading resources…';
@@ -133,6 +141,9 @@ window.Materials = (() => {
       try {
         const data=await api(root+'?chapter='+chapter+'&offset='+offset);
         if (seq!==version) return;
+        if (!data || typeof data !== 'object') throw Error('Resources unavailable');
+        if (!Array.isArray(data.items)) data.items=[];
+        if (!data.counts || typeof data.counts !== 'object') data.counts={};
         const state=JSON.stringify(data);
         if (background && state===lastList) return;
         lastList=state;
@@ -147,6 +158,8 @@ window.Materials = (() => {
         pager.hidden=!offset && !data.more;
         prev.disabled=!offset;
         next.disabled=!data.more;
+        const focusedId=background&&list.contains(document.activeElement)
+          ?document.activeElement.dataset?.material:null;
         list.replaceChildren();
         if (!data.items.length) {
           selected=null;
@@ -164,13 +177,19 @@ window.Materials = (() => {
           add(b,'small',(staff?(row.published?'Published':'Draft')+' · '+row.readers+' readers':
               row.is_read?'Read':'Unread')+(row.pdf_bytes?' · PDF':''),'mat-meta');
         }
-        await show(selected,background);
+        if (focusedId) list.querySelector('[data-material="'+CSS.escape(focusedId)+'"]')
+          ?.focus({preventScroll:true});
+        await show(selected,background,true);
       } catch (err) {
         if (seq===version) {lastList='';error(err);}
       }
     }
 
-    async function show(id,background=false) {
+    async function show(id,background=false,focusCaptured=false) {
+      if (!focusCaptured) {
+        if (reader.contains(document.activeElement)) captureReaderFocus();
+        else readerFocus=null;
+      }
       selected=id;
       const seq=++version;
       for (const b of list.children) b.setAttribute('aria-current',b.dataset.material===id?'true':'false');
@@ -182,10 +201,11 @@ window.Materials = (() => {
         const row=await api(root+'/'+id);
         if (seq!==version) return;
         reader.replaceChildren();
-        add(reader,'p','CHAPTER '+row.chapter+'   /   '+chapters[row.chapter-1],'mat-kicker');
-        add(reader,'h2',row.title);
+        add(reader,'p','CHAPTER '+row.chapter+(chapters[row.chapter-1]?'   /   '+chapters[row.chapter-1]:''),'mat-kicker');
+        const title=add(reader,'h2',row.title);title.tabIndex=-1;
         const info=staff?(row.published?'Published':'Draft')+' · '+row.readers+' readers':row.is_read?'Read':'Unread';
-        add(reader,'p',info+'  ·  '+new Date(row.changed_at).toLocaleDateString('en-GB'),'mat-meta');
+        const changed=new Date(row.changed_at);
+        add(reader,'p',info+'  ·  '+(Number.isNaN(changed.getTime())?'—':changed.toLocaleDateString('en-GB',{timeZone:'Asia/Shanghai'})),'mat-meta');
         add(reader,'div',row.body,'mat-text');
         const actions=add(reader,'div','','mat-actions');
         if (row.pdf_bytes) {
@@ -204,6 +224,11 @@ window.Materials = (() => {
         },staff&&row.published?'btn btn-outline-primary':'btn btn-primary');
         change.id=staff?'material-toggle':'material-read';
         change.disabled=!staff && row.is_read;
+        if (readerFocus) {
+          const target=reader.querySelector('#'+CSS.escape(readerFocus));
+          readerFocus=null;
+          (target&&!target.disabled?target:title).focus({preventScroll:true});
+        }
       } catch (err) {
         if (seq===version) {lastList='';reader.replaceChildren();error(err);}
       }

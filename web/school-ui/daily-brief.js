@@ -46,7 +46,7 @@ window.DailyBrief=(()=>{
     return pending;
   }
   function words(value){
-    return value.toLowerCase().replace(/[’']/g,'').replace(/\b(?:ch|chapter)\.?\s*0*1\b/g,'chapter1')
+    return String(value).normalize('NFKC').toLowerCase().replace(/[’']/g,'').replace(/\b(?:ch|chapter)\.?\s*0*1\b/g,'chapter1')
       .replace(/[^a-z0-9]+/g,' ').trim().split(' ').map(w=>w.length>3?w.replace(/s$/,''):w);
   }
   function matches(s,terms){
@@ -247,7 +247,8 @@ window.DailyBrief=(()=>{
       filter();list.scrollTop=scroll;scroll=0;
       if(load&&!library&&!status.childElementCount)loadStatus(status,load,filter);
     }
-    input.oninput=()=>{query=input.value;filter();list.scrollTop=0;};
+    input.oninput=e=>{if(e?.isComposing)return;query=input.value;filter();list.scrollTop=0;};
+    input.addEventListener('compositionend',()=>{query=input.value;filter();list.scrollTop=0;});
     panel.onkeydown=e=>{
       if(e.isComposing)return;
       if(e.key==='Escape'){

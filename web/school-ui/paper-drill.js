@@ -380,8 +380,12 @@ window.PaperDrill=(()=>{
       // The numeric keyboards on some phones omit the minus sign.
       const sign=button(row,'pd-sign','±',()=>{
         if(answer.disabled)return;
-        if(answer.value.startsWith('-'))answer.value=answer.value.slice(1);
-        else if(answer.value.length<64)answer.value='-'+answer.value;
+        // Fold a leading space / full-width minus first, or the toggle
+        // would produce "- -5" / "-－5" instead of flipping the sign.
+        const value=answer.value.trim().replace(/^[－−]/,'-');
+        if(value.startsWith('-'))answer.value=value.slice(1);
+        else if(value.length<64)answer.value='-'+value;
+        else answer.value=value;
         answer.dispatchEvent(new Event('input'));answer.focus();
       });
       sign.setAttribute('aria-label','Change sign');
@@ -404,14 +408,40 @@ window.PaperDrill=(()=>{
     }
     if(q.hint)feedback('hint','Previous hint',q.hint);
     let tries=q.tries,pending,busy=false,missed='';
+    // Mirror the server's answer folding (paper_drills.check /
+    // network_papers._term) so the same wrong answer rewritten
+    // (full-width, hex case, 0x/0b prefix, grouping spaces, leading
+    // zeros/sign, a unit suffix, word case) cannot burn another try.
+    const fold=v=>{
+      let s=v.normalize('NFKC').replace(/[\u2212\u2013\ufe63]/g,'-')
+        .replace(/[\u3000\u00a0\u202f]/g,' ').trim();
+      if(q.format==='binary'||q.format==='hex'){
+        if(/^0[xb]/i.test(s))s=s.slice(2);
+        return s.replace(/ /g,'').toUpperCase();
+      }
+      if(q.format==='integer'||q.format==='decimal'){
+        s=s.replace(/(?:\s*(?:bytes?|kibibytes?|megabytes?|samples\/s|samples per second|bits?|B|KiB|MB|Hz|字节|次\/秒|位))$/i,'');
+        const m=s.replace(/[,\s]/g,'').match(/^([+-]?)(\d+)(?:\.(\d+))?$/);
+        if(m){
+          const whole=m[2].replace(/^0+(?=\d)/,'');
+          const frac=(m[3]||'').replace(/0+$/,'');
+          const zero=whole==='0'&&!frac;
+          return (m[1]==='-'&&!zero?'-':'')+whole+(frac?'.'+frac:'');
+        }
+        return s.toLowerCase();
+      }
+      s=s.replace(/,/g,'').replace(/\s+/g,' ').toLowerCase().replace(/\.$/,'').trim();
+      if(/^[a-z](?:\.[a-z]){1,5}$/.test(s))s=s.replace(/\./g,'');
+      return s;
+    };
     answer.oninput=()=>{
-      go.disabled=busy||!answer.value.trim()||answer.value.trim()===missed;
+      go.disabled=busy||!answer.value.trim()||fold(answer.value)===missed;
       if(note.dataset.kind==='invalid')note.replaceChildren();
     };
     form.onsubmit=async e=>{
       e.preventDefault();
       const value=answer.value.trim();
-      if(!current(s,id)||!value||value===missed||busy||go.disabled)return;
+      if(!current(s,id)||!value||fold(value)===missed||busy||go.disabled)return;
       if(!pending||pending.answer!==value||pending.tries!==tries){
         pending={unit:q.unit,key:q.key,tries,answer:value,request_id:crypto.randomUUID()};
         if(s.chapter===2)pending.chapter=2;
@@ -440,7 +470,7 @@ window.PaperDrill=(()=>{
       if(!current(s,id))return;
       s.recent=q.unit;tries=reply.tries;pending=null;go.disabled=false;s.changed=true;
       if(!reply.correct){
-        missed=value;busy=false;lock(false);go.disabled=true;go.textContent='Check again';
+        missed=fold(value);busy=false;lock(false);go.disabled=true;go.textContent='Check again';
         feedback('hint','Try again',reply.hint);
         if(choice){
           const previous=radios.find(b=>b.checked);

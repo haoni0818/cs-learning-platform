@@ -151,6 +151,10 @@
     earnedNow=null;
     try{
       const data=JSON.parse(profiles.read());
+      if(!profiles.cloud&&recall.needsBank(data)){
+        profiles.alert('This profile uses newer questions. Load the latest version to keep your progress.',true);
+        return false;
+      }
       if(data&&Array.isArray(data.days)&&['passed','cards','tries','sessions'].every(k=>data[k]&&typeof data[k]==='object'&&!Array.isArray(data[k]))){
         state=data;
         if(!Number.isInteger(state.chapter)||state.chapter<2||!networks.labelFor(state.chapter))delete state.chapter;
@@ -1061,7 +1065,7 @@
       resume=null;
       // Report open homework to the Today planner (see home()); a
       // submitted version awaiting marks/feedback is not a candidate.
-      const report=open=>refreshPlan?.('week1',open?
+      const report=open=>refreshPlan?.('week1',open&&!archive?
         {kind:'homework',id:'g11-week1',title:'G11 homework · Week 1',
           cta:open,open:()=>openPapers(false,null,resume)}:null);
       if(!summary){
@@ -1083,6 +1087,7 @@
         }
         resume='draft';
         if(local.base!==version){
+          report(null);
           labels('Check draft',(version?'V'+version+' received · ':'')+'Compare with this device','Review draft',true);
           return;
         }
@@ -1632,9 +1637,12 @@
       // homeworkEntry/WeeklyStudent report candidates by source and
       // the main card re-plans in place; the homework card below stays.
       const homeworkBySource=new Map();
+      // The planner keeps input order for equal priorities. Current work
+      // and checks come first regardless of which request completed first.
+      const openHomework=()=>['weekly','week1'].map(key=>homeworkBySource.get(key)).filter(Boolean);
       let mainCard=null,homeworkSig='[]',mainRendered=false;
       const buildTodayList=()=>{
-      const list=[...homeworkBySource.values()];
+      const list=openHomework();
       // Pass every due verification: TodayTask.plan applies the cap and
       // counts the rest as deferred, so truncating here would understate
       // the "more checks moved to later days" note on a large backlog.
@@ -1714,7 +1722,7 @@
       refreshPlan=(source,candidate)=>{
         if(candidate)homeworkBySource.set(source,candidate);
         else homeworkBySource.delete(source);
-        const sig=JSON.stringify([...homeworkBySource.values()]
+        const sig=JSON.stringify(openHomework()
           .map(c=>[c.id,c.title,c.cta]));
         if(sig===homeworkSig||!mainCard?.isConnected)return;
         homeworkSig=sig;
@@ -2679,6 +2687,7 @@
   function check(q,raw){
     return matches(q,q.format==='choice'?raw:coach.normalise(q,raw));
   }
+  const accountNotice='Student account · Sign out on shared devices';
   async function init(){
     try{
       if(boardPath()){
@@ -2703,7 +2712,7 @@
         window.ClassGarden?.mount();
         if(profiles.cloud){
           persistent=true;
-          storage.textContent='Student account · Sign out on shared devices';
+          storage.textContent=accountNotice;
         }
       }else{
         const exportButton=document.createElement('button');
@@ -2717,7 +2726,7 @@
         document.querySelector('#profiles').append(exportButton);
       }
       if(!persistent)storage.textContent='Practice only · No local storage';
-      read();
+      if(read()===false){topics=null;clear();return;}
       if(window.ClassCloud?.g12&&profiles.peek?.()==null)state.chapter=3;
       if(persistent)pythonWorkspace()?.migrate();
       profiles.onRefresh?.(()=>{
@@ -2739,9 +2748,18 @@
       }
       route();
       if(restoreY!==null)window.scrollTo(0,restoreY);
-    }catch{
-      topics=null;clear();add(app,'p','loading','Could not open practice. Check your connection.');
-      button(app,'primary','Retry',()=>location.reload());
+    }catch(error){
+      const update=error?.code==='bank-update';
+      if(window.ClassCloud?.code){
+        // LocalProfiles opened before account restoration. Its switcher
+        // and guest code do not belong on an interrupted account screen.
+        document.querySelector('#profile')?.remove();
+        storage.textContent=accountNotice;
+      }
+      topics=null;clear();add(app,'p','loading',update?
+        'Your saved questions need a newer version. Reload this page to continue. Your progress is unchanged.':
+        'Could not open practice. Check your connection.');
+      button(app,'primary',update?'Reload questions':'Retry',()=>location.reload());
       if(window.ClassCloud?.code)button(app,'exit','Sign out',async()=>{
         const code=window.ClassCloud.code;
         if(window.G12Homework?.hasPending?.(code)&&
@@ -2923,7 +2941,7 @@
     }
     if(!topics||!persistent||previewOnly||!profiles.stale(e))return;
     if(inActivity()||document.querySelector('dialog[open]')){profiles.conflict();return;}
-    state=fresh();read();home();
+    state=fresh();if(read()===false){topics=null;return;}home();
   });
   document.addEventListener('visibilitychange',()=>{
     if(topics&&!previewOnly&&!document.hidden&&!inActivity()&&!document.querySelector('dialog[open]')){

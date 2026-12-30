@@ -33,7 +33,11 @@ window.CardStudio=(()=>{
     if(!row)return window.StudyPlan.topicName(t)||'Other cards';
     return (full?'Ch. '+row.chapter+' · ':'')+row.label;
   }
-  const normalize=q=>q.normalize('NFKC').toLowerCase().replace(/[\s·、,，_\-]/gu,'');
+  // Chapter references fold to one form so "chapter 01", "ch1" and
+  // "第1章" all find Chapter 1, like the other search surfaces.
+  const normalize=q=>q.normalize('NFKC').toLowerCase().replace(/[\s·、,，_\-]/gu,'')
+    .replace(/第0*(\d+)章/g,'chapter$1')
+    .replace(/\bch(?:apter)?\.?0*(\d+)/g,'chapter$1');
   function matches(row,term){
     return [row.label,row.topic,chapter(row.chapter),...row.aliases].some(k=>normalize(k).includes(term));
   }
@@ -145,7 +149,10 @@ window.CardStudio=(()=>{
         if(item.shared)button(actions,'co-link cs-browse','Class posts',()=>browse(item.topic),'stack-2');
       }
     }
-    q.addEventListener('input',()=>{params.term=q.value;list();});
+    // Do not filter on half-composed IME text (pinyin intermediates flash
+    // "No matches" and spam the live region); search once composition ends.
+    q.addEventListener('input',e=>{if(e.isComposing)return;params.term=q.value;list();});
+    q.addEventListener('compositionend',()=>{params.term=q.value;list();});
     list();
   }
   function picker(parent,preferred,onChange){

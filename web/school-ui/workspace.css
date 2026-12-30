@@ -1,5 +1,6 @@
 /* Application tokens and layout over locally hosted Tabler Core. */
 :root {
+  color-scheme:light;
   --brand:#4355d8; --brand-dark:#3547c2; --brand-tint:#edf0ff;
   --ink:#1c273a; --muted:#627086; --line:#e0e5ee; --canvas:#f5f7fb;
   --tblr-font-sans-serif:Inter,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
@@ -359,3 +360,5 @@ time{font-size:12px;color:var(--muted)}
   #question .mode-switch button{padding-inline:3px;font-size:11px}
   #question-flag{width:34px}
 }
+@media(pointer:coarse){#answer{font-size:16px}}
+@media(pointer:coarse){#navigator .form-control,#navigator .form-select{font-size:16px}}

@@ -5,7 +5,7 @@ window.TodayFocus=(()=>{
   const url=t=>'/v1/student-path?'+new URLSearchParams(t?{view:'today',topic:t}:{view:'today'});
   const label=t=>window.CardStudio.label(t);
   const exam=q=>navigation.describe({id:q}).label;
-  const when=day=>day.slice(5).replace('-','/')+' onwards';
+  const when=day=>typeof day==='string'&&day.length>=10?day.slice(5,10).replace('-','/')+' onwards':'Awaiting review';
   const earned=['Not yet passed','First pass','Next-day check','7-day review'];
   const paperNames={begin:'Start paper',history:'Redo question',retry:'Correct answer',transfer:'Next-day check',retained:'7-day review'};
   const reasons={assigned:'Assignment',set:'Personal set',history:'Past mistakes',retry:'Last attempt',due:'New question due',cards:'Cards due',
@@ -57,7 +57,7 @@ window.TodayFocus=(()=>{
     }
     if(point){
       add(line,'span','tf-paper-label',(t.latest?'Latest · ':'History · ')+exam(point.question_id));
-      const parts=point.parts?.length?point.parts:[point];
+      const parts=Array.isArray(point.parts)&&point.parts.length?point.parts:[point];
       for(const x of parts){
         add(line,'span','tf-point '+(x.score*100<x.max_marks*80?'weak':'ok'),
           (x.part||'Full question')+' '+x.score+'/'+x.max_marks);
@@ -78,6 +78,12 @@ window.TodayFocus=(()=>{
     return b;
   }
   function render(p,t,change,back,pinned){
+    if(!p||!t||typeof t!=='object'||typeof t.topic!=='string')return;
+    // Malformed counts must not crash Today or print "Earned · undefined".
+    const count=v=>Number.isFinite(v)&&v>0?Math.trunc(v):0;
+    const tally=o=>{const out={};if(o&&typeof o==='object')for(const k of Object.keys(o))out[k]=count(o[k]);return out;};
+    t={...t,cards:tally(t.cards),peers:tally(t.peers),
+       level:Math.min(earned.length-1,count(t.level))};
     const root=add(p,'section','sp-box tf-panel');
     root.setAttribute('aria-label','Today’s focus');
     Object.assign(root.dataset,{topic:t.topic,stage:t.stage,level:t.level});
@@ -94,7 +100,7 @@ window.TodayFocus=(()=>{
       }
       groups.get(item.chapter).append(new Option('Ch. '+item.chapter+' · '+item.label,item.topic));
     }
-    if(!select.options.length)select.add(new Option(label(t.topic),t.topic));
+    if(![...select.options].some(o=>o.value===t.topic))select.add(new Option(label(t.topic),t.topic));
     select.value=t.topic;select.onchange=()=>change(select.value);
     if(pinned)button(control,'tf-reset',()=>change(''),'Recommended');
     proof(root,t);

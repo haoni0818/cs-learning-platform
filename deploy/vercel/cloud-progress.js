@@ -9,6 +9,13 @@ window.CloudProgress=(()=>{
   let sending=null,checking=false,refresh,expired=false,goals,ended=false;
   const pendingKey=()=> 'cs-pending:'+new URL('./',location.href).pathname+':'+api.code;
   const encode=value=>JSON.stringify(clean(value));
+  // Do not accept the revision stamp for a snapshot this bundle would
+  // truncate. A later, otherwise valid compare-and-set would erase it.
+  function checkBank(state){
+    if(window.GuestRecall?.needsBank?.(state)){
+      throw Object.assign(Error('Reload to open your saved questions.'),{code:'bank-update'});
+    }
+  }
   const latest=()=>head?.version||0;
   const dirty=()=>current!==null&&(sending!==null||current!==head?.payload);
   const reporting=()=>!!window.GoalSync?.pending();
@@ -211,13 +218,20 @@ window.CloudProgress=(()=>{
     const prior=head;
     checking=true;
     try{
-      let next;
+      let next,raw;
       try{
         next=await api.snapshot();
         if(!next||next.revision<=(prior?.revision||0)||next.version<(prior?.version||0))return;
-        next={...next,payload:encode(JSON.parse(next.payload))};
+        raw=JSON.parse(next.payload);
       }catch{return;} // A failed background read must never interrupt practice.
       if(blocked||busy||dirty()||!api.code||document.hidden||head!==prior||window.G12Homework?.active)return;
+      if(window.GuestRecall?.needsBank?.(raw)){
+        blocked=true;
+        document.querySelector('#app').inert=true;
+        display('Your saved questions need a newer version. Select Retry to reload this page.',true);
+        return;
+      }
+      try{next={...next,payload:encode(raw)};}catch{return;}
       const previous=current;
       head=next;current=next.payload;
       try{if(current===previous||refresh())return;}
@@ -284,27 +298,45 @@ window.CloudProgress=(()=>{
         }catch(e){
           if(api.code)await api.logout();
           if(e.message==='Cancelled')throw Error('Sign-in cancelled. No local progress was copied.');
-          throw Error(e.message.startsWith('Check your code')?e.message:'Unable to open your account. Check your connection and try again.');
+          throw Error(e.message.startsWith('Check your code')||e.message.startsWith('Browser storage')?e.message:'Unable to open your account. Check your connection and try again.');
         }
       });
       return local;
     }
-    const copy=JSON.parse(sessionStorage.getItem(pendingKey()));
+    if(head)checkBank(JSON.parse(head.payload));
+    // Every snapshot written by pending() has a days array, even before
+    // the first check-in. An unrelated JSON object would otherwise clean
+    // to an empty profile and could replace real progress.
+    function pendingProfile(raw){
+      if(typeof raw!=='string')return null;
+      let value;
+      try{value=JSON.parse(raw);}catch{return null;}
+      if(!Array.isArray(value?.days))return null;
+      checkBank(value);
+      try{return encode(value);}catch{return null;}
+    }
+    let copy=null,profile=null;
+    try{copy=JSON.parse(sessionStorage.getItem(pendingKey()));}catch{}
+    if(Number.isSafeInteger(copy?.revision)&&copy.revision>=0)profile=pendingProfile(copy.payload);
+    // sent is optional evidence of an earlier write, never the latest draft.
+    // Without a valid exact match we cannot acknowledge a changed revision.
+    const replay=profile?pendingProfile(copy.sent):null;
     const same=copy?.revision===(head?.revision||0);
-    if(copy?.payload!==undefined&&(copy.payload!==head?.payload||(same&&copy.sent!==undefined))){
+    let acknowledged=false;
+    if(profile&&(copy.payload!==head?.payload||(same&&replay!==null))){
       current=copy.payload;
-      const acknowledged=head&&copy.revision+1===head.revision&&copy.sent===head.payload;
+      acknowledged=head&&replay!==null&&copy.revision+1===head.revision&&copy.sent===head.payload;
       blocked=!same&&!acknowledged;
-      if(same&&copy.sent!==undefined)sending=encode(JSON.parse(copy.sent));
-      if(acknowledged)pending(current);
+      if(same)sending=replay;
     }else{
-      sessionStorage.removeItem(pendingKey());
+      try{sessionStorage.removeItem(pendingKey());}catch{}
       current=head?.payload??null;
     }
     if(current!==null){
-      const safe=encode(JSON.parse(current));
+      const safe=profile??encode(JSON.parse(current));
       if(head?.payload===current)head.payload=safe;
       current=safe;
+      if(acknowledged)pending(current);
     }
     mount(code);
     goals=window.GoalSync?.start(api,pendingKey()+':goals',()=>head?JSON.parse(head.payload):null,progressStatus);

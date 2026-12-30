@@ -136,6 +136,20 @@ window.ChapterRun=(()=>{
     window.NetworkRun.path(container,{...data,units,current,total:30},1,unit=>load(unit,'play'));
     parkLink(container);
   }
+  // Match daily_items.check for each notation. ASCII letters distinguish
+  // case. Only a binary question treats 0B as a prefix.
+  function retryKey(value,q){
+    let s=value.replace(/[\uFF01-\uFF5E]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0))
+      .replace(/\u2212/g,'-').replace(/[\u3000\u2009\u202f\u00a0]/g,' ').trim();
+    if(q.format==='hex')return s.replace(/^0x/i,'').toUpperCase();
+    if(q.format==='binary')return s.replace(/^0b/i,'').replace(/ /g,'');
+    if(q.format!=='denary')return s;
+    if(q.unit_label==='%')s=s.replace(/ *%$/,'');
+    const m=s.match(/^([+-]?)(\d+|\d{1,3}(?:,\d{3})+|\d{1,3}(?: \d{3})+)(?:\.0+)?$/);
+    if(!m)return s;
+    const digits=m[2].replace(/[ ,]/g,'').replace(/^0+(?=\d)/,'');
+    return m[1]==='-'&&digits!=='0'?'-'+digits:digits;
+  }
   function exercise(data,id){
     const q=data.current,g=data.units[q.unit-1],mixed=q.unit===7;
     const page=box(root,'cr-exercise cr-tone-'+q.unit);
@@ -183,7 +197,7 @@ window.ChapterRun=(()=>{
       del.setAttribute('aria-label','Delete one digit');
     }else keys.hidden=true;
     const error=node(form,'p','cr-error');error.setAttribute('role','alert');
-    let attempt=q.tries,pending,busy=false,missed='';
+    let attempt=q.tries,pending,busy=false,missed=null;
     const feed=box(sheet,'cr-feedback');feed.setAttribute('role','status');feed.hidden=true;
     const foot=box(sheet,'cr-foot');
     const submit=button(foot,'cr-btn cr-submit','Check answer',()=>form.requestSubmit(),'check');
@@ -196,13 +210,13 @@ window.ChapterRun=(()=>{
     }
     if(q.hint)feedback(false,false,q.hint,q.guide);
     answer.addEventListener('input',()=>{
-      error.textContent='';submit.disabled=busy||!answer.value.trim()||answer.value.trim()===missed;
+      error.textContent='';submit.disabled=busy||!answer.value.trim()||retryKey(answer.value,q)===missed;
     });
     form.onsubmit=async e=>{
       e.preventDefault();
       if(busy||!active(id)||submit.disabled)return;
       const value=answer.value.trim();
-      if(!value||value===missed)return;
+      if(!value||retryKey(value,q)===missed)return;
       if(!pending||pending.answer!==value||pending.tries!==attempt)
         pending={unit:q.unit,step:q.step,tries:attempt,...(q.quick?{quick:true}:{}),answer:value,request_id:crypto.randomUUID()};
       busy=true;error.textContent='';submit.disabled=true;answer.disabled=true;
@@ -222,7 +236,7 @@ window.ChapterRun=(()=>{
             bar.querySelector('.cr-meter').setAttribute('aria-valuenow',q.step+1);
           }
         }else{
-          missed=value;busy=false;answer.disabled=false;answer.focus({preventScroll:true});answer.select();
+          missed=retryKey(value,q);busy=false;answer.disabled=false;answer.focus({preventScroll:true});answer.select();
           for(const n of keys.children)n.disabled=false;
           submit.disabled=true;submit.textContent='Check again';
         }

@@ -254,6 +254,73 @@ test('explicit sign-out confirms pending G12 answers and cleans only the active 
   assert.equal(tab.app.reloaded,true);
 });
 
+test('a damaged earlier send cannot erase a newer draft or replay an empty profile', async () => {
+  const key='cs-pending:/:student';
+  const {id,items}=(await open({})).window.WeekOne;
+  const current=items[0].id;
+  const draft={base:0,answers:{[current]:'307'},current,reviewing:false,updated:'2026-12-28T08:00:00.000Z'};
+  const payload=JSON.stringify({days:[100,101],homework:{id,versions:[],draft},privateNote:'omit-this'});
+  for(const sent of ['{broken',null,42,{},[],'null','[]','true','42','"text"','{}',
+      '{"unknown":1}','{"days":"bad"}','{"days":[],"homework":{}}']){
+    const server={head:{revision:3,version:0,stamp:'3',payload:'{"days":[100]}'}};
+    const storage=new Map([[key,JSON.stringify({revision:3,payload,sent})]]);
+    const {account,app}=await open(server,storage);
+    assert.equal(app.inert,false);
+    assert.equal(JSON.parse(account.read()).homework.draft.answers[current],'307');
+    await account.flush();
+    assert.equal(server.head.revision,4);
+    assert.equal(server.head.version,0);
+    assert.deepEqual(JSON.parse(server.head.payload).days,[100,101]);
+    assert.equal(JSON.parse(server.head.payload).homework.draft.answers[current],'307');
+    assert.doesNotMatch(server.head.payload,/omit-this/);
+    assert.equal(storage.has(key),false);
+  }
+});
+
+test('reload keeps the latest copy until confirmed and replays only a valid earlier send', async () => {
+  for(const sent of ['{broken','{"days":[100]}']){
+    const key='cs-pending:/:student',payload='{"days":[100,101]}';
+    const server={pause:'before'},storage=new Map([[key,JSON.stringify({revision:0,payload,sent})]]);
+    const tab=await open(server,storage);
+    assert.deepEqual(JSON.parse(tab.account.read()).days,[100,101]);
+    assert.ok(storage.has(key));
+    delete server.pause;
+    const resumed=await open(server,storage);
+    await resumed.account.flush();
+    assert.equal(server.head.revision,sent==='{broken'?1:2);
+    assert.deepEqual(JSON.parse(server.head.payload).days,[100,101]);
+    assert.equal(storage.has(key),false);
+  }
+});
+
+test('without valid acknowledgement evidence, a newer cloud revision protects both copies', async () => {
+  const key='cs-pending:/:student',payload='{"days":[100,101]}';
+  for(const sent of ['{broken','null','[]','{"days":[98]}']){
+    const head={revision:4,version:0,stamp:'4',payload:'{"days":[99]}'};
+    const server={head},storage=new Map([[key,JSON.stringify({revision:3,payload,sent})]]);
+    const {account,app}=await open(server,storage);
+    assert.equal(app.inert,true);
+    assert.equal(account.save({days:[102]}),false);
+    await assert.rejects(account.flush(),/Cannot sync/);
+    assert.deepEqual(JSON.parse(account.read()).days,[100,101]);
+    assert.equal(JSON.parse(storage.get(key)).payload,payload);
+    assert.equal(server.head,head);
+  }
+});
+
+test('a malformed latest copy never promotes an older send over the server', async () => {
+  for(const payload of ['{broken','[]','null','"text"','{}','false',42,null,
+      '{"unknown":1}','{"days":"bad"}','{"days":[],"homework":{}}']){
+    const head={revision:3,version:0,stamp:'3',payload:'{"days":[99]}'},server={head};
+    const storage=new Map([['cs-pending:/:student',JSON.stringify({revision:3,payload,sent:'{"days":[100]}'})]]);
+    const {account}=await open(server,storage);
+    await account.flush();
+    assert.deepEqual(JSON.parse(account.read()).days,[99]);
+    assert.equal(server.head,head);
+    assert.equal(storage.size,0);
+  }
+});
+
 test('a card rated while the daily check-in reply was in flight survives reload', async () => {
   const server = {pause:'after'};
   const tab = await open(server);
@@ -340,6 +407,57 @@ test('a foreground read cannot erase a new local edit made during its request', 
   await settle();
   assert.deepEqual(JSON.parse(tab.account.read()).days,[203]);
   assert.equal(tab.storage.size,1);
+});
+
+const nextBankRound={day:20816,ids:[1,356,2],pos:1,item:1,results:[true],cards:false,
+  variants:{356:1},weeklySkill:356};
+test('an older tab cannot adopt a new stamp and write back a filtered Daily or flashcard',async()=>{
+  for(const progress of [{sessions:{daily:nextBankRound}},
+    {cards:{880:true},goalCards:{20814:880,20815:880},cardReviews:{880:{stage:2,day:20815,due:20818}}},
+    {recent:{0:100}},{marks:[{kind:'practice',id:356,index:2}]},
+    {chapterChecks:{19:{seq:1,first:{items:[{skill:356,variant:2}],results:[]}}}}]){
+    const server={head:{revision:1,version:0,stamp:'1',payload:'{"days":[]}' }},tab=await open(server);
+    const before=tab.account.read();
+    tab.account.onRefresh(()=>assert.fail('must not render a filtered version'));
+    const payload=JSON.stringify({days:[],...progress});
+    server.head={revision:4,version:0,stamp:'4',payload};
+    tab.visible();await settle();
+    assert.equal(tab.app.inert,true);
+    assert.equal(tab.account.read(),before);
+    assert.equal(tab.account.save({days:[]}),false);
+    await assert.rejects(tab.account.flush(),/Cannot sync/);
+    assert.equal(server.head.payload,payload);
+    await tab.app.controls.retry();
+    assert.equal(tab.app.reloaded,true);
+    await assert.rejects(open(server),{code:'bank-update'});
+    assert.equal(server.head.revision,4);
+  }
+});
+
+test('a rollback leaves the pending and in-flight snapshots byte-for-byte intact for a current tab',async()=>{
+  const key='cs-pending:/:student',old='{"days":[]}',next=JSON.stringify({days:[],sessions:{daily:nextBankRound}});
+  for(const [remote,payload,sent] of [[old,next],[old,old,next],[next,old]]){
+    const server={head:{revision:3,version:0,stamp:'3',payload:remote}};
+    const bytes=JSON.stringify({revision:3,payload,sent}),storage=new Map([[key,bytes]]);
+    await assert.rejects(open(server,storage),{code:'bank-update'});
+    assert.equal(storage.get(key),bytes);
+    assert.equal(server.head.revision,3);
+    assert.equal(server.head.payload,remote);
+    assert.equal(server.reports,undefined);
+  }
+});
+
+test('the bank guard distinguishes cards, numeric skills and homework IDs and ignores unrelated data',async()=>{
+  const tab=await open({});
+  const needs=tab.window.GuestRecall.needsBank;
+  const round={...nextBankRound,ids:[0,1,2],variants:{1:0},weeklySkill:1};
+  assert.equal(needs({days:[],sessions:{daily:round},cards:{0:false},recent:{1:0},
+    tries:{bonus:4,'00356':2},marks:[{kind:'warmup',id:6,index:1}]}),false);
+  assert.equal(needs({days:[],sessions:{'cards-1':{...round,cards:true,ids:[10,11,12,13]}}}),false);
+  assert.equal(needs({days:[],sessions:{daily:{...round,ids:[0,'week-one',2]}}}),false);
+  assert.equal(needs({days:[],sessions:{daily:{...round,variants:{2:100}}}}),true);
+  assert.equal(needs({days:[12],logs:{12:[{id:356,index:0,correct:false}]}}),true);
+  assert.equal(needs({days:[],skillMisses:{356:[{index:0,corrected:false}]}}),true);
 });
 
 test('expired sessions recover pending progress only on the same signed-in account', async () => {

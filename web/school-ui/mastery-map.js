@@ -105,11 +105,19 @@ window.MasteryMap=(()=>{
         if(source.id)sectionOf.set(source.id,group.section);
     }
     const a2Evidence=new Map();
-    for(const row of attempts?.questions||[]){
+    // A failed or incomplete overview cannot establish that a section was
+    // never attempted. Keep any valid evidence from a partial response.
+    const questions=attempts?.questions;
+    const valid=row=>typeof row?.question_id==='string'&&row.question_id.trim()&&
+      Number.isSafeInteger(row.count)&&row.count>=0;
+    const historyReady=Array.isArray(questions)&&questions.every(valid)&&
+      (attempts.total===undefined||questions.reduce((sum,row)=>sum+row.count,0)===attempts.total);
+    for(const row of Array.isArray(questions)?questions:[]){
+      if(!valid(row))continue;
       const section=sectionOf.get(row.question_id);
       if(!section||!(row.count>0))continue;
       if(!a2Evidence.has(section))a2Evidence.set(section,[]);
-      const graded=row.graded;
+      const graded=Number.isFinite(row.graded?.score)&&Number.isFinite(row.graded?.max_marks)&&row.graded;
       a2Evidence.get(section).push({source:'practice',
         label:'Attempted Paper 3 question'+(graded?
           ' · latest mark '+graded.score+'/'+graded.max_marks:'')});
@@ -121,8 +129,8 @@ window.MasteryMap=(()=>{
         const evidence=a2Evidence.get(section.code)||[];
         chapters.get(n).nodes.push({id:'a2-'+section.code,name:section.code+' '+section.name,
           chapter:n,state:evidence.length?'completed':'unseen',skills:[],evidence,
-          ...(evidence.length?{}:
-            {note:'Paper 3 section — no attempts yet'})});
+          ...(evidence.length?{}:historyReady?{note:'Paper 3 section — no attempts yet'}:
+            {historyUnavailable:true,note:'Paper 3 attempt history unavailable'})});
       }
     }
     return finish(chapters);
@@ -178,6 +186,11 @@ window.MasteryMap=(()=>{
     label.title=labelText;
     const track=add(row,'span','mm-track');
     track.setAttribute('role','img');
+    if(entry.nodes.some(node=>node.historyUnavailable)){
+      track.setAttribute('aria-label',labelText+': attempt history unavailable');
+      add(row,'span','mm-row-count','Unavailable');
+      return row;
+    }
     track.setAttribute('aria-label',labelText+': '+sum.proven+' of '+sum.total+
       ' topics mastered'+(sum.total?', '+DISPLAY.filter(g=>sum.display[g.key])
       .map(g=>sum.display[g.key]+' '+g.label.toLowerCase()).join(', '):''));
@@ -211,7 +224,7 @@ window.MasteryMap=(()=>{
       return list;
     }
     for(const node of entry.nodes){
-      const group=displayOf(node.state);
+      const group=node.historyUnavailable?{key:'unseen',label:'Unavailable'}:displayOf(node.state);
       const pickable=onPickTopic&&onPickTopic(node,true)!==false;
       const row=pickable?button(list,'mm-topic','',()=>onPickTopic(node))
         :add(list,'span','mm-topic');
@@ -235,14 +248,30 @@ window.MasteryMap=(()=>{
     const list=add(wrap,'div','mm-list');
     for(const entry of model.chapters){
       const block=add(list,'div','mm-chapter');
-      let topics=null;
+      let topics=null,label=null;
       const toggle=()=>{
-        if(topics){topics.remove();topics=null;return;}
+        if(topics){topics.remove();topics=null;label?.setAttribute('aria-expanded','false');return;}
         topics=topicList(block,entry,{add,button,onPickTopic});
+        topics.id='mm-topics-'+entry.chapter;
+        label?.setAttribute('aria-expanded','true');
+        label?.setAttribute('aria-controls',topics.id);
       };
-      chapterBar(block,entry,{add,button,
+      // Capture the chapter label element so the toggle can expose its
+      // expanded state without assuming a queryable DOM.
+      const trackAdd=(host,tag,cls,...rest)=>{
+        const el=add(host,tag,cls,...rest);
+        if(cls==='mm-row-label')label=el;
+        return el;
+      };
+      const trackButton=button&&((host,cls,...rest)=>{
+        const el=button(host,cls,...rest);
+        if(cls==='mm-row-label')label=el;
+        return el;
+      });
+      chapterBar(block,entry,{add:trackAdd,button:trackButton,
         onPickChapter:onPickTopic?(chapter,probe)=>probe?true:toggle():onPickChapter,
         current:model.current&&entry.chapter===model.current.chapter});
+      if(onPickTopic)label?.setAttribute('aria-expanded','false');
       if(openChapter===entry.chapter)toggle();
     }
     legend(wrap,add);
@@ -259,8 +288,8 @@ window.MasteryMap=(()=>{
     if(model.current)add(wrap,'span','mm-thumb-note',
       'Now: Ch '+model.current.chapter+' '+model.current.name+' · tap for all chapters');
     wrap.setAttribute('aria-label','Open mastery map'+(entry?
-      '. Chapter '+entry.chapter+', '+chapterSummary(entry).proven+' of '+
-      entry.nodes.length+' topics mastered':'')+
+      '. Chapter '+entry.chapter+', '+(entry.nodes.some(node=>node.historyUnavailable)?
+        'attempt history unavailable':chapterSummary(entry).proven+' of '+entry.nodes.length+' topics mastered'):'')+
       (model.current?'. Now: '+model.current.name:''));
     return wrap;
   }

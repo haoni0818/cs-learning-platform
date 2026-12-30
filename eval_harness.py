@@ -89,9 +89,15 @@ def memory_checks(snapshot=learner_snapshot,planner=plan):
 token_cost = agent_runtime.token_cost
 
 
+def _finite(v):
+    try:return math.isfinite(v)
+    except (TypeError,OverflowError):return False
+
 def percentile(values,p):
-    rows=sorted(values)
-    if not rows or not math.isfinite(p):return None
+    if type(p) not in (int,float) or not _finite(p):return None
+    try:rows=sorted(v for v in values if type(v) in (int,float) and _finite(v))
+    except TypeError:return None
+    if not rows:return None
     p=min(1,max(0,p))
     return rows[max(0,math.ceil(p*len(rows))-1)]
 
@@ -111,6 +117,10 @@ def build_report(label,provider=None,assessor=None,*,require_frozen_cases=False)
     return report,replies
 
 def compare(base,candidate):
+    if not isinstance(base,dict) or not isinstance(candidate,dict):raise ValueError('Incompatible evaluation datasets/harness; rerun baseline')
+    for report in (base,candidate):
+        if not isinstance(report.get('memory'),dict) or not isinstance(report.get('tutor_cases'),list) or not isinstance(report.get('grading'),dict) or not isinstance(report['grading'].get('cases'),list) or not isinstance(report['grading'].get('overall'),dict) or 'fixture_fingerprint' not in report:raise ValueError('Incompatible evaluation datasets/harness; rerun baseline')
+        if any(not isinstance(r,dict) or 'id' not in r for r in report['tutor_cases']+report['grading']['cases']):raise ValueError('Incompatible evaluation datasets/harness; rerun baseline')
     if base.get('schema')!=1 or candidate.get('schema')!=1 or base['fixture_fingerprint']!=candidate['fixture_fingerprint']:raise ValueError('Incompatible evaluation datasets/harness; rerun baseline')
     if set(base['memory'])!=set(candidate['memory']):raise ValueError('Memory checks changed')
     b={r['id']:r for r in base['tutor_cases']};c={r['id']:r for r in candidate['tutor_cases']}
@@ -143,10 +153,10 @@ def blind_packet(cases,a,b,labels=('A','B'),seed=819):
     return {'scale':'0 = fails, 1 = partial, 2 = meets; judge every dimension independently','dimensions':RUBRIC,'cases':packet},key
 
 def score_blind(key,ratings):
-    if not key or set(key)!=set(ratings):raise ValueError('Complete ratings required; no silent exclusion')
+    if not isinstance(key,dict) or not isinstance(ratings,dict) or not key or set(key)!=set(ratings):raise ValueError('Complete ratings required; no silent exclusion')
     totals={};failures={}
     for cid,pair in key.items():
-        if set(pair)!={'left','right'} or pair['left']==pair['right'] or set(ratings[cid])!=set(pair):raise ValueError('Invalid pair')
+        if not isinstance(pair,dict) or not isinstance(ratings[cid],dict) or set(pair)!={'left','right'} or pair['left']==pair['right'] or set(ratings[cid])!=set(pair):raise ValueError('Invalid pair')
         for side,label in pair.items():
             r=ratings[cid][side]
             if set(r)!=set(RUBRIC) or any(type(v) is not int or not 0<=v<=2 for v in r.values()):raise ValueError('Every dimension must be integer 0–2')
@@ -198,7 +208,14 @@ def main(argv=None):
         cases=load_tutor_cases();grades=load_cases(GRADING,QUESTIONS)
         fp=digest({'cases':cases,'grades':grades,'taxonomy':json.loads(TAXONOMY.read_text(encoding='utf8')),'harness':Path(__file__).read_text(encoding='utf8')})
         if a['fixture_fingerprint']!=fp:raise ValueError('Current fixtures differ from reply runs')
-        if Path(args.packet).resolve()==Path(args.key).resolve() or Path(args.packet).exists() or Path(args.key).exists():raise ValueError('Separate new paths required')
-        packet,key=blind_packet(cases,a['replies'],b['replies'],(a['label'],b['label']));write(args.packet,packet);write(args.key,key)
+        destinations=[Path(args.packet).resolve(),Path(args.key).resolve()]
+        if len(set(destinations))!=2 or any(d.exists() or not d.parent.is_dir() for d in destinations):raise ValueError('Separate new paths in existing directories required')
+        packet,key=blind_packet(cases,a['replies'],b['replies'],(a['label'],b['label']))
+        # Never leave a packet without its key (or vice versa): a retry
+        # with the same paths would be blocked as "already exists".
+        try:
+            write(args.packet,packet);write(args.key,key)
+        except Exception:
+            Path(args.packet).unlink(missing_ok=True);Path(args.key).unlink(missing_ok=True);raise
     else:print(json.dumps(score_blind(read(args.key),read(args.ratings)),indent=2))
 if __name__=='__main__':main()

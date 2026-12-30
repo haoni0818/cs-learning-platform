@@ -1,7 +1,6 @@
 """Catalogue release gates are tied to source editions, not just a question ID."""
 import hashlib
 import importlib.util
-import json
 import sqlite3
 import tempfile
 import unittest

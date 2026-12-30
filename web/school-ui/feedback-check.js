@@ -75,6 +75,15 @@ window.FeedbackCheck=(()=>{
   }
   function render(s,data,submitted=false){
     const {box}=s;
+    // A malformed payload (missing skill, string options) must hide the
+    // optional check instead of throwing inside the history render.
+    if(!data||typeof data!=='object'||!data.skill||typeof data.skill!=='object'||
+       typeof data.skill.label!=='string'||typeof data.stem!=='string'||
+       (data.status!=='passed'&&data.status!=='exhausted'&&data.status!=='unavailable'&&
+        (!Array.isArray(data.options)||!data.options.length||
+         !data.options.every(o=>typeof o==='string')))){
+      box.replaceChildren();box.hidden=true;return;
+    }
     if(data.status==='unavailable'){
       box.replaceChildren();
       box.hidden=true;
@@ -138,7 +147,7 @@ window.FeedbackCheck=(()=>{
       const repeat=s.previous===list.querySelector('input:checked')?.value;
       check.disabled=repeat;
       note.textContent=repeat?'That was your last choice. Try a different one.':
-        data.tries?'Hint · '+data.hint:'';
+        data.tries?(data.hint?'Hint · '+data.hint:'Try another answer.'):'';
     };
     form.onsubmit=async event=>{
       event.preventDefault();

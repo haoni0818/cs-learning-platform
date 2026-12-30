@@ -80,6 +80,8 @@ window.HomeworkEditor=(()=>{
     try{
       const copy=await get(s.id);
       if(!live(s))return;
+      if(!copy||typeof copy!=='object'||(copy.active&&typeof copy.answer!=='string'))
+        throw new Error('Malformed draft response');
       if(!copy.active){inactive(s);return;}
       // A student may already have typed while this request was in flight.
       // An unrelated practice answer must never silently replace homework.
@@ -98,6 +100,8 @@ window.HomeworkEditor=(()=>{
       try{
         const copy=await api('/v1/homework-draft','PUT',body);
         if(!live(s))return;
+        if(!copy||typeof copy!=='object'||(copy.active&&typeof copy.answer!=='string'))
+          throw new Error('Malformed draft response');
         if(!copy.active){inactive(s);return;}
         const changed=!!s.base.trim()!==!!copy.answer.trim();
         s.version=copy.version;
@@ -364,7 +368,7 @@ window.SubmissionEdit=(()=>{
     view.edit=ui;
     launch.onclick=()=>{
       const row=view.row;
-      if(!row.can_edit||leaving)return;
+      if(!row.can_edit||leaving||typeof row.answer!=='string')return;
       edits.set(row.id,{revision:row.answer_revision||0,base:row.answer,value:row.answer});
       field.value=row.answer;
       show(view);field.focus({preventScroll:true});
@@ -386,14 +390,14 @@ window.SubmissionEdit=(()=>{
       event.preventDefault();
       const id=view.row.id,s=edits.get(id);
       if(!s||s.busy||save.disabled||leaving)return;
-      s.busy=true;s.error='';
+      s.busy=true;s.error='';let updated=false;
       s.request??={attempt_id:id,revision:s.revision,answer:s.value,request_id:crypto.randomUUID()};
       show(view);
       try{
         const reply=await api('/v1/homework-edit','PUT',s.request);
         if(leaving||edits.get(id)!==s)return;
         if(reply.attempt_id!==id||reply.answer_revision!==s.revision+1)throw new Error();
-        edits.delete(id);
+        edits.delete(id);updated=true;
         const live=studentCards.get(id);
         if(live){
           if((live.row.answer_revision||0)<reply.answer_revision){
@@ -415,7 +419,11 @@ window.SubmissionEdit=(()=>{
       }finally{
         s.busy=false;
         const live=studentCards.get(id);
-        if(live&&!leaving)show(live);
+        if(live&&!leaving){
+          show(live);
+          // The form that held focus is now hidden; land on Edit again.
+          if(updated&&live.edit&&!live.edit.launch.hidden)live.edit.launch.focus({preventScroll:true});
+        }
       }
     };
     return ui;
@@ -424,7 +432,8 @@ window.SubmissionEdit=(()=>{
     const row=view.row,revision=row.answer_revision||0;
     const s=edits.get(row.id);
     const shown=view.card.querySelector('.attempt-answer pre');
-    if(shown.textContent!==row.answer)shown.textContent=row.answer;
+    const answerText=typeof row.answer==='string'?row.answer:'';
+    if(shown.textContent!==answerText)shown.textContent=answerText;
     const include=view.card.querySelector('.tutor .answer-sharing');
     if(include&&revision){include.querySelector('input').checked=false;include.hidden=true;}
     const revise=view.card.querySelector('.load-answer');

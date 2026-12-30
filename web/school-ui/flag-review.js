@@ -28,11 +28,13 @@ window.FlagReview=(()=>{
       count===1?'Try it again before seeing feedback':'Try up to three, one at a time';
   }
   function sync(next,filtered){
+    if(!Array.isArray(filtered))filtered=[];
     flags=next;
     for(const id of notes.keys())if(!next?.has(id))notes.delete(id);
     for(const id of seen.keys())if(!next?.has(id))seen.delete(id);
     const b=el('flag-review-start');
-    b.hidden=!filtered?.length;
+    if(!b){bookLabel();return;}
+    b.hidden=!filtered.length;
     if(!b.hidden){
       const n=Math.min(3,filtered.length);
       const label=filtered.some(q=>notes.has(q.id))?'Continue review':'Review '+n+' flagged '+(n===1?'question':'questions');
@@ -83,7 +85,7 @@ window.FlagReview=(()=>{
     // Keep the chosen filter stable for this short round. Give unfinished
     // notes priority, then prefer papers not yet seen in this tab.
     const order=id=>notes.has(id)?-1:seen.get(id)||0;
-    const queue=ids.filter(id=>flags?.has(id)).sort((a,b)=>order(a)-order(b)).slice(0,3);
+    const queue=(Array.isArray(ids)?ids:[]).filter(id=>flags?.has(id)).sort((a,b)=>order(a)-order(b)).slice(0,3);
     if(!queue.length)return;
     const d=add(document.body,'dialog','fr-dialog');
     d.setAttribute('aria-label','Review flagged questions');
@@ -133,7 +135,7 @@ window.FlagReview=(()=>{
   }
   async function question(s,card,host,data){
     host.replaceChildren();
-    if(data.reading?.length){
+    if(Array.isArray(data.reading)&&data.reading.length){
       card.url=paperLayoutURL(data.reading,host);
     }else if(data.has_image){
       add(host,'p','fr-muted','Opening the original…');

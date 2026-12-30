@@ -20,7 +20,7 @@ window.CardDrafts=(()=>{
     root.querySelector('.cs-top').after(area);
     const head=box(area,'df-head');
     icon(head,'folder');node(head,'h2','','My drafts');
-    if(!data){
+    if(!data||!Array.isArray(data.items)){
       node(head,'span','df-fine','Could not load drafts. Retrying soon.');
       return;
     }
@@ -32,8 +32,8 @@ window.CardDrafts=(()=>{
     for(const d of data.items){
       const slot=node(list,'article','df-item');
       const info=box(slot,'df-info');
-      node(info,'strong','',d.title.trim()||'Untitled card');
-      node(info,'small','',(d.parent_id?'Revision · ':'')+window.CardStudio.label(d.topic)+' · '+fmt.format(new Date(d.updated_at)));
+      node(info,'strong','',(typeof d.title==='string'?d.title.trim():'')||'Untitled card');
+      node(info,'small','',(d.parent_id?'Revision · ':'')+window.CardStudio.label(d.topic)+' · '+(Number.isNaN(Date.parse(d.updated_at))?'—':fmt.format(new Date(d.updated_at))));
       const row=box(slot,'df-row');
       const url=base+'/'+d.id;
       async function run(fn){
@@ -93,8 +93,11 @@ window.CardDrafts=(()=>{
       loading=true;read.textContent='Loading example…';
       try{
         const set=await api(base+'/examples?'+new URLSearchParams({topic}));
-        if(!help.isConnected||set.topic!==topic)return;
-        items=set.items;paint();
+        if(!help.isConnected||set?.topic!==topic)return;
+        const usable=Array.isArray(set.items)?set.items.filter(
+          item=>item&&typeof item.front==='string'&&typeof item.back==='string'):[];
+        if(!usable.length){read.textContent='No example for this topic yet. Close and reopen to try again.';return;}
+        items=usable;paint();
       }catch{read.textContent='Example unavailable. Close and reopen to try again.';}
       finally{loading=false;}
     };

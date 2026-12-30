@@ -13,12 +13,13 @@ window.ClassRelay=(()=>{
     if(glyph)b.prepend(icon(b,glyph));
     return b;
   }
-  const short=day=>new Date(day+'T00:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'});
+  const short=day=>{const d=new Date(day+'T00:00:00Z');
+    return Number.isNaN(d.getTime())?'—':d.toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'});};
   // Spread first cards across empty topics. The random offset is local to
   // this page and does not use an identifier or any personal history.
   const pick=crypto.getRandomValues(new Uint16Array(1))[0];
   function pickTopic(pool,lesson){
-    const similar=pool.filter(t=>lesson?.cards.some(c=>c.topic===t.topic));
+    const similar=pool.filter(t=>lesson?.cards?.some(c=>c.topic===t.topic));
     const options=similar.length?similar:pool;
     return options[pick%options.length].topic;
   }
@@ -32,7 +33,7 @@ window.ClassRelay=(()=>{
       const pool=topics.filter(test);
       if(pool.length)return [kind,pickTopic(pool,lesson)];
     }
-    return ['warm',topics[pick%topics.length].topic];
+    return topics.length?['warm',topics[pick%topics.length].topic]:['warm',null];
   }
   function entry(parent){
     const b=button(parent,'sp-box sp-share rl-entry','',()=>window.Community.relay());
@@ -87,16 +88,16 @@ window.ClassRelay=(()=>{
       const draft=missing.length?missing:ready;
       if(draft.length)root.dataset.draft=pickTopic(draft,d.lesson);
       const verb={write:'Write a card',practice:'Practise class cards',warm:'Warm up'}[action];
-      const b=button(lead,'co-main rl-next',verb+' · '+window.CardStudio.label(topic),
+      if(topic) { const b=button(lead,'co-main rl-next',verb+' · '+window.CardStudio.label(topic),
         ()=>actions[action](topic),action==='write'?'pencil':'stack-2');
-      b.dataset.topic=topic;
+      b.dataset.topic=topic; }
     }
     if(actions.select)window.RelayLesson.show(lead,d,teacher,actions);
     const art=add(top,'img','rl-art');art.alt='';art.src='/ui/relay.svg';
     const goals=add(root,'ol','rl-goals');
     goal(goals,t.writers,'Write together',t.writers?'At least two authors published':'Two authors need to publish');
-    goal(goals,t.published===3,'Topic coverage',t.published+' / 3 topics with cards');
-    goal(goals,t.practiced===3,'Peer practice',t.readers?'Practised '+t.practiced+' / 3 topics':'3 classmates across 3 topics');
+    goal(goals,t.published>=3,'Topic coverage',Math.min(3,t.published)+' / 3 topics with cards');
+    goal(goals,t.practiced>=3,'Peer practice',t.readers?'Practised '+Math.min(3,t.practiced)+' / 3 topics':'3 classmates across 3 topics');
     if(!teacher){
       const count=[t.complete,d.mine.published>0,d.mine.practiced>=2,d.mine.guide].filter(Boolean).length;
       const jump=button(root,'rl-jump','My badges · '+count+' / 4',()=>{
@@ -118,7 +119,7 @@ window.ClassRelay=(()=>{
       const line=box(tile,'rl-line');
       const mark=box(line,'rl-symbol');
       icon(mark,d.chapter===1?glyphs[i]:'stack-2');
-      const name=item.label;
+      const name=item?.label||window.CardStudio.label(x.topic);
       add(line,'strong','',name);
       const state=add(tile,'span','rl-state',x.shared?x.shared+(x.shared===1?' card':' cards'):teacher?'No published cards yet':'Waiting for a card');
       if(!teacher){
@@ -126,7 +127,7 @@ window.ClassRelay=(()=>{
         if(x.pending)state.append(' · In review');
         if(x.checked)state.append(' · Practised this week');
       }
-      add(tile,'p','',item.prompt);
+      if(item?.prompt)add(tile,'p','',item.prompt);
       if(!teacher){
         const bar=box(tile,'rl-bar');
         function action(cls,txt,fn,main){

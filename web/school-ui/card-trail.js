@@ -18,19 +18,19 @@ window.CardTrail=(()=>{
     const wrap=box(p,'co-hero cp-hero');
     redraw=()=>{
     wrap.replaceChildren();
-    const n=g.tracks?.[params.chapter]||g.next;
+    const n=g.tracks?.[params.chapter]||g.next||{kind:'done',count:0,reason:''};
     const copy=box(wrap,'co-copy');
     const topic=g.topics.find(r=>r.topic===n.topic);
     const tags={learn:'Next set',review:n.count+' due',resume:'Continue',shared:'Class cards',done:'Done for today'};
     const verbs={learn:'Start',resume:'Continue',review:'Review',shared:'Study class cards'};
-    add(copy,'span','co-label',(params.chapter>12?'A2':'AS')+'  /  '+tags[n.kind]+' · Ch. '+params.chapter);
+    add(copy,'span','co-label',(params.chapter>12?'A2':'AS')+'  /  '+(tags[n.kind]||'Next set')+' · Ch. '+params.chapter);
     add(copy,'h2','',n.topic?label(n.topic):n.count?'Mixed review':'All done for today!');
     add(copy,'p','',window.CSEnglish?.text(n.reason)??n.reason);
     if(g.deferred&&window.DueQueue)add(copy,'p','co-sub',window.DueQueue.deferralCopy(
       g.deferred,g.deferred_from?Date.parse(g.deferred_from)/86400000:null));
     if(n.count){
       const b=button(copy,'co-dark',()=>start('next',null,null,null,params.chapter));
-      icon(b,'bolt');b.append(verbs[n.kind]+' · '+n.count+(n.count===1?' card':' cards'));
+      icon(b,'bolt');b.append((verbs[n.kind]||'Start')+' · '+n.count+(n.count===1?' card':' cards'));
     }
     const img=add(wrap,'img');img.src='/ui/trek.svg';img.alt='';img.width=354;img.height=263;
     };redraw();
@@ -51,6 +51,12 @@ window.CardTrail=(()=>{
     }
   }
   function draw(p,g,start){
+    if(!p||!g||typeof g!=='object')return;
+    // Malformed catalogue payloads must not take down the flashcards home.
+    g={...g,topics:Array.isArray(g.topics)?g.topics.filter(t=>t&&typeof t==='object'):[],
+       shared:Array.isArray(g.shared)?g.shared.filter(t=>t&&typeof t==='object'):[],
+       summary:Object.fromEntries(['total','known','retained'].map(k=>[k,
+         Number.isFinite(g.summary?.[k])&&g.summary[k]>0?Math.trunc(g.summary[k]):0]))};
     shared(p,g,start);
     const s=g.summary;
     const bar=box(p,'co-line cp-bar'),intro=box(bar,'');
@@ -106,12 +112,12 @@ window.CardTrail=(()=>{
         add(list,'p','cp-empty','No matches. Try an abbreviation or another keyword.');
         const b=button(list,'co-link',()=>go(params.chapter));b.append('Back to chapter');return;
       }
-      const progress=add(strip,'progress','co-meter');progress.max=total;progress.value=seen;
+      const progress=add(strip,'progress','co-meter');progress.max=Math.max(1,total);progress.value=Math.min(Math.max(0,seen),progress.max);
       progress.setAttribute('aria-label','Reviewed '+seen+' / '+total);
       rows.forEach((r,i)=>{
         const row=box(list,'cp-row');
         const preferred=g.tracks?.[params.chapter]||g.next;
-        const next=r.topic===preferred.topic&&preferred.kind==='learn';
+        const next=!!preferred&&r.topic===preferred.topic&&preferred.kind==='learn';
         const b=button(row,'co-topic cp-node',()=>start('topic',r.topic,null,null,r.chapter));
         b.dataset.topic=r.topic;
         b.dataset.state=r.due?'due':r.retained===r.total?'gold':r.known===r.total?'ok':next?'next':r.seen?'partial':'new';
@@ -131,7 +137,8 @@ window.CardTrail=(()=>{
         icon(b,'chevron-right');
       });
     }
-    input.oninput=()=>{params.term=input.value;render();};
+    input.oninput=e=>{if(e.isComposing)return;params.term=input.value;render();};
+    input.addEventListener('compositionend',()=>{params.term=input.value;render();});
     select.onchange=()=>go(Number(select.value));
     render();
   }

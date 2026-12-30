@@ -15,6 +15,7 @@ window.DueQueue = (() => {
   const validDay = d => Number.isInteger(d) && Math.abs(d)<=lastDay;
 
   function plan(items,today,options={}) {
+    if(!options||typeof options!=='object')options={};
     if (!validDay(today)) throw new RangeError('Invalid due-queue day');
     const caps = {...CAPS,...(options.caps||{})};
     if (items==null || typeof items[Symbol.iterator]!=='function')
@@ -61,7 +62,7 @@ window.DueQueue = (() => {
   function deferralCopy(count,nextOn) {
     if (!Number.isFinite(count)||count<1) return '';
     count=Math.floor(count);
-    const when = !Number.isFinite(nextOn) ? ' over the next few days' :
+    const when = !validDay(nextOn) ? ' over the next few days' :
       ' from '+new Date(nextOn*86400000).toLocaleDateString('en-GB',
         {day:'numeric',month:'short',timeZone:'UTC'});
     return count+' more '+(count===1?'is':'are')+' paced'+when+
