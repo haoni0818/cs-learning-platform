@@ -25,3 +25,6 @@
 .tn-answer{background:#eef7f2;border-radius:8px;padding:10px 12px}
 .tn-retrieval{color:var(--muted,#5a6b62)}
 button:focus-visible,summary:focus-visible,textarea:focus-visible{outline:3px solid var(--accent,#0b6e4f);outline-offset:2px}
+.tn-layer-note{color:var(--muted,#5a6b62);font-size:.9em;margin:0 0 10px}
+.tn-blank{color:var(--muted,#5a6b62);letter-spacing:.02em}
+.tn-completion p{margin:6px 0}

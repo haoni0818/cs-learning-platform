@@ -857,6 +857,7 @@ window.StudyPlan=(()=>{
       window.TopicNotes.render(masteryHost,data,{add,api,syllabus:node.name.split(' ')[0],
         button:(host,label,cls,fn)=>mapButton(host,cls,label,fn),
         stateLabel:window.MasteryMap.displayOf(node.state).label,
+        state:node.state,
         onBack:()=>{masteryPromise=null;masteryAt=0;loadMastery();},
         // AS practice returns to the Today focus for this topic; A2
         // opens the Past papers filter preselected to the section
