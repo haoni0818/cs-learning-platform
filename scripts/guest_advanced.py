@@ -18,19 +18,22 @@ import theory15
 import theory16
 import theory17
 import theory18
+import theory_checks_13_15
+import theory_checks_16_18
+import programming_checks
 from scripts.guest_networks import network_topics
 
 PARALLELS = tuple(((m.VARIANTS, m.HINTS), *m.ROUNDS)
                   for m in (g12_variants_oop, g12_variants_logic, g12_variants_assembly))
 
 
-def _theory_rounds(chapter, examples):
-    # Authors group examples by operation. Store the first new example for
-    # each operation at indices 4..7, the second at 8..11, then 12..15.
-    ids = range(4 * (chapter + 2), 4 * (chapter + 2) + 3)
+def _choice_rounds(start, examples, count):
+    # Authors group examples by operation. Each consecutive block of four
+    # contains one more example per operation in the original order.
+    ids = range(start, start + 3)
     if set(ids) != set(examples):
-        raise ValueError(f"Unexpected skills for chapter {chapter}")
-    rounds = [([], []) for _ in range(3)]
+        raise ValueError(f"Unexpected skill group starting at {start}")
+    rounds = [([], []) for _ in range(count)]
     for skill in ids:
         if len(examples[skill]) != 4:
             raise ValueError(f"Expected four operations for skill {skill}")
@@ -46,8 +49,26 @@ def _theory_rounds(chapter, examples):
     return rounds
 
 
-THEORY_ROUNDS = tuple(_theory_rounds(ch, m.EXAMPLES) for ch, m in enumerate(
-    (theory13, theory14, theory15, theory16, theory17, theory18), 13))
+THEORY_ROUNDS = tuple(_choice_rounds(60 + 4 * n, m.EXAMPLES, 3) for n, m in enumerate(
+    (theory13, theory14, theory15, theory16, theory17, theory18)))
+
+
+def _append_checks(rounds, examples, first_id):
+    # A fourth parallel leaves room for a hinted attempt before three
+    # independent reviews. Do not reseed or replace published questions.
+    expected = {first_id + 4 * n + j for n in range(len(rounds)) for j in range(3)}
+    if set(examples) != expected:
+        raise ValueError(f"Unexpected follow-up skills starting at {first_id}")
+    result = []
+    for n, prior in enumerate(rounds):
+        start = first_id + 4 * n
+        group = {s: [(row,) for row in examples[s]] for s in range(start, start + 3)}
+        result.append((*prior, *_choice_rounds(start, group, 1)))
+    return tuple(result)
+
+
+THEORY_ROUNDS = _append_checks(THEORY_ROUNDS, theory_checks_13_15.EXAMPLES | theory_checks_16_18.EXAMPLES, 60)
+PARALLELS = _append_checks(PARALLELS, programming_checks.EXAMPLES, 84)
 
 
 def _extra_feedback(parallels, start):
@@ -118,8 +139,8 @@ def _extend(result, parallels, seed):
     # operation with new inputs and a different correct answer position.
     seen = {item["prompt"] for t in result for skill in t["skills"] for item in skill["items"]}
     for n, (topic, rounds) in enumerate(zip(result, parallels, strict=True)):
-        if len(rounds) != 3:
-            raise ValueError("Each operation needs three independent follow-ups")
+        if len(rounds) != 4:
+            raise ValueError("Each operation needs four parallel examples")
         for batch, (variants, alternatives) in enumerate(rounds, 1):
             for s, (skill, rows, hints) in enumerate(zip(topic["skills"], variants, alternatives, strict=True)):
                 rng = Random(f"{seed}-parallel:{n}:{s}:{batch}")

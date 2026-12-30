@@ -21,17 +21,17 @@ const ids=[60,61,62,64,65,66,68,69,70,72,73,74,76,77,78,80,81,82,84,85,86,88,89,
 
 test('the published and parallel prompts keep distinct links with two usable hints',()=>{
   for(const id of ids){
-    assert.equal(net.variantCount(id),16);
+    assert.equal(net.variantCount(id),20);
     const labels=[0,1,2,3].map(i=>net.choiceLabel(id,i));
     assert.equal(new Set(labels).size,4);
     assert.ok(labels.every(s=>s&&s.trim()===s&&s.length<=36));
-    for(let index=0;index<16;index++){
+    for(let index=0;index<20;index++){
       assert.equal(net.choiceOperation(id,index),index%4);
       assert.equal(net.choiceLabel(id,index),labels[index%4]);
       assert.equal(net.programmingOperation(id,index),id>=84?index%4:undefined);
       const question=peer.get(topics,id,index,0);
       assert.ok(question.item.options.every(o=>o.toLowerCase()!==labels[index%4].toLowerCase()));
-      const alternatives=[0,4,8,12].map(n=>n+index%4).filter(n=>n!==index);
+      const alternatives=[0,4,8,12,16].map(n=>n+index%4).filter(n=>n!==index);
       assert.deepEqual([...peer.options(topics,id,index)],alternatives);
       for(const style of [0,1]){
         const hash='#challenge/2/'+id+'/'+index+'/'+style;
@@ -41,27 +41,27 @@ test('the published and parallel prompts keep distinct links with two usable hin
         if(style)assert.notEqual(link.hint,question.hint);
       }
     }
-    assert.equal(peer.parse(topics,'#challenge/2/'+id+'/16/1'),null);
+    assert.equal(peer.parse(topics,'#challenge/2/'+id+'/20/1'),null);
   }
-  for(const [id,index] of [[58,0],[63,0],[69,-1],[82,16],[90,'3'],[96,0]]){
+  for(const [id,index] of [[58,0],[63,0],[69,-1],[82,20],[90,'3'],[96,0]]){
     assert.equal(net.choiceOperation(id,index),undefined);
     assert.equal(net.choiceLabel(id,index),undefined);
   }
-  for(const [id,index] of [[60,1],[82,2],[87,1],[91,3],[95,0],[84,'0'],[84,-1],[84,16],[84,0.5]])
+  for(const [id,index] of [[60,1],[82,2],[87,1],[91,3],[95,0],[84,'0'],[84,-1],[84,20],[84,0.5]])
     assert.equal(net.programmingOperation(id,index),undefined);
 });
 
 test('each miss can receive three different independent checks of the exact operation',()=>{
-  for(const id of ids)for(let index=0;index<16;index++){
+  for(const id of ids)for(let index=0;index<20;index++){
     const state={};
     assert.ok(recall.record(state,id,index,100,false));
     const seen=new Set([index]);
     for(let stage=0;stage<3;stage++){
       const due=state.reviews[id].due;
-      const next=recall.pick(state,id,due,16);
+      const next=recall.pick(state,id,due,20);
       assert.equal(next%4,index%4);
       assert.ok(!seen.has(next));
-      assert.equal(recall.record(state,id,(next+1)%16,due,true,true,false),false);
+      assert.equal(recall.record(state,id,(next+1)%20,due,true,true,false),false);
       assert.ok(recall.record(state,id,next,due,true,true,false));
       seen.add(next);
     }
@@ -71,15 +71,15 @@ test('each miss can receive three different independent checks of the exact oper
 });
 
 test('a mixed Daily log, pinned questions and the current question survive profile cleaning',()=>{
-  const ids=[60,74,94],variants={60:15,74:10,94:13};
+  const ids=[60,74,94],variants={60:19,74:18,94:13};
   const rows=ids.map(id=>({id,index:variants[id],correct:false,scheduled:false}));
-  const daily={day:101,ids,pos:1,results:[false],item:10,variants};
+  const daily={day:101,ids,pos:1,results:[false],item:18,variants};
   const state={days:[100],logs:{100:rows},recent:variants,sessions:{daily},chapter:3};
   assert.ok(focus.complete(rows));
-  assert.ok(!focus.complete([...rows.slice(0,2),{...rows[2],index:16}]));
+  assert.ok(!focus.complete([...rows.slice(0,2),{...rows[2],index:20}]));
   const clean=JSON.parse(JSON.stringify(profile.copy(state)));
   assert.deepEqual(clean.recent,variants);
   assert.ok(focus.complete(clean.logs[100]));
-  assert.equal(clean.sessions.daily.item,10);
+  assert.equal(clean.sessions.daily.item,18);
   assert.deepEqual(clean.sessions.daily.variants,variants);
 });
