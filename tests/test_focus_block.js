@@ -6,7 +6,7 @@ const source=require('node:fs').readFileSync(require('node:path').join(__dirname
 
 // The class page mounts the account asynchronously. Drive its header and the
 // student controls with a wall clock that can advance without timer callbacks.
-function fixture(storage=new Map(),now=Date.now(),navigation='navigate'){
+function fixture(storage=new Map(),now=Date.now(),navigation='navigate',cloud={}){
   const events={},nodes=new Map(),listeners={};
   let tick=null,watch,otherDialog=false;
   class Clock extends Date{static now(){return now;}}
@@ -28,7 +28,7 @@ function fixture(storage=new Map(),now=Date.now(),navigation='navigate'){
     addEventListener(k,fn){events[k]=fn;}
   };
   get('app');
-  const window={ClassCloud:{},LocalProfiles:{id:'guest'},addEventListener(k,fn){listeners[k]=fn;},
+  const window={ClassCloud:cloud,LocalProfiles:{id:'guest'},addEventListener(k,fn){listeners[k]=fn;},
     performance:{getEntriesByType:()=>[{type:navigation}]}};
   const sessionStorage={getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)};
   vm.runInNewContext(source,{window,document,sessionStorage,Date:Clock,
@@ -70,6 +70,14 @@ test('Each focus length counts once, excludes pauses and allows a five-minute br
     assert.equal(f.clock(),m+':00');
   }
   assert.equal(f.summary(),'3 blocks · 85 min');
+});
+
+test('a public projection has no login mode and never reads the account',()=>{
+  const cloud={get code(){assert.fail('Projection read the student account');}};
+  const storage=new Map();
+  const f=fixture(storage,Date.now(),'navigate',cloud);
+  f.visible();
+  assert.equal(storage.size,0);
 });
 
 test('A suspended tab catches up without covering another dialog or double-counting',()=>{
