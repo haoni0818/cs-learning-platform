@@ -34,22 +34,62 @@ window.WorkedExample=(()=>{
   // (reversed operands, repeated codes), so those are excluded too:
   // an example must never reveal the answer being attempted. Returns
   // null when nothing safe remains, so callers show nothing.
-  const norm=value=>String(value??'').trim().toLowerCase()
+  const norm=value=>String(value??'').normalize('NFKC').trim().toLowerCase()
     .replace(/\s+/g,' ');
-  function pickExample(items,excludeIndex){
-    if(!Array.isArray(items))return null;
-    const current=items[excludeIndex]||{};
+  // A different answer can still give away this question in its explanation
+  // (for example, an SMTP solution naming IMAP). Compare complete tokens
+  // so "PROM" is not mistaken for "EPROM". Handle grouped binary digits.
+  function mentions(text,answer){
+    const key=norm(answer);
+    if(!key)return false;
+    const value=norm(text);
+    if(/^[01]{4,}$/.test(key)&&new RegExp('(?:^|[^01])'+key.split('').join(' *')+'(?![01])').test(value))return true;
+    const words=s=>s.replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+    const phrase=words(key);
+    return phrase?(' '+words(value)+' ').includes(' '+phrase+' '):value.includes(key);
+  }
+  // A paused chapter check lives outside ordinary sessions. Protect the
+  // current unanswered prompt and later ones, including the follow-up.
+  function pendingExamples(items,{id,chapterChecks,topics}={}){
+    if(!chapterChecks||!Number.isInteger(id))return [];
+    const held=[],prompts=new Set(items.map(row=>norm(row?.prompt)));
+    for(const check of Object.values(chapterChecks)){
+      for(const run of [check?.first,check?.retry]){
+        if(!Array.isArray(run?.items))continue;
+        run.items.forEach((q,pos)=>{
+          if(typeof run.results?.[pos]==='boolean'||!Number.isInteger(q?.skill)||!Number.isInteger(q.variant))return;
+          const bank=q.skill===id?items:topics?.[Math.floor(q.skill/4)]?.skills?.[q.skill%4]?.items;
+          const item=bank?.[q.variant];
+          // Some prompts belong to multiple skills. Unrelated, short
+          // answers (e.g. "1") must not suppress examples in other topics.
+          if(item&&(q.skill===id||prompts.has(norm(item.prompt))))held.push(item);
+        });
+      }
+    }
+    return held;
+  }
+  function pickExample(items,excludeIndex,eligible,context){
+    if(!Array.isArray(items)||!Number.isInteger(excludeIndex)||!items[excludeIndex])return null;
+    const hidden=[items[excludeIndex],...pendingExamples(items,context)];
     for(let i=0;i<items.length;i++){
       const item=items[i];
-      if(i===excludeIndex||!item||typeof item.prompt!=='string'||
+      if(i===excludeIndex||(eligible&&!eligible(i))||!item||typeof item.prompt!=='string'||
         !item.prompt.trim()||typeof item.explanation!=='string'||
         !item.explanation.trim())continue;
-      if(norm(item.prompt)===norm(current.prompt))continue;
-      if(current.answer!==undefined&&current.answer!==null&&
-        norm(item.answer)===norm(current.answer))continue;
+      if(hidden.some(q=>norm(item.prompt)===norm(q.prompt)||
+        [item.prompt,item.answer,item.explanation].some(text=>mentions(text,q.answer))))continue;
       return {index:i,item};
     }
     return null;
+  }
+  // A paused round can own the very variant a second session would teach.
+  // Exclude only unanswered skill slots. Card IDs use a separate namespace.
+  function reserved(sessions,slot,id){
+    // A teacher-selected Daily question keeps its variant on reload even
+    // after the temporary explanation of why it was chosen has gone.
+    if(slot==='daily'&&Number.isInteger(id)&&Number.isInteger(sessions?.daily?.variants?.[id]))return true;
+    return Object.entries(sessions||{}).some(([key,run])=>key!==slot&&!run?.cards&&
+      Array.isArray(run?.ids)&&run.ids.includes(id,run.results?.length||0));
   }
   // Split an explanation into steps (lines, then sentences) so the
   // completion level can blank the final step. Conservative: decimal
@@ -101,9 +141,7 @@ window.WorkedExample=(()=>{
       const masked=maskLastStep(example.explanation);
       // Some explanations state the answer before the final sentence;
       // masking then gives the game away, so fold instead.
-      const leaks=masked&&example.answer!==undefined&&
-        example.answer!==null&&String(example.answer).trim()&&
-        masked.shown.includes(String(example.answer).trim());
+      const leaks=masked&&mentions(masked.shown,example.answer);
       if(masked&&!leaks){
         text(card,'p','we-why',masked.shown);
         add(card,'p','we-blank','Final step: ____________________');
@@ -131,5 +169,5 @@ window.WorkedExample=(()=>{
     body(card);
     return card;
   }
-  return {LEVELS,levelFor,pickExample,stepsOf,maskLastStep,render};
+  return {LEVELS,levelFor,pickExample,reserved,stepsOf,maskLastStep,render};
 })();
