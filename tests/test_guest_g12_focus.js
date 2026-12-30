@@ -223,7 +223,7 @@ test('Week 1 feedback survives the real mixed G12 rotation and a saved Daily rou
   const root=join(__dirname,'..'),window={};
   const early=execFileSync(process.env.PYTHON||(process.platform==='win32'?'python':'python3'),
     ['-B','-X','utf8','-c','import json;from scripts.build_vercel import public_topics;print(json.dumps(public_topics()))'],
-    {cwd:root,encoding:'utf8'});
+    {cwd:root,encoding:'utf8',maxBuffer:2*1024*1024});
   const exams=readFileSync(join(root,'bank_data/exam_points_v1.json'),'utf8');
   for(const file of ['as-hardware-bank','as-processor-bank','g11-theory','g11-algorithms','g11-extension',
     'exam-points','networks','recall','paper-focus','oop-tasks','g12-week','g12-focus','week-one','clean-profile']){
