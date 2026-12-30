@@ -8,9 +8,18 @@ async () => {
   for(let v of [0,1])audit.push(['rewrite',StudioRemix.make(b,idx,n,v)]);
  }
  for(let t of StudioCodes.tools)for(let a of t.fields[0].values.keys())for(let n of t.fields[1].values.keys())audit.push(['studio',t.make(a,n)]);
+ const checks=await ChoiceChecks.load(),seen=new Set();
  for(let q of GuestNetworks.topics.flatMap(t=>t.skills).flatMap(s=>s.items)){
-  audit.push(['choice',q],['check',q.check]);
+  audit.push(['choice',q]);
+  if(!q.check)continue;
+  const ref=q.check.ref;
+  if(Number.isInteger(ref)){
+   if(seen.has(ref)||!checks[ref]?.prompt)throw Error('Invalid quick check '+ref);
+   seen.add(ref);
+   audit.push(['check',checks[ref]]);
+  }else audit.push(['check',q.check]);
  }
+ if(seen.size!==checks.length)throw Error('Unlinked quick checks');
  for(let q of [...WeekOne.items,...Warmup.items.flat(),...Object.values(GuestTransfer.items).flat()])audit.push(['weekly',q]);
  for(let q of [...RepairBits,...RepairMedia,...BeatCases,...ExamCases])audit.push(['case',q]);
  for(let q of [...RecapG11,...RecapG12].flatMap(t=>t.items))audit.push(['review',q]);
