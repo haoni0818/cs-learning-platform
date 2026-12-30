@@ -8,8 +8,33 @@ from network_feedback_b import FEEDBACK as LINKS
 from network_feedback_c import FEEDBACK as WEB
 from paper_three_feedback_a import FEEDBACK as PAPER_3_FIRST
 from paper_three_feedback_b import FEEDBACK as PAPER_3_LAST
-from g12_programming_feedback import FEEDBACK as PROGRAMMING
+from g12_programming_feedback import FEEDBACK as ORIGINAL_PROGRAMMING
+import g12_variants_oop
+import g12_variants_logic
+import g12_variants_assembly
 from scripts.guest_networks import network_topics
+
+PARALLELS = tuple(((m.VARIANTS, m.HINTS), *m.ROUNDS)
+                  for m in (g12_variants_oop, g12_variants_logic, g12_variants_assembly))
+PROGRAMMING = ORIGINAL_PROGRAMMING | {
+    (topic, skill, i): feedback
+    for topic, rounds in enumerate(PARALLELS)
+    for batch, (variants, _) in enumerate(rounds, 1)
+    for skill, rows in enumerate(variants)
+    for i, (_, feedback) in enumerate(rows, 4 * batch)
+}
+
+
+def _choice(entry, key, rng, seen):
+    prompt, answer, b, c, hint, why = entry
+    options = [b, c]
+    rng.shuffle(options)
+    options.insert(key, answer)
+    if len(set(options)) != 3 or prompt in seen or not all(v.strip() for v in entry):
+        raise ValueError(f"Invalid choice prompt: {prompt}")
+    seen.add(prompt)
+    return dict(prompt=prompt, format="choice", options=options, key=key,
+                answer=answer, unit="", hint=hint, explanation=why)
 
 
 def _choice_topics(source, seed, start):
@@ -22,17 +47,8 @@ def _choice_topics(source, seed, start):
             rng = Random(f"{seed}:{n}:{s}")
             positions = [0, 1, 2, rng.randrange(3)]
             rng.shuffle(positions)
-            items = []
-            for key, entry in zip(positions, skill["items"], strict=True):
-                prompt, answer, b, c, hint, why = entry
-                options = [b, c]
-                rng.shuffle(options)
-                options.insert(key, answer)
-                if len(set(options)) != 3 or prompt in seen or not all(v.strip() for v in entry):
-                    raise ValueError(f"Invalid choice prompt for {topic['name']} / {s}")
-                seen.add(prompt)
-                items.append(dict(prompt=prompt, format="choice", options=options, key=key,
-                                  answer=answer, unit="", hint=hint, explanation=why))
+            items = [_choice(entry, key, rng, seen)
+                     for key, entry in zip(positions, skill["items"], strict=True)]
             skills.append(dict(name=skill["name"], items=items))
         if (len(skills) != 3 or len(cards) != 4
                 or any(not c["front"].strip() or not c["back"].strip() for c in cards)):
@@ -54,6 +70,24 @@ def programming():
     result = _choice_topics(TOPICS, "g12-programming-v1", 0)
     if [t["name"] for t in result] != ["Python OOP", "Declarative programming", "Assembly language"]:
         raise ValueError("Programming topic order must match the homework skill IDs")
+    # Generate the published four first. Their order, options and feedback keys
+    # are persisted in profiles and shared links. A parallel tests the same
+    # operation with new inputs and a different correct answer position.
+    seen = {item["prompt"] for t in result for skill in t["skills"] for item in skill["items"]}
+    for n, (topic, rounds) in enumerate(zip(result, PARALLELS, strict=True)):
+        if len(rounds) != 3:
+            raise ValueError("Each programming operation needs three independent follow-ups")
+        for batch, (variants, alternatives) in enumerate(rounds, 1):
+            for s, (skill, rows, hints) in enumerate(zip(topic["skills"], variants, alternatives, strict=True)):
+                rng = Random(f"programming-parallel:{n}:{s}:{batch}")
+                # Each operation uses all three positions. Keep the final
+                # distribution balanced, with no adjacent copies of a key.
+                offset = (1 if (n+s)%2 else -1) * batch
+                for i, (original, (entry, _), hint) in enumerate(zip(skill["items"][:4], rows, hints, strict=True)):
+                    item = _choice(entry, (original["key"] + offset) % 3, rng, seen)
+                    if not hint.strip() or hint.strip() == item["hint"].strip():
+                        raise ValueError(f"Invalid challenge hint for {skill['name']} / {i}")
+                    skill["items"].append(dict(item, parallelOf=i, challengeHint=hint))
     return result
 
 
@@ -65,6 +99,10 @@ def _attach_checks(topics, records, first, seed, seen):
         for s, skill in enumerate(topic["skills"]):
             keys = [0, 1, 0, 1]
             Random(f"{seed}:{n}:{s}").shuffle(keys)
+            for batch in range(1, len(skill["items"]) // 4):
+                extra = [0, 1, 0, 1]
+                Random(f"{seed}:parallel:{n}:{s}:{batch}").shuffle(extra)
+                keys.extend(extra)
             for i, item in enumerate(skill["items"]):
                 row = feedback.pop((n, s, i), None)
                 if not row:
@@ -87,6 +125,8 @@ def public_topics():
     network, theory, code = network_topics(), paper_three(), programming()
     topics = network + theory + code
     seen = {q["prompt"] for t in topics for s in t["skills"] for q in s["items"]}
+    if len(seen) != sum(len(s["items"]) for t in topics for s in t["skills"]):
+        raise ValueError("Duplicate choice question")
     _attach_checks(network, LAN | LINKS | WEB, 1, "check", seen)
     _attach_checks(theory, PAPER_3_FIRST | PAPER_3_LAST, 13, "theory-check", seen)
     _attach_checks(code, PROGRAMMING, 0, "code-check", seen)
