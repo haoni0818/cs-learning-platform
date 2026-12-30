@@ -9,7 +9,7 @@ const source=name=>readFileSync(__dirname+'/../deploy/vercel/'+name+'.js','utf8'
 function fixture(mode='daily',repair='mono_only',fixedCheck=false){
   let active,save=true;
   const all=(selector,root=body)=>root.children.flatMap(n=>[
-    ...(n.tag===selector||n.className.split(' ').includes(selector.slice(1))?[n]:[]),...all(selector,n)]);
+    ...(n.tag===selector||selector.startsWith('.')&&n.className.split(' ').includes(selector.slice(1))?[n]:[]),...all(selector,n)]);
   const get=(selector,root)=>all(selector,root)[0];
   const node=tag=>({
     tag,children:[],className:'',dataset:{},setAttribute(){},showModal(){},close(){this.onclose();},
@@ -37,6 +37,11 @@ function fixture(mode='daily',repair='mono_only',fixedCheck=false){
     skillMisses:{18:[{index:13,via:2,corrected:false,repair:'other'},{index:12,via:1,corrected:false,repair}]}};
   const item={prompt:'Clip size?',answer:'48',format:'denary',explanation:'Worked answer'};
   if(fixedCheck)item.check=exercise('Built in');
+  if(mode==='mixed-review'){
+    profile.chapter=3;
+    Object.assign(window.GuestNetworks,{topics:Array(18),isProgramming:()=>false,
+      choices(form,item,add){add(form,'input');return form;},read:form=>get('input',form).value});
+  }
   const sandbox={window,document,profile,entryPoint:mode,item,history:{},location:{hash:'#today'}};
   for(const name of ['recall','repair','goal-recap']){
     vm.runInNewContext(source(name).replace('/*CHAPTER_ONE_COACHING*/null',JSON.stringify(data)),sandbox);
@@ -48,6 +53,22 @@ function fixture(mode='daily',repair='mono_only',fixedCheck=false){
     if(entryPoint==='daily'||entryPoint==='answers'){
       window.openRecap=()=>openDay(42,entryPoint==='daily'?'fix':'daily',{fromResults:true});
     }
+    else if(entryPoint==='extra'||entryPoint==='mixed-review'){
+      const g12=entryPoint==='mixed-review';
+      slot=g12?'review':'extra';
+      fromGoalReview=g12;
+      const ids=g12?[60,69,84]:[0,18,6],index=g12?2:12;
+      if(g12){
+        topics[17]={skills:[null,{name:'Scheduling',items:[{}, {}, {prompt:'Which policy uses a time slice?',
+          format:'choice',options:['FCFS','Round robin'],answer:'Round robin'}]}]};
+      }else topics[4].skills[2].items[13]={...item,prompt:'Another clip'};
+      recall.remember(state,ids[1],index,false,4,undefined,42);
+      // Q3 has no reference in this older saved round. Never guess a variant.
+      session={ids,day:42,variants:{[ids[0]]:0,[ids[1]]:index},results:[true,false,false],optional:true};
+      window.round=session;
+      roundActions(app,ids.slice(1));
+      window.openRecap=()=>app.querySelector('.end-retry').onclick();
+    }
     else{
       slot='skills-4';
       session={ids:[18],variants:{18:12},day:42,results:[false],optional:entryPoint==='review'};
@@ -55,7 +76,7 @@ function fixture(mode='daily',repair='mono_only',fixedCheck=false){
       window.openRecap=()=>app.querySelector('.end-retry').onclick();
     }
   `),sandbox);
-  const snapshot=()=>JSON.stringify({logs:profile.logs,days:profile.days,reviews:profile.reviews,wins:profile.skillWins});
+  const snapshot=()=>JSON.stringify({logs:profile.logs,days:profile.days,reviews:profile.reviews,wins:profile.skillWins,round:window.round});
   const before=snapshot();
   window.openRecap();
   return {get,all,profile,open:window.openRecap,active:()=>active,setSave:v=>{save=v;},
@@ -126,6 +147,27 @@ test('practice and optional review retain the last saved guide on a corrected or
     assert.equal(get('.recap-caption'),undefined);
     assert.equal(all('.repair-step').length,1);
     assert.equal(get('.repair-prompt').textContent,'Bytes');
+    unchanged();
+  }
+});
+
+test('mixed practice and optional review can fix an exact miss in place across both grades',()=>{
+  for(const mode of ['extra','mixed-review']){
+    const g12=mode==='mixed-review';
+    const {get,all,submit,open,unchanged,profile}=fixture(mode);
+    assert.equal(all('.end-retry').length,1);
+    assert.equal(get('h2').textContent,'Practice · Q2');
+    assert.equal(get('.recap-prompt').textContent,g12?'Which policy uses a time slice?':'Clip size?');
+    submit(g12?'Round robin':'48');
+    get('.recap-next-fix').onclick();
+    assert.equal(get('b',get('.end-retry')).textContent,'Corrected ✓');
+    assert.equal(get('.primary').textContent,g12?'Back to today':'Back to practice');
+    const miss=profile.skillMisses[g12?69:18].find(m=>m.index===(g12?2:12));
+    assert.equal(miss.corrected,true);
+    assert.equal(miss.via,g12?4:5);
+    if(!g12)assert.equal(profile.skillMisses[18].find(m=>m.index===13).corrected,false);
+    open();
+    assert.equal(get('form'),undefined);
     unchanged();
   }
 });

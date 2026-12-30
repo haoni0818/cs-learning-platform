@@ -2882,11 +2882,14 @@
     return true;
   }
   function topicResults(end,missed){
-    const owner=state,round=session,key=slot,topic=Math.floor(round.ids[0]/4);
+    const owner=state,round=session,key=slot;
     const rows=[];
     for(const id of missed){
-      const index=round.variants?.[id],skill=skillFor(id),item=skill?.items[index];
-      if(!item)continue; // Older saved rounds can lack a question reference.
+      const index=round.variants?.[id],skill=skillFor(id),item=skill?.items?.[index];
+      // Older rounds can lack a question reference. A homework follow-up
+      // is only recoverable while its original miss belongs to this version.
+      if(!Number.isInteger(index)||!item)continue;
+      if(!Number.isInteger(id)&&!reviewFor(id)?.misses?.some(m=>m.index===index))continue;
       rows.push({id,index,skill,item,correct:false,number:round.ids.indexOf(id)+1});
     }
     const valid=()=>end.isConnected&&owner===state&&round===session;
@@ -2916,6 +2919,21 @@
         refresh();
       }
     }
+    // A mixed round has no single topic to resume. Keep corrections here
+    // and return to the launcher without starting another set.
+    if(key==='extra'||key==='review'){
+      if(fromGoalReview)return button(end,'primary','Back to today',backToToday);
+      if(mode==='mistakes')return button(end,'primary','Back to mistakes',backToMistakes);
+      button(end,'primary','Back to practice',()=>{
+        openTab('skills');home();
+        const target=key==='extra'&&app.querySelector('.more-practice');
+        if(!target)return revealBook();
+        target.focus({preventScroll:true});
+        target.scrollIntoView({block:'center'});
+      });
+      return;
+    }
+    const topic=Math.floor(round.ids[0]/4);
     // Exact corrections update the book. Similar questions are optional
     // practice and cannot replace a score, a missed original or a review.
     const variants=round.optional?{}:window.ChapterReview.similar(state,topics,rows,day());
@@ -2931,6 +2949,7 @@
   function roundActions(end,missed){
     if(slot.startsWith('skills-')&&(missed.length||session.optional))return topicResults(end,missed);
     if(session.optional){
+      if(slot==='extra'||slot==='review')return topicResults(end,missed);
       button(end,'primary',fromGoalReview?'Back to today':'Back to practice',home);return;
     }
     if(missed.length){
