@@ -206,6 +206,24 @@
     const entries=Number.isInteger(id)?state.skillMisses?.[id]:reviewFor(id)?.misses;
     return !!entries?.find(m=>m.index===index)?.corrected;
   }
+  function retryDraft(d){
+    return {profile:profileKey(),day:day(),slot:'correction',run:'retry-'+d};
+  }
+  function saveCorrection({id,index},right,code,origin){
+    // Update this exact miss only. Neither the learner's first result nor
+    // the calendar or unaided wins should change during a correction.
+    const field=Number.isInteger(id)?'skillMisses':'followUps';
+    const original=state[field];
+    state[field]={...original};
+    if(Number.isInteger(id)){
+      if(!state.skillMisses[id]?.some(m=>m.index===index))recall.remember(state,id,index,false,origin);
+      recall.remember(state,id,index,right,origin,code);
+    }else if(!window.GuestFollowUp.record(state,id,index,day(),right,false)){
+      state[field]=original;return false;
+    }
+    if(save())return true;
+    state[field]=original;return false;
+  }
   function openDay(d,focus='week',{fromResults=false,onReturn}={}){
     const date=d===day()?'Today':new Date(d*86400000).toLocaleDateString('en-GB',{
       weekday:'short',day:'numeric',month:'short',timeZone:'UTC'});
@@ -219,29 +237,16 @@
     if(rows)window.CSMetrics?.feedbackOpen();
     let correctionStarted=false,correctionCompleted=false;
     const origin=[...app.querySelectorAll('.goal-day')].indexOf(document.activeElement);
-    function record({id,index},correct,code){
-      // Retry the exact question, leaving the original score, scheduled
-      // review, and homework versions alone. Never persist the typed answer.
-      const field=Number.isInteger(id)?'skillMisses':'followUps';
-      const original=state[field];
-      state[field]={...original};
-      if(Number.isInteger(id)){
-        if(!state.skillMisses[id]?.some(m=>m.index===index))window.GuestRecall.remember(state,id,index,false,1);
-        window.GuestRecall.remember(state,id,index,correct,1,code);
-      }else if(!window.GuestFollowUp.record(state,id,index,day(),correct,false)){
-        state[field]=original;return false;
-      }
-      if(save()){
-        retried=true;
-        if(!correctionStarted){correctionStarted=true;window.CSMetrics?.correctionStart();}
-        if(correct&&!correctionCompleted){correctionCompleted=true;window.CSMetrics?.correctionComplete();}
-        return true;
-      }
-      state[field]=original;return false;
+    function record(row,correct,code){
+      if(!saveCorrection(row,correct,code,1))return false;
+      retried=true;
+      if(!correctionStarted){correctionStarted=true;window.CSMetrics?.correctionStart();}
+      if(correct&&!correctionCompleted){correctionCompleted=true;window.CSMetrics?.correctionComplete();}
+      return true;
     }
     const before=state.marks;
     window.GoalRecap.open({date,rows,card,daily,focus,terms,check,corrected,record,offer:offerChallenge,
-      backLabel:fromResults?'Back to results':undefined,
+      backLabel:fromResults?'Back to results':undefined,draft:retryDraft(d),
       quickCheck:(host,row)=>quickCheck(host,row.id,row.index),
       marks:marks(),closed:()=>{
         if(fromResults)return onReturn?.();
@@ -449,9 +454,12 @@
       ?{...history.state,browseChapter:state.chapter||1}:history.state;
     try{history.replaceState(entry,'',dest);}catch{}
   }
-  function choosePractice(){
+  function choosePractice(topic){
     openTab('skills');home();
-    app.querySelector('.grid .unit')?.focus();
+    const unit=Number.isInteger(topic)&&app.querySelector('.grid .unit[data-topic="'+topic+'"]');
+    if(!unit)return app.querySelector('.grid .unit')?.focus();
+    unit.focus({preventScroll:true});
+    unit.scrollIntoView({block:'center',behavior:'instant'});
   }
   // Existing topic-practice entry, shared by the mastery-map
   // drilldown and the Today path recommendation.
@@ -1923,6 +1931,7 @@
     topicList(grid,(topic,i)=>{
       const key=window.StudyResume.topicKey(state,topics,i,today);
       const b=button(grid,'unit','',()=>start(key,i));
+      b.dataset.topic=i;
       const score=count('passed',i);
       const size=topic.skills.length;
       if(score===size)lineIcon(add(b,'span','number done'),'check');
@@ -2688,14 +2697,12 @@
       return;
     }
     if(cards)return cardFinish(end,ids,missed);
-    const rhythm=window.GoalWeek.consistency(day(),state.days,cardDays());
-    const runLabel=rhythm.last28+' of last 28 days';
     add(end,'h2',unlock?'unlocked':'',unlock?'Weekly review unlocked!':
       slot==='daily'&&todayCard(day()).done?'Both goals complete!':missed.length?'Round complete':'All correct');
+    // The week and completion badges stay on Today. Here, keep the first
+    // result visible beside the actions that can correct specific misses.
     add(end,'p','',ids.length-missed.length+' of '+ids.length+' correct'+
-      (slot==='daily'?' · '+runLabel:session.optional?' · Schedule unchanged':''));
-    if(slot==='daily')window.EvidenceSignal?.dailySummary(end,
-      {firstTry:ids.length-missed.length,corrected:0});
+      (slot==='daily'||slot.startsWith('skills-')&&!session.optional?' on the first try':session.optional?' · Schedule unchanged':''));
     const pick=teacherPicks.get(session);
     if(slot==='daily'&&pick&&results[ids.indexOf(pick.id)])paperCheck(end,pick.id,pick.returnedDay,'finish');
     if(slot==='daily'&&!pick){
@@ -2768,7 +2775,53 @@
     refresh();
     return true;
   }
+  function topicResults(end,missed){
+    const owner=state,round=session,key=slot,topic=Math.floor(round.ids[0]/4);
+    const rows=[];
+    for(const id of missed){
+      const index=round.variants?.[id],skill=skillFor(id),item=skill?.items[index];
+      if(!item)continue; // Older saved rounds can lack a question reference.
+      rows.push({id,index,skill,item,correct:false,number:round.ids.indexOf(id)+1});
+    }
+    const valid=()=>end.isConnected&&owner===state&&round===session;
+    if(rows.length){
+      const list=add(end,'div','end-reviews');
+      for(const row of rows){
+        const opener=button(list,'end-retry','',()=>{
+          if(!valid())return;
+          window.GoalRecap.open({
+            date:'Practice · Q'+row.number,practice:true,focus:'fix',rows:[row],
+            terms,check,corrected,marks:marks(),draft:retryDraft(round.day),
+            backLabel:'Back to results',closed:refresh,
+            record:(r,right,code)=>valid()&&saveCorrection(r,right,code,round.optional?4:2)
+          });
+        });
+        opener.setAttribute('aria-haspopup','dialog');
+        const label=add(opener,'div');
+        add(label,'strong','','Q'+row.number+' · '+row.skill.name);
+        const due=reviewFor(row.id)?.due;
+        if(Number.isInteger(due))add(label,'small','','Next review · '+when(due));
+        const action=add(opener,'b');
+        function refresh(){
+          const fixed=corrected(row);
+          action.textContent=fixed?'Corrected ✓':'Retry ›';
+          opener.setAttribute('aria-label',(fixed?'View solution':'Retry original question')+' · Q'+row.number+' · '+row.skill.name);
+        }
+        refresh();
+      }
+    }
+    // Exact corrections update the book. Similar questions are optional
+    // practice and cannot replace a score, a missed original or a review.
+    const variants=round.optional?{}:window.ChapterReview.similar(state,topics,rows,day());
+    const ids=missed.filter(id=>Number.isInteger(variants[id]));
+    if(ids.length)button(end,'primary',ids.length===1?'Try a similar question':'Try '+ids.length+' similar questions',()=>{
+      if(valid())rebuildSession(key,ids,'Review',[],false,true,variants);
+    });
+    const back=fromGoalReview||!currentTopic(topic);
+    button(end,ids.length?'exit':'primary',back?'Back to today':'Back to practice',back?backToToday:()=>choosePractice(topic));
+  }
   function roundActions(end,missed){
+    if(slot.startsWith('skills-')&&(missed.length||session.optional))return topicResults(end,missed);
     if(session.optional){
       button(end,'primary',fromGoalReview?'Back to today':'Back to practice',home);return;
     }
@@ -2778,8 +2831,8 @@
         const item=reviewFor(id);
         if(!item)continue;
         const row=add(follow,'div');
-        add(row,'strong','',skillFor(id).name);
-        add(row,'span','',when(item.due));
+        add(row,'strong','','Q'+(session.ids.indexOf(id)+1)+' · '+skillFor(id).name);
+        add(row,'span','',Number.isInteger(item.due)?'Next review · '+when(item.due):when(item.due));
       }
     }
     if(slot==='daily'&&!todayCard(day()).done){
@@ -2798,9 +2851,10 @@
     }
     if(!missed.length&&slot.startsWith('skills-')&&session.ids[0]>=24&&session.ids[0]<60){
       window.NetworkExplain.offer(end,{state,save,today:day,add,button},Math.floor(session.ids[0]/4));
-      button(end,'exit','Back to practice',home);
+      button(end,'exit','Back to practice',()=>choosePractice(Math.floor(session.ids[0]/4)));
       return;
     }
+    if(slot.startsWith('skills-'))return topicResults(end,missed);
     if(missed.length)button(end,'primary','Practise '+missed.length+' now',()=>{
       const k=slot==='daily'||slot==='scheduled'||slot==='extra'?'review':slot;
       // Reuse only the homework follow-up identifiers. A quick review of a

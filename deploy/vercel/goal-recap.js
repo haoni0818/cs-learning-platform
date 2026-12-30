@@ -11,7 +11,7 @@ window.GoalRecap = (() => {
 
   // Only the outcome and an optional closed hint code leave this form.
   // Keep the first attempt and the review calendar unchanged.
-  function retry(detail,row,status,{check,record,offer},onFixed) {
+  function retry(detail,row,status,{check,record,offer,draft},onFixed) {
     const form = add(detail,'form','recap-retry');
     form.autocomplete = 'off';
     const choice=row.item.format==='choice';
@@ -22,6 +22,7 @@ window.GoalRecap = (() => {
       window.ExamLayout?.working(form,row.item);
       const field = add(form,'label','field');
       input = add(field,'input');
+      input.name = 'answer';
       input.placeholder = 'Try again';
       input.setAttribute('aria-label','Retry '+row.skill.name);
       input.maxLength = 32;
@@ -39,6 +40,11 @@ window.GoalRecap = (() => {
     }
     const note = add(detail,'p','recap-result');
     note.setAttribute('role','status');
+    // Unsubmitted work is private to this tab. Share a draft only between
+    // retries of the exact same question, never with a scored attempt.
+    const clearDraft=draft&&window.PromptDraft?.bind(form,{
+      ...draft,id:row.id,index:row.index,item:row.item,pos:0,submit
+    });
     form.onsubmit = e => {
       e.preventDefault();
       if (!form.isConnected) return;
@@ -53,6 +59,7 @@ window.GoalRecap = (() => {
         ? coach.match(row.id,row.index,coach.normalise(row.item,input.value)) : undefined;
       const saved = record(row,right,code);
       if (right && saved===true) {
+        clearDraft?.();
         status.className = 'was-fixed';
         status.textContent = 'Corrected';
         form.remove();
@@ -164,6 +171,11 @@ window.GoalRecap = (() => {
 
   function questions(body,options,close) {
     const {rows,corrected,focus} = options;
+    if(options.practice){
+      const row=rows[0];
+      if(corrected(row))return question(body,row,options,{fixed:true,expanded:true});
+      return corrections(body,options,rows,new Set(),close);
+    }
     const caption = add(body,'div','recap-caption');
     add(caption,'strong','',rows?.length<3?'Daily practice':'Daily three');
     if (!rows?.length) {
@@ -193,7 +205,8 @@ window.GoalRecap = (() => {
   }
 
   function open(options) {
-    const {date,card,daily,focus} = options;
+    const {date,card,focus} = options;
+    const daily=options.daily||options.practice;
     const from = document.activeElement;
     const fixing=focus==='fix'&&daily;
     const dlg = add(document.body,'dialog',fixing?'recap recap-fix':'recap');

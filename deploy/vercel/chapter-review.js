@@ -116,5 +116,23 @@ window.ChapterReview=(()=>{
     for(const miss of options.pending)miss.quickPassed=today;
     return true;
   }
-  return Object.freeze({pick,confirm,practice});
+  // A new practice batch must not repeat the original wording, even if
+  // two bank entries have different variant numbers. Keep the normal
+  // rotation preference whenever it supplies a different question.
+  function similar(state,topics,rows,today){
+    const recall=window.GuestRecall,variants={};
+    const avoid=new Set(rows.map(row=>key(row.item)));
+    for(const {id} of rows){
+      const items=topics[Math.floor(id/4)]?.skills?.[id%4]?.items;
+      if(!Array.isArray(items))continue;
+      const preferred=recall.pick(state,id,today,items.length);
+      const usable=q=>key(q)&&!avoid.has(key(q));
+      const next=usable(items[preferred])?preferred:items.findIndex(usable);
+      if(!index(next,items.length))continue;
+      variants[id]=next;
+      avoid.add(key(items[next]));
+    }
+    return variants;
+  }
+  return Object.freeze({pick,confirm,practice,similar});
 })();

@@ -11,6 +11,18 @@ const bank=(...prompts)=>[{skills:[{items:prompts.map(item)}]}];
 const missed=(index=0,quickDay=100)=>({index,via:4,corrected:false,quickCheck:true,quickDay});
 const stateOf=(...rows)=>({skillMisses:{0:rows}});
 
+test('similar practice excludes equivalent wording and duplicate prompts without altering the schedule',()=>{
+  const topics=bank('Convert A','  CONVERT   Ａ ','Second','First alternative');
+  const questions=(...prompts)=>({items:prompts.map(item)});
+  topics[0].skills.push(questions('Second','FIRST ALTERNATIVE','Try another'),
+    questions('Same','  same '));
+  const rows=topics[0].skills.map(({items},id)=>({id,index:0,item:items[0]}));
+  const state={recent:{0:0,1:0},tries:{0:1},...stateOf(missed())};
+  const before=JSON.stringify(state);
+  assert.deepEqual({...window.ChapterReview.similar(state,topics,rows,101)},{0:3,1:2});
+  assert.equal(JSON.stringify(state),before);
+});
+
 test('a same-day correction still needs a different prompt next Monday',()=>{
   const miss={...missed(),corrected:true},state=stateOf(miss),topics=bank('Data A',' ＤＡＴＡ\n A','new');
   const before=JSON.stringify(state);
