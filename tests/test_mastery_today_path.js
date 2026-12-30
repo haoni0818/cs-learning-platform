@@ -143,12 +143,14 @@ test('Today opens the current AS lesson or G12 path and leaves required work fir
     const get=vm.runInNewContext(open+'\n'+build+'\nbuildTodayList',{
       window,networks,topics,state,recall:null,homeworkBySource,openHomework:()=>[...homeworkBySource.values()],
       today:21000,done:false,planToday:{ids:[1,2,3]},plannedDay:()=>planned?{scope:{chapter:planned}}:null,
+      lessonFocus:key===3?'':'Ch. 2 · Networks',
       pendingTopic:()=>paused,day:()=>21000,
       todayCard:()=>({done:true}),cardPlan:()=>({ready:[]}),start:(k,i)=>{started=i;slot=k;}
     });
     const {list}=get();
     const {primary,secondary}=window.TodayTask.plan({candidates:list});
     assert.equal(primary.kind,'daily');
+    if(key!==3)assert.equal(primary.reason,'Ch. 2 · Networks');
     assert.deepEqual(Array.from(secondary,r=>r.kind),['homework','explore']);
     assert.equal(secondary[1].pathNode.chapter,chapter);
     assert.equal(state.chapter,key);

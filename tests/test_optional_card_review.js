@@ -35,7 +35,7 @@ function done(){
 function fixture(state){
   const actions=[];
   const add=()=>({dataset:{},isConnected:true,setAttribute(){},removeAttribute(){},querySelector(){}});
-  const context={window:{...window,ClassCloud:{g12:false},
+  const context={lessonFocus:'',window:{...window,ClassCloud:{g12:false},
     TodayTask:{...window.TodayTask,render:add},WeekInsight:{open:window.WeekInsight.next}},
     state,topics,networks,today,profiles:{cloud:true},renderedDay:today,fromGoalReview:false,
     day:()=>today,document:{createElement:add,querySelector(){}},app:{append(){}},add,lineIcon(){},
@@ -54,7 +54,8 @@ function fixture(state){
     section('  function resumeApplication(','  function topicList(')+
     section('  function personalIssues(','  function lineIcon(')+
     section('  const plannedDay=','  function guideStep(')+
-    section('  function openWeek(','  function offerChallenge(')+
+    section('  function corrected(','  function retryDraft(')+
+    section('  function pendingCorrection(','  function offerChallenge(')+
     section('  const transfer=new Map(','  function applyingFromMistakes(')+
     'function main(){const done=state.days.includes(today),planToday=skillPlan();\n'+
     section('    let todayPrimary=','    completedLinks(')+

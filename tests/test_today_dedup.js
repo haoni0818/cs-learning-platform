@@ -49,6 +49,27 @@ test('queue never repeats the main card',()=>{
   assert.deepEqual(r2.secondary.map(x=>x.kind),['cards']);
 });
 
+test('a recommended topic and additional cards are optional, including after both goals',()=>{
+  const window={};vm.runInNewContext(engine,{window});
+  const el=()=>({children:[],dataset:{},attrs:{},textContent:'',
+    append(...k){this.children.push(...k);},setAttribute(k,v){this.attrs[k]=v;}});
+  const host=el();host.ownerDocument={createElement:el};
+  const render=candidates=>window.TodayTask.render(host,window.TodayTask.plan({candidates}),()=>{});
+  const text=n=>[n.textContent,...n.children.map(text)].join(' ');
+  const topic={kind:'explore',title:'Number systems',id:'path-1',reason:'Continue'};
+  const deck={kind:'cards',title:'Review cards',id:'cards',reason:'Optional review · Your daily card is complete.'};
+  const card=render([topic,{kind:'cards',id:'goal-card',title:'One flashcard'},{kind:'homework',title:'Week 2'}]);
+  assert.match(text(card),/Week 2.*Up next.*One flashcard.*Optional · Number systems/);
+  assert.doesNotMatch(text(card),/Optional · (Week 2|One flashcard)/);
+  const last=n=>n.children.at(-1);
+  const queued=card.children.find(n=>n.className==='tt-next');
+  assert.match(last(last(queued)).attrs['aria-label'],/^Optional · Number systems/);
+  const completed=render([topic,deck]);
+  assert.match(text(completed),/Optional.*Review cards.*Your daily card is complete.*More practice/);
+  assert.doesNotMatch(text(completed),/Now|Up next/);
+  assert.match(text(render([{kind:'daily',title:'Daily three'},topic])),/Optional practice/);
+});
+
 test('render shows Up next with reasons, not After that',()=>{
   const window={};vm.runInNewContext(engine,{window});
   const el=()=>({children:[],dataset:{},className:'',textContent:'',
