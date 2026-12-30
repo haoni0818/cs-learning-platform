@@ -584,12 +584,21 @@ window.TeacherDashboard=(()=>{
   function performance(host,m){
     if(!m.shared||m.today!==M.today())return goals(host,m);
     const card=section(host,'Shared topic results',page==='topics'?null:'Topics',()=>go('topics'));
-    const key=add(card,'div','td-legend');
-    legend(key,'green','First try');legend(key,'violet','After correction');
-    plot(card,m.trend.map(r=>({
-      name:asDate(r.day),value:r.total?100*r.first/r.total:null,extra:r.total?100*r.corrected/r.total:null,
-      note:r.total?r.first+' first try, '+r.corrected+' corrected, '+r.retry+' missed':'No reports'
-    })),'topics');
+    const dates=m.trend.filter(r=>r.total);
+    const sample=word(m.shared,'student')+' · '+word(dates.reduce((n,r)=>n+r.total,0),'result');
+    if(dates.length===1){
+      const r=dates[0];
+      add(card,'strong','',sample+' · '+asDate(r.day));
+      hint(card,r.first+' first try · '+r.corrected+' corrected · '+r.retry+' missed when shared');
+    }else{
+      add(card,'strong','',sample+' · Last 7 days');
+      const key=add(card,'div','td-legend');
+      legend(key,'green','First try');legend(key,'violet','After correction');
+      plot(card,m.trend.map(r=>({
+        name:asDate(r.day),value:r.total?100*r.first/r.total:null,extra:r.total?100*r.corrected/r.total:null,
+        note:r.total?r.first+' first try, '+r.corrected+' corrected, '+r.retry+' missed':'No reports'
+      })),'topics');
+    }
     const topics=sharedTopics(m);
     const focus=topics.find(t=>t.retry>=2)||topics.find(t=>t.retry===0&&t.corrected>=2);
     if(focus){
@@ -600,7 +609,8 @@ window.TeacherDashboard=(()=>{
         focus.corrected+' of '+focus.total+' corrected');
       projectTopic(row,focus,'Project warm-up');
     }
-    hint(card,'7 days · Latest voluntary result per student and topic. Missing days have no reports.');
+    hint(card,'Latest voluntary result per student and topic in the last 7 days.'+
+      (dates.length>1?' Missing days have no reports.':''));
   }
   function table(host,heads){
     const table=add(add(host,'div','td-scroll'),'table','td-table');
