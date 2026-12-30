@@ -109,7 +109,11 @@ class RequestLimits:
             return await receive()
         async def headers(event):
             if event['type']=='http.response.start':
-                event['headers'] += [(b'cache-control', b'no-store'),(b'x-content-type-options', b'nosniff'),
+                # A second Cache-Control would cancel the immutable bundle
+                # policy set by the asset route; only default to no-store.
+                if not any(name.lower()==b'cache-control' for name,_ in event.get('headers',[])):
+                    event['headers'] = [(b'cache-control', b'no-store')] + list(event.get('headers',[]))
+                event['headers'] += [(b'x-content-type-options', b'nosniff'),
                                      (b'referrer-policy',b'no-referrer'),(b'x-frame-options',b'DENY')]
             await send(event)
         return await self.app(scope,replay,headers)
