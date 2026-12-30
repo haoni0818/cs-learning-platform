@@ -257,6 +257,7 @@ def render():
         (assets / "weekly-code-bank.js").read_text("utf-8"),
         (assets / "weekly-variants.js").read_text("utf-8"),
         (assets / "weekly-examples.js").read_text("utf-8"),
+        (assets / "verification-priority.js").read_text("utf-8"),
         (assets / "weekly-review.js").read_text("utf-8"),
         (assets / "weekly-report.js").read_text("utf-8"),
         (assets / "weekly-brief.js").read_text("utf-8"),

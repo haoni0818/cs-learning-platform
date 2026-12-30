@@ -346,7 +346,8 @@ def digest(content):
 def modules():
     names = ["weekly", "weekly-cloud", "weekly-examples", "weekly-practice",
              "oop-tasks", "weekly-python", "weekly-process", "code-coach", "weekly-editor", "weekly-student",
-             "weekly-bank", "weekly-code-bank", "weekly-variants", "weekly-review", "weekly-report", "weekly-brief", "weekly-teacher"]
+             "weekly-bank", "weekly-code-bank", "weekly-variants", "verification-priority",
+             "weekly-review", "weekly-report", "weekly-brief", "weekly-teacher"]
     return [INIT, (ROOT / "tests/weekly_fixture.js").read_text("utf8"),
             *((ASSETS / (name + ".js")).read_text("utf8") for name in names)]
 

@@ -3,7 +3,7 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const ctx=vm.createContext({window:{}});
-for(const name of ['weekly','weekly-examples','weekly-bank','weekly-variants','weekly-review']){
+for(const name of ['weekly','weekly-examples','weekly-bank','weekly-variants','weekly-process','verification-priority','weekly-review']){
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../deploy/vercel/'+name+'.js'),'utf8'),ctx);
 }
 const {WeeklyReview:R}=ctx.window,clone=x=>JSON.parse(JSON.stringify(x));
@@ -73,4 +73,27 @@ test('a missing class and an unobserved class never produce an invented priority
   assert.equal(plan.checked,0);assert.equal(plan.practice,0);
   assert.deepEqual(plan.groups,[]);assert.equal(plan.day7.base,0);
   assert.deepEqual(plan.queue,[{index:1,type:'first',stage:'now'}]);
+});
+
+test('Only latest, actionable questions get a reason. Existing action groups and outcomes stay intact',()=>{
+  const sheet={course:'g11',questions:['One','Two'],maxima:[4,3],checkable:[true,true]};
+  const collector=ctx.window.WeeklyProcess.collector(2);
+  collector.event(1,'ready',3);
+  const asks={...version({}),process:collector.snapshot()};
+  const plain=version({now:initial('bits1')});
+  const full={...plain,feedback:{marks:[4,1]}};
+  const waiting=version({now:initial('bits1'),day2:check('day2','unchecked',2)},{day2:{state:'sent'}});
+  const reviewed=version({now:initial('bits1'),day2:check('day2','shown',2,{variant:'bits1'})});
+  const rows=[pupil(asks,{...version({}),version:2}),pupil(plain),pupil(asks),pupil(full),
+    pupil(waiting),pupil(reviewed),pupil()];
+  const planned=s=>clone(R.analyse('g11',rows,start+3*day,s));
+  const {queue,...totals}=planned(sheet),{queue:before,...baseline}=planned();
+  assert.deepEqual(totals,baseline);
+  assert.deepEqual(queue.map(x=>x.type),before.map(x=>x.type));
+  assert.deepEqual(queue.map(x=>x.index),[2,0,3,1,4]);
+  assert.deepEqual(queue.map(x=>x.priority),[1,undefined,2,3,undefined]);
+  assert.equal(queue[0].question,1);
+  assert.equal(queue[2].question,0);
+  assert.match(queue[2].reason,/Full marks/);
+  assert.deepEqual(planned({...sheet,checkable:[true,false]}).queue[1],{index:2,type:'first',stage:'now'});
 });
