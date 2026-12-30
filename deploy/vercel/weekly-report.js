@@ -28,7 +28,7 @@ window.WeeklyReport=(()=>{
       for(const [why,match] of [
         ['Asked for help',r=>r.ready===3],
         ['Passed · revisit trace',r=>r.last===P.full&&[3,4].includes(r.trace)],
-        ['Still missing checks',r=>r.retry&&r.last!=='-'&&r.last!==P.full],
+        ['Submitted code missed checks',r=>r.last!=='-'&&r.last!==P.full],
         ['Edited after checking',r=>r.first!=='-'&&r.last==='-'],
         ['Unsure of method',r=>r.ready===2]
       ]){
@@ -71,13 +71,17 @@ window.WeeklyReport=(()=>{
       out.pass++;
       if(observed){out.passObserved++;if(needs)out.passGap++;}
     }
-    if(r.first===P.full){out.firstPass++;return;}
-    out.failed++;
-    const paired=r.retry&&r.last!=='-';
+    if(r.first===P.full)out.firstPass++;
+    else out.failed++;
+    const paired=r.first!==P.full&&r.retry&&r.last!=='-';
     if(paired){out.retry++;if(r.last===P.full)out.fixed++;}
-    for(let j=0;j<5;j++)if(r.first[j]==='0'){
+    // The submitted version can fail a new check even after an initial
+    // clean run. An edit without a recheck leaves last as '-' (unknown).
+    for(let j=0;j<5;j++)if(r.first[j]==='0'||r.last[j]==='0'){
       const k=task.id+'/'+j;
-      const test=out.tests[k]??={miss:0,paired:0,fixed:0};
+      const test=out.tests[k]??={miss:0,paired:0,fixed:0,current:0};
+      if(r.last[j]==='0')test.current++;
+      if(r.first[j]!=='0')continue;
       test.miss++;
       if(paired){test.paired++;if(r.last[j]==='1')test.fixed++;}
     }
@@ -143,8 +147,8 @@ window.WeeklyReport=(()=>{
       for(const k of counters)out[k]+=r.out[k];
       for(const k of ['times','help','hard'])r.out[k].forEach((n,i)=>{out[k][i]+=n;});
       for(const [key,d] of Object.entries(r.out.tests)){
-        const t=out.tests[key]??={miss:0,paired:0,fixed:0};
-        t.miss+=d.miss;t.paired+=d.paired;t.fixed+=d.fixed;
+        const t=out.tests[key]??={miss:0,paired:0,fixed:0,current:0};
+        t.miss+=d.miss;t.paired+=d.paired;t.fixed+=d.fixed;t.current+=d.current;
       }
     }
     return out;
@@ -159,11 +163,13 @@ window.WeeklyReport=(()=>{
     }
     return {n:0,value:0};
   }
-  function hotspots(o){
-    return Object.entries(o.tests).map(([k,t])=>{
+  function hotspots(o,submitted=false){
+    const key=submitted?'current':'miss';
+    return Object.entries(o.tests).filter(([,t])=>t[key]>0).map(([k,t])=>{
       const [id,i]=k.split('/'),task=window.WeeklyPython.tasks.find(t=>t.id===id);
-      return {...t,name:task.title+' · '+task.tests[+i].name};
-    }).sort((a,b)=>b.miss-a.miss||a.name.localeCompare(b.name));
+      const name=task.title+' · '+task.tests[+i].name;
+      return submitted?{name,current:t.current}:{name,miss:t.miss,paired:t.paired,fixed:t.fixed};
+    }).sort((a,b)=>b[key]-a[key]||a.name.localeCompare(b.name));
   }
   // Only fixed labels, registry test names, validated year/week keys and
   // numbers reach CSV. Empty denominators must not turn into zero percent.
@@ -196,6 +202,7 @@ window.WeeklyReport=(()=>{
       ...o.help.map((n,i)=>['Reported · '+help[i],n,o.answers,'All answers']),
       ['Preset tasks with summaries',o.sharedCode,o.code,'Submitted preset tasks'],
       ['Valid checks',o.checked,o.sharedCode,'Preset tasks with summaries'],
+      ['Passed all checks on submitted code',o.pass,o.checked-o.stale,'Answers checked in their submitted form'],
       ['Passed on first check',o.firstPass,o.checked,'Tasks with valid checks'],
       ['Edited without rechecking',o.stale,o.checked,'Tasks with valid checks'],
       ['Edited and rechecked after a failed check',o.retry,o.failed,'Failed initial checks'],
@@ -208,6 +215,7 @@ window.WeeklyReport=(()=>{
       ['Correct after retry',o.traceRetry,o.trace,'Tasks with predictions'],
       ['Viewed explanation after prediction',o.reveal,o.trace,'Tasks with predictions'],
       ['Runs returning errors',o.errorRuns,o.runs,'Runs returning results'],
+      ...hotspots(o,true).map(t=>['Missed on submitted code · '+t.name,t.current,null,'Answers']),
       ...hotspots(o).flatMap(t=>[['Failed first check · '+t.name,t.miss,null,'Attempts'],
         ['Fixed on recheck · '+t.name,t.fixed,t.paired,'Edited and rechecked after failing this test']])
     ];
@@ -224,6 +232,9 @@ window.WeeklyReport=(()=>{
     if(demo)lines.push(en?'SIMULATED DATA ONLY.':'【模拟数据，仅作演示】');
     lines.push(en?o.submitted+' of '+o.places+' expected submissions were received. '+o.shared+' included an optional process summary.':
       '按当前名册应交 '+o.places+' 人次，实交 '+o.submitted+' 人次，其中 '+o.shared+' 人次自愿分享过程摘要。');
+    if(o.checked>o.stale)lines.push(en?
+      'Of '+(o.checked-o.stale)+' programming answers checked in their submitted form, '+o.pass+' passed all five tests.':
+      '提交版本有检查结果的 '+(o.checked-o.stale)+' 份编程答案中，'+o.pass+' 份通过全部五项测试。');
     if(o.failed)lines.push(en?
       'Of '+o.failed+' programming answers that missed at least one initial check, '+o.retry+' were edited and rechecked. '+o.fixed+' of these passed all five checks on submission.':
       '首轮检查未全过的 '+o.failed+' 份编程答案中，'+o.retry+' 份修改后复查了提交代码，其中 '+o.fixed+' 份通过全部五项测试。');
@@ -344,20 +355,28 @@ window.WeeklyReport=(()=>{
     if(o.code&&o.sharedCode){
       const section=add(page,'section','wk-box');
       add(section,'span','wk-kicker','01    /    PYTHON');
-      add(section,'h3','','Did the revised code pass?');
-      add(section,'p','wk-sub','Of '+o.code+' preset answers, '+o.sharedCode+' included summaries and '+o.checked+' included valid checks. Only checks from this session count. Unchanged starter code is excluded.');
-      meter(section,'Passed on the first check',o.firstPass,o.checked);
-      meter(section,'Rechecked after revision',o.retry,o.failed);
-      meter(section,'Passed all rechecks',o.fixed,o.retry);
-      add(section,'p','wk-sub','After a failed check, '+(o.failed-o.retry)+' answers had no revised check. Across all checked answers, '+o.stale+' changed after the last check. Old results may differ from the submitted code.');
-      const list=hotspots(o);
+      add(section,'h3','','How did the submitted code perform?');
+      meter(section,'Passed all five tests',o.pass,o.checked-o.stale);
+      add(section,'p','wk-sub','Preset answers · '+o.code+' total · '+o.sharedCode+' with summaries · '+o.checked+' checked · '+o.stale+' edited since checking.');
+      add(section,'p','wk-sub','Only shared results for the submitted code count above. Checks on starter code and earlier visits are excluded.');
+      const list=hotspots(o,true);
       if(list.length){
         const item=list[0],box=add(section,'div','wk-teach');
         add(box,'strong','','Demonstrate next lesson · '+item.name);
-        add(box,'p','','Initially, '+item.miss+' answers failed this check. Of '+item.paired+' rechecked after changes, '+item.fixed+' passed. Ask students to trace the key variables on paper with new inputs.');
-        const more=add(section,'details');
-        add(more,'summary','','View initially failed checks');
-        table(more,['Check','Initially failed','Rechecked','Passed'],list.map(x=>[x.name,x.miss,x.paired,x.fixed]));
+        add(box,'p','','Answers failing this test · '+item.current+'. Ask students to trace a fresh input.');
+        if(list.length>1){
+          const more=add(section,'details');
+          add(more,'summary','','View all missed checks on submitted code');
+          table(more,['Check','Answers'],list.map(x=>[x.name,x.current]));
+        }
+      }
+      if(o.checked){
+        const history=add(section,'details'),initial=hotspots(o);
+        add(history,'summary','','First checks and revisions');
+        meter(history,'Passed on the first check',o.firstPass,o.checked);
+        meter(history,'Rechecked after initial failure',o.retry,o.failed);
+        meter(history,'Passed after revision',o.fixed,o.retry);
+        if(initial.length)table(history,['Check','Initially failed','Rechecked','Passed'],initial.map(x=>[x.name,x.miss,x.paired,x.fixed]));
       }
       add(section,'h3','','Can students predict a new result?');
       meter(section,'Attempted a prediction',o.trace,o.sharedCode);
@@ -371,7 +390,7 @@ window.WeeklyReport=(()=>{
     meter(oral,'Explained independently',o.shown,o.observed);
     if(o.code&&o.sharedCode){
       meter(oral,'Passed all checks but needs practice',o.passGap,o.passObserved);
-      add(oral,'p','wk-sub','Code passing all checks appeared in '+o.pass+' submissions, of which '+o.passObserved+' had a classroom check on the same question.');
+      add(oral,'p','wk-sub','Passing answers · '+o.pass+' · Checked in class on the same question · '+o.passObserved);
     }
     if(o.full)meter(oral,'Full marks but needs practice',o.fullGap,o.fullObserved);
     if(o.ready)meter(oral,'Felt ready but needs practice',o.readyGap,o.readyObserved);
