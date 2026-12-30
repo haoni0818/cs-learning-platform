@@ -11,7 +11,7 @@ import tempfile
 REPO = Path(__file__).resolve().parents[1]
 PROJECT = "cs9618-feedback-7i6ef1"
 ASSETS = frozenset("""
-bank.json bit-stack.svg board.html cards.svg chapter-flag.svg cloud.js coast.svg grove.svg
+bank.json bit-stack.svg board.html cards.svg chapter-flag.svg choice-checks.json cloud.js coast.svg grove.svg
 index.html jenny-jia.webp meadow.svg notes.html park-sample.html pyright-1403.js python-0295.bin
 python-editor.js python-notices.txt python-runner.html recall.js sprout.svg starlight.svg
 study.css study.js summit.svg teacher.html

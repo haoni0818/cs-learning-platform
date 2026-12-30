@@ -800,8 +800,8 @@
   const latestVersion=()=>homeworkVersions().at(-1);
   const codePrompts=new Set(networks.topics.filter((topic,i)=>networks.isProgramming(i+6)||i===27||i===28).flatMap(topic=>
     topic.skills.flatMap(s=>s.items.flatMap(q=>[q.prompt,q.check?.prompt]))).filter(Boolean));
-  function terms(owner,txt){
-    if(codePrompts.has(txt)&&txt.includes('\n')){
+  function terms(owner,txt,listing=false){
+    if((listing===true||codePrompts.has(txt))&&txt.includes('\n')){
       const first=txt.indexOf('\n');
       window.TermHelp.render(owner,txt.slice(0,first));
       const block=add(owner,'code','review-code');

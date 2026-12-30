@@ -55,6 +55,7 @@ def verify(build, *, hosting=False):
     if any(f'"{url}"' not in home for url in versions.values()):
         raise ValueError('index.html: missing or inconsistent asset versions')
     runner = '?v=' + sha256((build / 'python-runner.html').read_bytes()).hexdigest()[:12]
+    checks = asset_url(build, 'choice-checks.json')
 
     def check(name):
         query = versions[name].removeprefix('./' + name) if name in versions else ''
@@ -62,7 +63,11 @@ def verify(build, *, hosting=False):
             query = '?example=1'
         if name == 'python-runner.html':
             query = runner
+        if name == 'choice-checks.json':
+            query = checks.removeprefix('./choice-checks.json')
         body = compare(build, name, query, hosting=hosting)
+        if name == 'recall.js' and checks.encode() not in body:
+            raise ValueError('recall.js: inconsistent quick check version')
         if name == 'recall.js' and f'./python-runner.html{runner}'.encode() not in body:
             raise ValueError('recall.js: inconsistent Python checker version')
         if name == 'teacher.html' and f'src="{versions["cloud.js"]}"'.encode() not in body:
