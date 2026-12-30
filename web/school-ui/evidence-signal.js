@@ -46,6 +46,7 @@ window.EvidenceSignal=(()=>{
     const text=doc.createElement('span');
     text.textContent=options.label||meta.label;
     el.append(icon,text);
+    el.setAttribute('role','img');
     el.setAttribute('aria-label',(options.label||meta.label)+'. '+meta.explain);
     el.title=meta.explain;
     host.append(el);return el;
@@ -72,6 +73,7 @@ window.EvidenceSignal=(()=>{
   function legend(host){
     const doc=host.ownerDocument;
     const wrap=doc.createElement('div');wrap.className='es-legend';
+    wrap.setAttribute('role','group');
     wrap.setAttribute('aria-label','What the progress labels mean');
     for(const state of Object.keys(STATES))badge(wrap,state);
     const note=doc.createElement('small');

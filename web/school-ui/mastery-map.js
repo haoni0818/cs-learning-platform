@@ -248,14 +248,30 @@ window.MasteryMap=(()=>{
     const list=add(wrap,'div','mm-list');
     for(const entry of model.chapters){
       const block=add(list,'div','mm-chapter');
-      let topics=null;
+      let topics=null,label=null;
       const toggle=()=>{
-        if(topics){topics.remove();topics=null;return;}
+        if(topics){topics.remove();topics=null;label?.setAttribute('aria-expanded','false');return;}
         topics=topicList(block,entry,{add,button,onPickTopic});
+        topics.id='mm-topics-'+entry.chapter;
+        label?.setAttribute('aria-expanded','true');
+        label?.setAttribute('aria-controls',topics.id);
       };
-      chapterBar(block,entry,{add,button,
+      // Capture the chapter label element so the toggle can expose its
+      // expanded state without assuming a queryable DOM.
+      const trackAdd=(host,tag,cls,...rest)=>{
+        const el=add(host,tag,cls,...rest);
+        if(cls==='mm-row-label')label=el;
+        return el;
+      };
+      const trackButton=button&&((host,cls,...rest)=>{
+        const el=button(host,cls,...rest);
+        if(cls==='mm-row-label')label=el;
+        return el;
+      });
+      chapterBar(block,entry,{add:trackAdd,button:trackButton,
         onPickChapter:onPickTopic?(chapter,probe)=>probe?true:toggle():onPickChapter,
         current:model.current&&entry.chapter===model.current.chapter});
+      if(onPickTopic)label?.setAttribute('aria-expanded','false');
       if(openChapter===entry.chapter)toggle();
     }
     legend(wrap,add);

@@ -183,14 +183,15 @@ async def _read(db, tenant, learner, selected=None, step=None, before_round=None
     if not any(d["day"]==selected for d in days):
         return result
     rows = await db.fetch(_ROUNDS, tenant, learner, selected, step, before_round, PAGE)
+    # Retired topics still count towards the day, but only readable steps
+    # can offer earlier versions. Filter before creating pagination cursors.
+    rows = [row for row in rows if row["topic"] in daily_items.SUPPORTED_TOPICS]
     if not rows:
         return result
     locked = await _locked_stems(db, tenant, learner, today)
     first = {}
     for row in rows:
         first.setdefault(row["step_index"], row["round_no"])
-        if row["topic"] not in daily_items.SUPPORTED_TOPICS:
-            continue  # topic retired/renamed since that day; cannot rebuild it
         result["items"].append(_describe(tenant, learner, selected, today, row, locked))
     for index, number in first.items():
         if number>1:

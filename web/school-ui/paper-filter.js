@@ -63,7 +63,7 @@ window.PaperFilter = (() => {
 
   function sectionsFor(ch) {
     if (!ch || !DATA.chapters[ch]) return [];
-    return DATA.chapters[ch].sections.map(s => ({ value: s.code, label: s.code + ' · ' + DATA.section_names[s.code] || s.name }));
+    return DATA.chapters[ch].sections.map(s => ({ value: s.code, label: s.code + ' · ' + (DATA.section_names[s.code] || s.name) }));
   }
 
   function fillSelect(sel, items, allLabel) {
