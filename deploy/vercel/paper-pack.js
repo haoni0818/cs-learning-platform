@@ -193,6 +193,7 @@ window.PaperPack=(()=>{
         }
       }
     }catch{throw Error('Cannot open saved answers safely. Check access and browser storage before continuing.');}
+    const places=window.PaperParts?.places?.(key,work.draft);
     function unchanged(){
       valid(localStorage.getItem(key)===previous,'Another tab changed this paper. Copy any unsaved text and reopen it.');
     }
@@ -201,6 +202,7 @@ window.PaperPack=(()=>{
       unchanged();
       localStorage.setItem(key,text);
       previous=text;work=state;
+      places?.updated(state.draft);
       rememberOrigin();
     }
     // Only the server revision goes in this side key. A missing revision
@@ -287,6 +289,7 @@ window.PaperPack=(()=>{
     let pending=false,unconfirmed=null;
     function confirmed(row){
       work={versions:[...work.versions,row],draft:null};
+      places?.updated(null);
       remote=unconfirmed=null;
       // Never erase a draft edited in a second tab while awaiting confirmation.
       try{
@@ -344,6 +347,7 @@ window.PaperPack=(()=>{
     }
     return {
       draft,submit,checkReceipt,exportFile,latest,rebase,syncCopy,applyCopy,
+      places,
       get savedHere(){
         try{unchanged();return !!work.draft&&!!previous;}
         catch{return false;}
@@ -712,7 +716,9 @@ window.PaperPack=(()=>{
         ctx.imageSmoothingEnabled=true;
         ctx.imageSmoothingQuality='high';
         ctx.drawImage(original,0,0,width,canvas.height);
+        const first=!canvas.dataset.ready;
         canvas.dataset.ready='true';
+        if(first)canvas.dispatchEvent?.(new Event('paperpaint'));
       };
       const observer=new ResizeObserver(paint);
       observer.observe(frame);
@@ -1089,7 +1095,7 @@ window.PaperPack=(()=>{
           if(!cloud&&!last)button(tools,'pp-link pp-review-shortcut','Review changes',review);
         }
       }
-      workspace?.paper({panel:page,area,add,button,expandImage,item});
+      workspace?.paper({panel:page,area,add,button,expandImage,item,place:book.places?.forQuestion(index)});
       function move(next){if(save(next))question(next);}
     }
     function review(){
