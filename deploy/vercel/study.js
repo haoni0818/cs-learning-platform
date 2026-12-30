@@ -2301,12 +2301,17 @@
   function returnToBook(id,variant){
     openTab('mistakes');home();
     const article=app.querySelector('.mistake[data-skill="'+id+'"]');
-    const example=Number.isInteger(variant)&&article?.querySelector('.original-miss[data-variant="'+variant+'"]');
+    const example=Number.isInteger(variant)?article?.querySelector('.original-miss[data-variant="'+variant+'"]'):null;
     if(example)example.closest('details').open=true;
     const b=example?.querySelector('.book-line button')||article?.querySelector(':scope > .book-line button, :scope > details > summary');
-    const group=b?.closest('.book-group');
+    if(!b)return revealBook();
+    const group=b.closest('.book-group');
     if(group)group.open=true;
-    if(b){b.focus({preventScroll:true});(example||article).scrollIntoView({block:'center'});}
+    b.focus({preventScroll:true});
+    (example||article).scrollIntoView({block:'center'});
+  }
+  function returnFromSingle(){
+    returnToBook(session.ids[0],session.title==='Retry'?session.item:undefined);
   }
   function prepareToday(today,done){
     const s=state.sessions;
@@ -2393,8 +2398,9 @@
     const fromDeck=!session.catchUp&&!fromGoalReview&&((session.cards&&slot!=='cardGoal')||slot==='apply');
     const peer=slot==='challenge';
     const saved=slot==='saved';
+    const leaveBook=slot==='single'?returnFromSingle:backToMistakes;
     button(top,'exit',saved?'‹ Saved':fromBook?'‹ Mistakes':fromDeck?'‹ Flashcards':'‹ Home',
-      saved?backToSaved:peer?leaveChallenge:fromBook?backToMistakes:fromDeck?backToDeck:home);
+      saved?backToSaved:peer?leaveChallenge:fromBook?leaveBook:fromDeck?backToDeck:home);
     add(top,'strong','',session.cards&&!session.catchUp?(slot==='cardReview'?'Card review':'Recall') :session.title);
     const {ids,pos,cards,results}=session;
     const counter=add(top,'span','',session.catchUp?(cards?1:Math.min(4,pos+2))+' / 4':(pos+Number(pos<ids.length))+' / '+ids.length);
@@ -2669,9 +2675,9 @@
       return fromGoalReview?backToToday():backToDeck();
     }
     if(slot==='single'){
-      const id=session.ids[0];delete state.sessions.single;save();
+      delete state.sessions.single;save();
       if(fromGoalReview)return backToToday();
-      returnToBook(id);return;
+      return returnFromSingle();
     }
     session.pos++;delete session.item;delete session.hintUsed;delete session.reviewed;save();show();
   }
