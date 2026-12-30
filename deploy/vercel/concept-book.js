@@ -113,6 +113,8 @@ window.ConceptBook=(()=>{
   // course profile, a check-in, a flashcard or an assessed skill.
   const intervals=[0,1,3,7,14,30];
   const today=()=>Math.floor((Date.now()+8*3600000)/86400000);
+  const hasContext=row=>!!(clean(row.note)||row.quote&&(row.before||row.after||row.term!==row.quote));
+  const countLabel=n=>n===1?'1 concept':n+' concepts';
   function schedule(row,day){
     const {seen,level}=row.recall||{};
     if(!Number.isInteger(seen)||seen<0||seen>day||
@@ -122,7 +124,7 @@ window.ConceptBook=(()=>{
   function plan(day){
     const ready=[],later=[];
     for(const row of rows){
-      if(!clean(row.note)&&!(row.quote&&(row.before||row.after||row.term!==row.quote)))continue;
+      if(!hasContext(row))continue;
       const last=schedule(row,day);
       if(last?.due>day)later.push({row,due:last.due});
       // Unseen entries and overdue concepts come before same-day retries.
@@ -130,10 +132,10 @@ window.ConceptBook=(()=>{
     }
     const pool=ready.length?ready:later;
     pool.sort((a,b)=>a.due-b.due);
-    return {items:pool.slice(0,3).map(x=>x.row),ready:ready.length,next:pool[0]?.due};
+    return {items:pool.map(x=>x.row),ready:ready.length,next:pool[0]?.due};
   }
-  function review(items,day){
-    const id=owner,missed=[];
+  function review(queue,day,rest=queue.slice(3)){
+    const id=owner,missed=[],items=queue.slice(0,3);
     let pos=0;
     function back(){list();}
     function stop(message){
@@ -157,10 +159,12 @@ window.ConceptBook=(()=>{
       const done=items.length-missed.length;
       const summary=el(body,'h3','cb-summary',missed.length?done+' of '+items.length+' remembered':'All remembered');
       summary.tabIndex=-1;summary.focus();
-      el(body,'p','cb-note',missed.length?'Revisit the ones you marked Again.':'Your next review is saved on this device.');
+      const more=rest.length===1?'One more concept is available.':rest.length+' more concepts are available.';
+      el(body,'p','cb-note',missed.length?'Revisit the ones you marked Again.':rest.length?more:'Your next review is saved on this device.');
       const controls=el(body,'div','cb-actions');
-      action(controls,'Back to book',back,missed.length?'':'cb-save');
-      if(missed.length)action(controls,'Review again',()=>review(missed,day),'cb-save');
+      action(controls,'Back to book',back,missed.length||rest.length?'':'cb-save');
+      if(missed.length)action(controls,'Review again',()=>review(missed,day,rest),'cb-save');
+      else if(rest.length)action(controls,rest.length===1?'Next concept':'Next '+countLabel(Math.min(3,rest.length)),()=>review(rest,day),'cb-save');
     }
     function show(){
       if(pos===items.length)return finish();
@@ -219,7 +223,7 @@ window.ConceptBook=(()=>{
     const day=today(),{items,ready,next}=plan(day);
     let shelf=body;
     if(items.length){
-      const label=items.length===1?'1 concept':items.length+' concepts';
+      const label=countLabel(Math.min(3,items.length));
       const when=next-day===1?'tomorrow':'in '+(next-day)+' days';
       el(body,'p','cb-note',ready?'Recall your saved terms before you see your notes.':'Next review '+when+'. You can still practise now.');
       action(body,ready?'Review '+label:'Practise now',()=>review(items,day),'cb-save cb-review-start');
@@ -242,6 +246,7 @@ window.ConceptBook=(()=>{
         quotation(b,row);
         if(row.paper&&!row.quote)el(b,'small','','Open to see the highlighted area');
         if(row.note)el(b,'span','',row.note);
+        if(!hasContext(row))el(b,'small','','Add a note to include this in review');
         b.setAttribute('aria-label','Edit '+row.term+(row.paper?' · '+sourceName(row):''));
       }
       if(!holder.childElementCount)el(holder,'p','cb-note',warning||(!rows.length?'No concepts saved yet.':'No matching concepts.'));
