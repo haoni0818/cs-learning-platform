@@ -33,6 +33,19 @@ Seven-bit ASCII in an authored question stays seven bits wide. Do not add a bit 
 - Topic review counts three distinct first-try successes per topic. A teacher selection or a manual selection remains available.
 - Paper 3 quick rounds have fixed problems. An independently solved problem leaves automatic selection. The student can still select the problem. The other problems in that unit remain available. Open responses and self-rated cards keep their review schedules.
 
+## Chapter 19 and 20 short traces
+
+Each Daily question isolates one decision in a longer programming task. Students tick one box. A correct choice provides evidence for that decision only. The associated Python assignment still requires writing the program.
+
+| Skill IDs | Printed question | Scope of the short check |
+| --- | --- | --- |
+| 352 | 9618/41/O/N/24 Q3(c)(i), p. 14 | Follow the first pointer and stop at the null marker. Distinguish visited indices from data values. |
+| 353 | 9618/43/M/J/25 Q2(e), p. 5 | Select the lower midpoint or exclude a tested index in ascending binary search. |
+| 354 | 9618/43/O/N/25 Q3(a)(i), p. 12 | Trace a base case and the addition made on return. Each drill states its own arguments and recurrence. |
+| 356, 357 | 9618/41/M/J/25 Q1(b), p. 2 and 9618/42/M/J/25 Q1(c), p. 3 | Check capacity, wrap-around or removal order. The Python stack exercise states its own empty return value. |
+| 360 | 9618/43/M/J/26 Q2(e)(i), p. 9 and 9618/43/O/N/24 Q2(e)(ii), p. 10 | Count matching objects or choose the maximum. The weekly task adds a first-on-ties rule, explicitly stated where used. |
+| 361, 362 | 9618/42/M/J/25 Q3(b)(i) and Q3(b)(ii), p. 10 | Pass the inherited arguments to the parent constructor or identify the method selected on an object. |
+
 ## Checks before release
 
 1. Inspect a reference and the rendered prompt side by side. Check operands, signs, units, grouping, labels and answer width. Recompute the answer and check the distractors separately.
