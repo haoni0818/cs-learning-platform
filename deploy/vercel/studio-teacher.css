@@ -28,9 +28,12 @@
 .qr-field strong{font-size:.85rem;color:#3b5d53}
 .qr-field p{white-space:pre-wrap;color:#183b32;margin:3px 0 0}
 .qr-options{display:flex;flex-wrap:wrap;gap:10px 32px;list-style-position:inside;padding:0;margin:14px 3px}
-.qr-controls{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 4px}
+.qr-controls{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px;margin:14px 0 4px}
 .qr-controls button{min-height:44px}
-.qr-controls .qr-reason{flex:1 1 17rem;min-width:0;max-width:100%;min-height:44px;color:#183b32;background:#fff;border:1px solid #afc8bf;border-radius:10px;padding:6px 10px;font:inherit;text-overflow:ellipsis}
+.qr-picker{flex:1 1 17rem;min-width:0;max-width:100%}
+.qr-controls .qr-reason{display:block;width:100%;min-width:0;min-height:44px;color:#183b32;background:#fff;border:1px solid #afc8bf;border-radius:10px;padding:6px 10px;font:inherit;text-overflow:ellipsis}
+.qr-preview{display:block;color:#3b5d53;font-size:.92rem;line-height:1.45;margin:6px 2px 0}
+.qr-preview:empty{display:none}
 button.qr-approved{background:#096854;color:#fff;border-color:#096854}
 button.qr-approved:hover{background:#084e40}
 button.qr-withdrawn{color:#923923}
@@ -46,6 +49,6 @@ button.qr-withdrawn:hover{background:#fff2e8}
  .qr-item .qr-state{grid-column:2;grid-row:1}
  .qr-item>summary::after{grid-column:3;grid-row:1}
  .qr-controls button{flex:1 1 auto}
- .qr-controls .qr-reason{flex-basis:100%}
+ .qr-picker{flex-basis:100%}
  .qr-options{gap:6px 16px}
 }
