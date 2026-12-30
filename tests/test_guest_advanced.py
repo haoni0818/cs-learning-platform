@@ -5,7 +5,7 @@ import json
 import re
 import unittest
 
-from scripts.guest_advanced import PROGRAMMING, THEORY, public_topics
+from scripts.guest_advanced import NETWORK_ROUNDS, PROGRAMMING, THEORY, public_topics
 from scripts.exam_review import digest
 from scripts.guest_python import runtime
 
@@ -16,12 +16,12 @@ class PublicAdvanced(unittest.TestCase):
         self.assertEqual(len(topics), 18)
         self.assertEqual(topics, public_topics())
         checks = set()
-        for n, topic in enumerate(topics):
+        for topic in topics:
             self.assertEqual(len(topic["cards"]), 4)
             self.assertEqual(len(topic["skills"]), 3)
             for skill in topic["skills"]:
                 items = skill["items"]
-                count = 20 if n >= 9 else 4
+                count = 20
                 self.assertEqual(len(items), count)
                 self.assertEqual(len({q["prompt"] for q in items}), count)
                 self.assertEqual({q["key"] for q in items}, {0, 1, 2})
@@ -38,15 +38,30 @@ class PublicAdvanced(unittest.TestCase):
                     self.assertTrue(check["why"].strip())
                 for start in range(0, count, 4):
                     self.assertEqual([0, 0, 1, 1], sorted(q["check"]["key"] for q in items[start:start + 4]))
-                if n >= 9:
-                    self.assertEqual(sorted(sum(q["key"] == k for q in items) for k in range(3)), [6, 7, 7])
-                    for i in range(4):
-                        self.assertEqual({q["key"] for q in items[i::4]}, {0, 1, 2})
-                    for i, q in enumerate(items[4:], 4):
-                        self.assertEqual(q["parallelOf"], i % 4)
-                        self.assertNotEqual(q["key"], items[i - 4]["key"])
-                        self.assertNotEqual(q["challengeHint"], q["hint"])
-        self.assertEqual(len(checks), 648)
+                self.assertEqual(sorted(sum(q["key"] == k for q in items) for k in range(3)), [6, 7, 7])
+                for i in range(4):
+                    self.assertEqual({q["key"] for q in items[i::4]}, {0, 1, 2})
+                for i, q in enumerate(items[4:], 4):
+                    self.assertEqual(q["parallelOf"], i % 4)
+                    self.assertNotEqual(q["key"], items[i - 4]["key"])
+                    self.assertNotEqual(q["challengeHint"], q["hint"])
+        self.assertEqual(len(checks), 1080)
+
+    def test_shuffled_network_questions_retain_the_authored_answers_and_advice(self):
+        bank = public_topics()
+        for start, rounds in NETWORK_ROUNDS.items():
+            topic = bank[start // 4 - 6]
+            for batch, (variants, _) in enumerate(rounds, 1):
+                for skill, choices in zip(topic["skills"], variants, strict=True):
+                    for i, (entry, feedback) in enumerate(choices, 4 * batch):
+                        item = skill["items"][i]
+                        tips, prompt, answer, other, why = feedback
+                        self.assertEqual(item["answer"], entry[1])
+                        self.assertEqual(item["tips"], [tips.get(option) for option in item["options"]])
+                        check = item["check"]
+                        self.assertEqual((check["prompt"], check["why"]), (prompt, why))
+                        self.assertEqual(check["options"][check["key"]], answer)
+                        self.assertEqual(check["options"][1 - check["key"]], other)
 
     def test_shuffled_g12_options_keep_their_own_explanation_and_follow_up_key(self):
         bank = public_topics()
@@ -60,8 +75,20 @@ class PublicAdvanced(unittest.TestCase):
                 self.assertEqual(check["options"][check["key"]], answer)
                 self.assertEqual(check["options"][1 - check["key"]], other)
 
-    def test_g12_appends_without_moving_the_published_questions_or_answers(self):
+    def test_appends_without_moving_the_published_questions_or_answers(self):
         topics = public_topics()
+        for n in (0, 1, 7):
+            for skill in topics[n]["skills"]:
+                del skill["items"][4:]
+        self.assertEqual(digest(topics), "92e55c6cf38840ab32c6ec8799f8857ff61bcbf993598c2217f9545bf7d29d25")
+        for n in (4, 5, 8):
+            for skill in topics[n]["skills"]:
+                del skill["items"][4:]
+        self.assertEqual(digest(topics), "9851e84b75b7975270bacefc958df669adb00e0eb17457417070ba250ee83914")
+        for topic in topics[:9]:
+            for skill in topic["skills"]:
+                del skill["items"][4:]
+        self.assertEqual(digest(topics), "a877a5ad57fc67b5e7eeb4d8639899ad28085e4a8eb580f33812fc635e452a51")
         for topic in topics[9:]:
             for skill in topic["skills"]:
                 del skill["items"][16:]

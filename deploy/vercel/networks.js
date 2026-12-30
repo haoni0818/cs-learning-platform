@@ -48,7 +48,7 @@ window.GuestNetworks=((topics)=>{
   const variantCount=id=>Number.isInteger(id)?topics[Math.floor(id/4)-6]?.skills?.[id%4]?.items?.length:undefined;
   // Only an explicitly registered question can extend a published operation.
   function choiceOperation(id,index){
-    if(!Number.isInteger(id)||id<60||id>=96||!Number.isInteger(index)||index<0)return;
+    if(!Number.isInteger(id)||!operations[id]||!Number.isInteger(index)||index<0)return;
     const items=topics[Math.floor(id/4)-6]?.skills?.[id%4]?.items;
     const original=index<4?index:items?.[index]?.parallelOf;
     if(Number.isInteger(original)&&original>=0&&original<4&&items?.[original]&&
@@ -58,6 +58,33 @@ window.GuestNetworks=((topics)=>{
   // Each row follows the four original prompts. Use a short title for a
   // group of examples, never the wording of a particular correct option.
   const operations={
+    24:['Local coverage','Linking distant sites','Crossing the site boundary','Using a remote service'],
+    25:['Local resources','Shared data','Printer queues','Folder permissions'],
+    26:['Staying connected on the move','Line equipment','Internet access','Sharing mobile data'],
+    28:['Requesting information','A second request','Uploading a file','Providing a service'],
+    29:['Peer roles','A missing peer','Another copy','Peer permissions'],
+    30:['Remote processing','Evidence of local processing','Working offline','Server workload'],
+    32:['Receiving a bus frame','Bus termination','Signal direction','Station failure'],
+    33:['Central failure','Lost link','Single desk fault','Alternate route'],
+    34:['Total mesh links','Adding a node','Missing mesh link','Links after removal'],
+    36:['Known destination','Connecting segments','Learning a port','Unknown destination'],
+    37:['Connecting wireless clients','Joining Wi-Fi','Using a cable','Sending a frame'],
+    38:['First hop','Choosing a route','End-to-end destination','Gateway failure'],
+    40:['Electrical interference','Short cable runs','Link distance','Signals on a cable'],
+    41:['Mobile devices','Shared bandwidth','Obstacles and signal strength','Channels and interference'],
+    42:['Line of sight','Round trip time','Signal path length','Delay-sensitive applications'],
+    44:['Busy channel','During transmission','Checking the medium','Shared access'],
+    45:['Overlapping transmissions','Full-duplex links','Collision timing','A busy switch port'],
+    46:['Reporting a collision','Waiting before a retry','Repeated collisions','Checking before a retry'],
+    48:['IPv4 notation','IPv6 width','IPv4 storage','IPv6 notation'],
+    49:['Reusing addresses','Address allocation','Provider assignment','Public reachability'],
+    50:['Same subnet','Usable host addresses','Host identifier','Address conflict'],
+    52:['Exclusive use','Private data on a shared service','Public access to a resource','Managing shared files'],
+    53:['Short demand peaks','Usage and one-off fees','Storage allowance','Processing capacity'],
+    54:['Access without a connection','Restoring an earlier version','Site failure','Backup timing'],
+    56:['Accessing email','Local websites','Transferring files','Internet services'],
+    57:['URL components','Cached records','Resource paths','After a lookup'],
+    58:['Viewing options','Playback during download','Live delay','Remaining playback time'],
     60:['Named values','Grouping fields','Unique collections','References to records'],
     61:['File organisation','Finding a record','Hash collisions','Finding a free slot'],
     62:['Reading floating point','Normalising a mantissa','Range and precision','Exponent limits'],

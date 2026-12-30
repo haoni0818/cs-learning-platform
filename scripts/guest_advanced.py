@@ -21,6 +21,15 @@ import theory18
 import theory_checks_13_15
 import theory_checks_16_18
 import programming_checks
+import lan_review_examples
+import client_review_examples
+import topology_review_examples
+import hardware_review_examples
+import media_review_examples
+import ethernet_review_examples
+import ip_review_examples
+import cloud_review_examples
+import web_review_examples
 from scripts.guest_networks import network_topics
 
 PARALLELS = tuple(((m.VARIANTS, m.HINTS), *m.ROUNDS)
@@ -69,6 +78,16 @@ def _append_checks(rounds, examples, first_id):
 
 THEORY_ROUNDS = _append_checks(THEORY_ROUNDS, theory_checks_13_15.EXAMPLES | theory_checks_16_18.EXAMPLES, 60)
 PARALLELS = _append_checks(PARALLELS, programming_checks.EXAMPLES, 84)
+
+# Each original now has four alternatives testing the same operation.
+NETWORK_ROUNDS = {
+    start: _choice_rounds(start, module.EXAMPLES, 4)
+    for start, module in ((24, lan_review_examples), (28, client_review_examples),
+                          (32, topology_review_examples), (36, hardware_review_examples),
+                          (40, media_review_examples), (44, ethernet_review_examples),
+                          (48, ip_review_examples), (52, cloud_review_examples),
+                          (56, web_review_examples))
+}
 
 
 def _extra_feedback(parallels, start):
@@ -187,11 +206,16 @@ def _attach_checks(topics, records, first, seed, seen):
 
 def public_topics():
     network, theory, code = network_topics(), paper_three(), programming()
+    advice = LAN | LINKS | WEB
+    for start, rounds in NETWORK_ROUNDS.items():
+        slot = start // 4 - 6
+        _extend([network[slot]], (rounds,), f"communication-{start}")
+        advice.update(_extra_feedback((rounds,), slot + 1))
     topics = network + theory + code
     seen = {q["prompt"] for t in topics for s in t["skills"] for q in s["items"]}
     if len(seen) != sum(len(s["items"]) for t in topics for s in t["skills"]):
         raise ValueError("Duplicate choice question")
-    _attach_checks(network, LAN | LINKS | WEB, 1, "check", seen)
+    _attach_checks(network, advice, 1, "check", seen)
     _attach_checks(theory, THEORY, 13, "theory-check", seen)
     _attach_checks(code, PROGRAMMING, 0, "code-check", seen)
     return topics
