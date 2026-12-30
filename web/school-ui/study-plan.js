@@ -267,8 +267,11 @@ window.StudyPlan=(()=>{
     panes.recall=div(panel,'rc-shell');panes.recall.id='sp-recall';
     window.Recall.mount(go);
     window.ChapterRun.mount(()=>go('chapter1'),returnToFocus);
-    window.StudyMap.mount(panes.map);
+    // Mastery map/notes on top, StudyMap below in its own host:
+    // StudyMap.render() clears its root, so sharing panes.map wiped
+    // the mastery thumbnail (and any open notes page) on re-render.
     masteryHost=div(panes.map,'sp-mastery');
+    window.StudyMap.mount(div(panes.map,'sm-host'));
     loadMastery();
     panes.progress=div(panel,'gp');panes.progress.id='sp-progress';
     window.SkillProgress.mount(panes.progress);
@@ -855,7 +858,11 @@ window.StudyPlan=(()=>{
         button:(host,label,cls,fn)=>mapButton(host,cls,label,fn),
         stateLabel:window.MasteryMap.displayOf(node.state).label,
         onBack:()=>{masteryPromise=null;masteryAt=0;loadMastery();},
-        onPractice:()=>node.chapter<=12?returnToFocus(node.name):
+        // AS practice returns to the Today focus for this topic; A2
+        // opens the Past papers filter preselected to the section
+        // currently being read (falling back to the plain link).
+        onPractice:section=>node.chapter<=12?returnToFocus(node.name):
+          window.PaperFilter?window.PaperFilter.show(node.chapter,section?.syllabus):
           document.getElementById('paper-filter-link')?.click()});
     }catch{
       masteryHost.replaceChildren();
@@ -871,7 +878,7 @@ window.StudyPlan=(()=>{
     masteryPromise=Promise.all([api('/v1/transfer?activity=true'),links().catch(()=>null)]).then(([data,registry])=>{
       masteryModel=window.MasteryMap.buildSchool(data,window.PAPER_FILTER,registry);
       if(masteryHost){
-        if(!masteryHost.isConnected)panes.map.append(masteryHost);
+        if(!masteryHost.isConnected)panes.map.prepend(masteryHost);
         masteryHost.replaceChildren();
         window.MasteryMap.render(masteryHost,masteryModel,{add,button:mapButton,
           // Drilldown: every chapter has notes (full import Ch1-20);

@@ -30,13 +30,39 @@ def load(chapter):
 
 
 def public(data):
-    """Student view: no cn, no card answers."""
+    """Student view: no cn, no card or retrieval-check answers."""
     out = copy.deepcopy(data)
     for section in out['sections']:
         for card in section['cards']:
             card.pop('cn', None)
             card.pop('answer', None)
+        for check in section.get('checks', []):
+            check.pop('answer', None)
     return out
+
+
+def answer_for(data, card_id):
+    """Answer for a card id, or a retrieval check addressed by
+    position ('check-<section number>-<1-based index>', as built by
+    notes.js; checks carry no stored id). None when unknown; a check
+    with no model answer yet returns ''."""
+    for section in data['sections']:
+        for card in section['cards']:
+            if card['id'] == card_id:
+                return card['answer']
+    parts = card_id.split('-')
+    if len(parts) == 3 and parts[0] == 'check':
+        try:
+            number, index = int(parts[1]), int(parts[2])
+        except ValueError:
+            return None
+        for section in data['sections']:
+            if section['number'] == number:
+                checks = section.get('checks', [])
+                if 1 <= index <= len(checks):
+                    return checks[index - 1].get('answer', '')
+                return None
+    return None
 
 
 class Reveal(BaseModel):
@@ -64,10 +90,9 @@ def routes(principal, budget):
         data = load(chapter)
         if data is None:
             raise HTTPException(404, 'No notes for this chapter yet')
-        for section in data['sections']:
-            for card in section['cards']:
-                if card['id'] == body.card_id:
-                    return {'answer': card['answer']}
-        raise HTTPException(404, 'Unknown card')
+        answer = answer_for(data, body.card_id)
+        if answer is None:
+            raise HTTPException(404, 'Unknown card')
+        return {'answer': answer}
 
     return router

@@ -69,25 +69,33 @@ window.TopicNotes=(()=>{
       const check=add(page,'section','tn-check');
       add(check,'h4','','Example & self-check');
       section.examples.forEach(text=>add(check,'p','tn-example',text));
-      for(const card of section.cards){
+      // Attempt first, then reveal: the answer is never in the page
+      // payload; the server releases it only with a written attempt
+      // (same rule for watch-out cards and retrieval checks).
+      const selfCheck=(question,id,example)=>{
         const item=add(check,'div','tn-question');
-        add(item,'p','',card.question);
-        if(card.example)add(item,'p','tn-example',card.example);
+        add(item,'p','',question);
+        if(example)add(item,'p','tn-example',example);
         const input=add(item,'textarea','tn-attempt');
         input.placeholder='Write your answer first…';
-        input.setAttribute('aria-label','Your answer to: '+card.question);
+        input.setAttribute('aria-label','Your answer to: '+question);
         const reveal=button(item,'Show answer','tn-reveal',async()=>{
-          if(!input.value.trim()){input.focus();input.placeholder='Write something first — even a guess.';return;}
+          if(input.value.trim().length<2){input.focus();
+            input.placeholder='Write something first — even a guess.';return;}
           reveal.disabled=true;
           try{
             const result=await api('/v1/notes/'+data.chapter+'/reveal','POST',
-              {card_id:card.id,attempt:input.value.trim()});
-            add(item,'p','tn-answer',result.answer);
+              {card_id:id,attempt:input.value.trim()});
+            add(item,'p','tn-answer',result.answer||
+              'No model answer for this check yet — compare your attempt '+
+              'with the must-know card and explanation above.');
             reveal.remove();
           }catch{reveal.disabled=false;reveal.textContent='Try again';}
         });
-      }
-      section.checks.forEach(row=>add(check,'p','tn-retrieval',row.question));
+      };
+      for(const card of section.cards)selfCheck(card.question,card.id,card.example);
+      section.checks.forEach((row,i)=>
+        selfCheck(row.question,'check-'+section.number+'-'+(i+1)));
       // 4. Practice entry at the foot, same as the head button.
       button(page,'Practise this topic ›','tn-practice',
         ()=>onPractice&&onPractice(section));
