@@ -106,6 +106,49 @@ test('guest model integration: evidence decides the recommended topic',()=>{
   assert.equal(MasteryMap.nextOnPath(fresh).node.name,'Binary');
 });
 
+test('Today opens the current AS lesson or G12 path and leaves required work first',()=>{
+  const window=load();
+  const read=name=>fs.readFileSync(path.join(__dirname,'../deploy/vercel',name+'.js'),'utf8');
+  for(const name of ['as-hardware-bank','as-processor-bank','networks'])
+    vm.runInNewContext(read(name).replace('/*NETWORK_TOPICS*/[]',
+      'Array.from({length:18},(_,i)=>({name:"Topic "+i,skills:[{name:"Test"}]}))'),{window});
+  const networks=window.GuestNetworks,topics=[
+    ...Array.from({length:6},(_,i)=>({name:'Ch1 '+i,skills:[{name:'Test'}]})),...networks.topics];
+  const study=read('study');
+  const open=study.match(/^  function openPathTopic\(node\)\{[\s\S]*?^  \}/m)[0];
+  const build=study.match(/^      const buildTodayList=\(\)=>\{[\s\S]*?^      \};/m)[0];
+  const homeworkBySource=new Map([['weekly',{kind:'homework',title:'Weekly homework',id:'week'}]]);
+  for(const [key,planned,chapter,expectedKey] of [[3,null,13,3],[2,null,2,2],[1,4,3,4]]){
+    const state={chapter:key,sessions:{},days:[]};
+    let started;
+    const get=vm.runInNewContext(open+'\n'+build+'\nbuildTodayList',{
+      window,networks,topics,state,recall:null,homeworkBySource,openHomework:()=>[...homeworkBySource.values()],
+      today:21000,done:false,planToday:{ids:[1,2,3]},plannedDay:()=>planned?{scope:{chapter:planned}}:null,
+      todayCard:()=>({done:true}),cardPlan:()=>({ready:[]}),start:(k,i)=>{started=i;}
+    });
+    const {list}=get();
+    const {primary,secondary}=window.TodayTask.plan({candidates:list});
+    assert.equal(primary.kind,'daily');
+    assert.deepEqual(Array.from(secondary,r=>r.kind),['homework','explore']);
+    assert.equal(secondary[1].pathNode.chapter,chapter);
+    assert.equal(state.chapter,key);
+    secondary[1].open();
+    assert.equal(state.chapter,expectedKey);
+    assert.equal(networks.notesChapter(null,started),chapter);
+    assert.equal(networks.inChapter(state,started),true);
+  }
+});
+
+test('a finished AS path never switches to A2 and missing P3 history is not a recommendation',()=>{
+  const {MasteryMap}=load();
+  const path=model([node(12,'Software development','independent'),
+    node(13,'Data representation','unseen'),node(14,'Communication','unseen')]);
+  assert.equal(MasteryMap.pathCandidate(path,null,{from:12,to:12}),null);
+  assert.equal(MasteryMap.pathCandidate(path,null,{from:13}).pathNode.chapter,13);
+  path.nodes[1].historyUnavailable=true;
+  assert.equal(MasteryMap.pathCandidate(path,null,{from:13}),null);
+});
+
 test('both surfaces wire the path candidate without reviving a finished day',()=>{
   const guest=fs.readFileSync(path.join(__dirname,'../deploy/vercel/study.js'),'utf8');
   const school=fs.readFileSync(path.join(__dirname,'../web/school-ui/study-plan.js'),'utf8');

@@ -1684,9 +1684,12 @@
       // else is scheduled and otherwise queues in Up next. A fully
       // settled day stays "Today is complete" with no recommendation
       // pushed back in; no map data falls back to Choose a topic.
+      // The map spans both year groups. Follow the lesson or selected
+      // course so an optional task cannot switch a G12 learner back to AS.
+      const from=window.MasteryMap&&networks.notesChapter(scope.chapter);
       const pathCandidate=window.MasteryMap?.pathCandidate(
         window.MasteryMap.buildGuest(state,topics,i=>networks.notesChapter(null,i),recall),
-        openPathTopic);
+        openPathTopic,{from,to:from>=13?20:12});
       if(pathCandidate&&Number.isInteger(pathCandidate.pathNode.topicIndex)&&
         (list.length||!daily.allDone))list.push(pathCandidate);
       else if(!done&&!daily.candidate)list.push({kind:'explore',id:'choose-topic',

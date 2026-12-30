@@ -201,18 +201,17 @@ window.MasteryMap=(()=>{
   }
   const displayOf=state=>DISPLAY.find(g=>g.states.includes(state))||DISPLAY[2];
   // Phase 2: the system recommendation follows the path. The next
-  // topic is the first node in path order that is not Mastered yet —
-  // by construction every topic before it is Mastered, so the
-  // recommendation never skips an unmastered prerequisite, even when
-  // the student jumped ahead and lit later nodes first. A finished
+  // topic is the first node on the active course path that is not
+  // Mastered yet. Browsing the full map remains independent. A finished
   // chapter rolls into the next chapter with topics; empty chapters
   // have no nodes and are skipped. Returns null when there is no
   // model, no topics, or everything is Mastered, so callers fall
   // back to their existing recommendation.
-  function nextOnPath(model){
+  function nextOnPath(model,{from=1,to=20}={}){
     if(!model||!Array.isArray(model.nodes))return null;
-    const node=model.nodes.find(n=>displayOf(n.state).key!=='mastered')||null;
-    if(!node)return null;
+    const node=model.nodes.find(n=>n.chapter>=from&&n.chapter<=to&&displayOf(n.state).key!=='mastered');
+    // An unavailable Paper 3 overview is not evidence of an untouched topic.
+    if(!node||node.historyUnavailable)return null;
     const entry=(model.chapters||[]).find(c=>c.chapter===node.chapter);
     const summary=entry?chapterSummary(entry):null;
     return {node,chapter:node.chapter,
@@ -225,8 +224,8 @@ window.MasteryMap=(()=>{
   // verification/cards always win the main card). The reason line is
   // the path context: chapter, topic position and map progress.
   // `open(node)` is the surface's existing topic-practice entry.
-  function pathCandidate(model,open){
-    const next=nextOnPath(model);
+  function pathCandidate(model,open,range){
+    const next=nextOnPath(model,range);
     if(!next)return null;
     const {node}=next;
     const progress=next.total?next.proven+' of '+next.total+

@@ -857,7 +857,7 @@ window.StudyPlan=(()=>{
       masteryHost.replaceChildren();
       window.TopicNotes.render(masteryHost,data,{add,api,syllabus:node.name.split(' ')[0],
         button:(host,label,cls,fn)=>mapButton(host,cls,label,fn),
-        stateLabel:window.MasteryMap.displayOf(node.state).label,
+        stateLabel:node.historyUnavailable?'Unavailable':window.MasteryMap.displayOf(node.state).label,
         onBack:()=>{notesOpen=false;masteryPromise=null;masteryAt=0;loadMastery();},
         // AS practice returns to the Today focus for this topic; A2
         // opens the Past papers filter preselected to the section
@@ -976,7 +976,8 @@ window.StudyPlan=(()=>{
       // (registry names are topic labels, not notes syllabus codes);
       // A2 sections open their notes page, which carries practice.
       const pathNext=masteryModel&&masteryRegistryOk&&window.MasteryMap?.pathCandidate(masteryModel,
-        node=>node.chapter<=12?returnToFocus(node.name):(go('map'),openNotes(node)));
+        node=>node.chapter<=12?returnToFocus(node.name):(go('map'),openNotes(node)),
+        {from:path?.lesson_chapter||1});
       if(pathNext&&(list.length||!today?.finished))
         list.push({...pathNext,title:label({topic:pathNext.title}),
           cta:pathNext.pathNode.chapter<=12?'Practise this topic':'Open this topic'});
