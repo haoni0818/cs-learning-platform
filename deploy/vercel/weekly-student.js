@@ -413,7 +413,7 @@ window.WeeklyStudent=(()=>{
       if(latest)add(intro,'p','','V'+latest.version+(timed?' was submitted. You can resubmit your edits or wait for automatic submission at the deadline.':' is still submitted. Your edits stay private until you submit again.'));
       const source=draft?.answers||latest?.answers||s.questions.map(()=>'');
       let saved=[...source],stamp=draft?.stamp||null;
-      let timer,inFlight,blocked=false,cacheValue;
+      let timer,inFlight,blocked=false,uncertain=false,cacheValue;
       let savedHelp=draft?.declarations||source.map(()=>'');
       const liveStatus=add(intro,'p','wk-sub');
       liveStatus.setAttribute('role','status');
@@ -554,7 +554,12 @@ window.WeeklyStudent=(()=>{
       function schedule(){
         if(!window.StudyDesk)return;
         if(timer)clearTimeout(timer);backup();
-        if(!changed()&&!inFlight){cleaned();liveStatus.textContent='No unsaved changes';return;}
+        if(!changed()&&!inFlight){
+          // A keystroke and Undo before autosave leave the verified private
+          // draft intact. There will be no request to clear our pending link.
+          if(stamp&&!latest&&!revise&&!local&&!blocked&&!uncertain)editor?.confirm?.(saved,true);
+          cleaned();liveStatus.textContent='No unsaved changes';return;
+        }
         if(!blocked){
           liveStatus.textContent='Saving…';
           timer=setTimeout(auto,timed?Math.max(0,Math.min(450,window.StudyDesk.cutoff(s.due)-Date.now()-2500)):750);
@@ -573,7 +578,8 @@ window.WeeklyStudent=(()=>{
           const stored=await inFlight;
           if(!active(token))return;
           stamp=stored.stamp;saved=[...stored.answers];savedHelp=declared;
-          if(saved.length===snapshot.length&&saved.every((answer,i)=>answer===snapshot[i]))editor?.confirm?.(saved);
+          uncertain=saved.length!==snapshot.length||saved.some((answer,i)=>answer!==snapshot[i]);
+          if(!uncertain)editor?.confirm?.(saved);
           if(!changed())cleaned();
           if(!busy){
             update();
@@ -582,7 +588,7 @@ window.WeeklyStudent=(()=>{
           }
         }catch(e){
           if(!active(token))return;
-          blocked=e.code==='conflict'||e.status===403;
+          uncertain=true;blocked=e.code==='conflict'||e.status===403;
           liveStatus.textContent='Sync unconfirmed. Keep this page open.';
           message(W.report(e),true);
           if(blocked)await conflict();
@@ -652,7 +658,8 @@ window.WeeklyStudent=(()=>{
             const stored=await api.save(s,n,answers,stamp,timed?help:undefined);
             if(!active(token))return;
             stamp=stored.stamp;saved=stored.answers;savedHelp=help;
-            if(saved.length===answers.length&&saved.every((answer,i)=>answer===answers[i]))editor?.confirm?.(saved);
+            uncertain=saved.length!==answers.length||saved.some((answer,i)=>answer!==answers[i]);
+            if(!uncertain)editor?.confirm?.(saved);
           }
           cleaned();liveStatus.textContent='Saved to your account · Not submitted';
           if(!final){update();return;}
@@ -663,6 +670,7 @@ window.WeeklyStudent=(()=>{
           panel.scrollIntoView({block:'start'});
         }catch(e){
           if(!active(token))return;
+          uncertain=true;
           message(summary&&e.status===403?'Submission refused. Check that collection is open, or remove the optional summary and try again.':W.report(e),true);
           if(e.code==='conflict')await conflict();
         }finally{if(active(token))setBusy(false);}

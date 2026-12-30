@@ -1192,6 +1192,50 @@ async function programmingSheet(key='py-queue',edit){
   const [s]=await p.api.sheets();
   return {db,t,p,s,item};
 }
+test('weekly reverting before autosave preserves Paper 4 continuity only for a verified first draft',async()=>{
+  for(const mode of ['clean','failure','conflict','revision']){
+    const {p,s}=await programmingSheet('py-constructor');
+    const base='print(1)',next='print(2)',cache=new Map();
+    let draft=await p.api.save(s,1,[base],null);
+    if(mode==='revision'){
+      await p.api.submit(s,1,[base],draft.stamp,['none']);
+      draft=await p.api.save(s,2,['print(3)'],null);
+    }
+    p.ctx.localStorage={getItem:k=>cache.get(k),setItem:(k,v)=>cache.set(k,v)};
+    p.ctx.document.addEventListener=()=>{};
+    p.ctx.MutationObserver=class{observe(){}};
+    p.window.StudyDesk={notes(){},recovery:()=>null};
+    let auto;
+    p.ctx.setTimeout=(f,delay)=>delay===750?(auto=f):setTimeout(f,delay);
+    vm.runInContext(read('oop'),p.ctx);
+    const task=p.window.OOPTasks.find(t=>t.id==='constructor');
+    const progress=p.window.OOPPractice.library('synthetic');
+    async function open(){
+      p.root.replaceChildren();
+      p.window.WeeklyStudent.mount(p.root,()=>{},p.W.key(s),null,null,{pythonProgress:progress});
+      await settle();return p.nodes('textarea')[0].value;
+    }
+    assert.equal(await open(),draft.answers[0]);
+    p.change('textarea',0,next);
+    assert.equal(progress.read(task).anchor.pending,true);
+    if(mode==='failure'||mode==='conflict'){
+      if(mode==='failure')p.ctx.fetch=async()=>{throw Error('offline');};
+      else await p.api.save(s,1,['print(99)'],draft.stamp);
+      await auto();
+      assert.ok(p.contains('Sync unconfirmed'));
+    }
+    p.change('textarea',0,draft.answers[0]);
+    assert.equal(progress.read(task).anchor.pending,mode!=='clean',mode);
+    if(mode==='clean'){
+      progress.edit(task,next);
+      assert.equal(await open(),next);
+      await auto();
+      assert.equal((await p.api.work(s)).draft.answers[0],next);
+      assert.equal(progress.read(task).anchor.pending,false);
+    }
+  }
+});
+
 test('Python feedback follows the edited version, including corrected checks, and stays out of submissions',async()=>{
   const {db,p,t,s,item}=await programmingSheet();
   const original=copy([...db.docs]);

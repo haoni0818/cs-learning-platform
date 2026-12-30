@@ -75,11 +75,15 @@ window.WeeklyEditor=(()=>{
       const writable=()=>active()&&!saving&&!running&&!input.disabled&&!input.readOnly;
       let attempted=false,started=false,separate=false,relink=false,notice='',copy,compare,undo;
       const read=()=>pythonProgress.read?.(original);
+      // This marker lives only on a pending device draft. A second tab can
+      // write the exact same text while waiting for a different receipt.
+      const writer=Math.random().toString(36).slice(2);
       // A dialog, an open diff or a pending save can outlive another tab's edit.
       // Compare the actual text and ownership again, not just the last check count.
       const snapshot=x=>({source:x?.source,hasSource:x?.hasSource,key:x?.anchor?.key,base:x?.anchor?.source,
-        separate:x?.separated?.includes(key)});
+        writer:x?.anchor?.writer,pending:!!x?.anchor?.pending,separate:x?.separated?.includes(key)});
       let seen=snapshot(read());
+      let canRevert=firstDraft&&!seen.pending;
       function current(){
         const now=snapshot(read());
         if(Object.keys(seen).every(k=>seen[k]===now[k]))return true;
@@ -170,7 +174,7 @@ window.WeeklyEditor=(()=>{
         if(!separate&&active()&&current()){
           notice='';
           const stored=pythonProgress.edit?.(original,input.value,{
-            key,cursor:input.selectionStart,pending:true,expected:seen.source,relink
+            key,cursor:input.selectionStart,pending:true,expected:seen.source,relink,writer
           });
           if(stored===false){
             if(current()){
@@ -182,11 +186,16 @@ window.WeeklyEditor=(()=>{
           seen=snapshot(read());
         }
       }
-      function confirm(source){
+      function confirm(source,reverted){
         if(!active()||separate||typeof source!=='string'||input.value!==source)return;
         const entry=read();
-        if(entry?.source===source&&entry.anchor?.key===key&&entry.anchor.source===source)
-          pythonProgress.confirm?.(original,source,{key});
+        if(reverted&&(!canRevert||entry?.anchor?.writer!==writer))return;
+        if(entry?.anchor?.writer&&entry.anchor.writer!==writer)return;
+        if(entry?.source===source&&entry.anchor?.key===key&&entry.anchor.source===source){
+          pythonProgress.confirm?.(original,source,{key,writer});
+          seen=snapshot(read());
+          canRevert=!seen.pending;
+        }
       }
       function refresh(){
         if(!attempted&&active()&&valid(input.value)){
@@ -302,7 +311,7 @@ window.WeeklyEditor=(()=>{
     }
     return {mount,stop,lock,
       resume(){for(const editor of editors)editor.resume?.();},
-      confirm(answers){for(const editor of editors)editor.confirm?.(answers[editor.index]);}
+      confirm(answers,reverted=false){for(const editor of editors)editor.confirm?.(answers[editor.index],reverted);}
     };
   }
   return Object.freeze({create,originalTask});
