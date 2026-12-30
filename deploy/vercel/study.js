@@ -1006,15 +1006,22 @@
       refreshPapers=window.G12Homework.tile(holder,{add,button,open:openG12,onOverview(summary){
         if(page!==homePaper||page.starting||!profiles.cloud||!window.ClassCloud.g12)return;
         page.summary=summary;
-        refreshPlan?.();
+        // Open homework (not yet submitted, or a draft is waiting)
+        // joins the Today planner; submitted work does not.
+        refreshPlan?.('week1',summary&&(!summary.version||summary.editing)?
+          {kind:'homework',id:'g12-week1',title:'G12 homework · Week 1',
+            cta:summary.editing?'Continue homework':'Start homework',
+            open:()=>openG12()}:null);
       }});
-      if(signed)refreshWeeks=window.WeeklyStudent.today(holder,openWeekly);
+      if(signed)refreshWeeks=window.WeeklyStudent.today(holder,openWeekly,
+        c=>refreshPlan?.('weekly',c));
       return;
     }
     const week=signed&&window.G11Plan?.current(day());
     const later=week&&week.week>1;
     if(later){
-      refreshWeeks=window.WeeklyStudent.today(holder,openWeekly);
+      refreshWeeks=window.WeeklyStudent.today(holder,openWeekly,
+        c=>refreshPlan?.('weekly',c));
       window.G11Revision?.student(holder,state,day(),id=>openBank(id));
     }
     const archive=later&&add(holder,'details','rev-week');
@@ -1031,7 +1038,8 @@
     if(!profiles.cloud||!window.ClassCloud?.paperStatus)return;
     if(signed&&!later){
       window.G11Revision?.student(holder,state,day(),id=>openBank(id));
-      refreshWeeks=window.WeeklyStudent.today(holder,openWeekly);
+      refreshWeeks=window.WeeklyStudent.today(holder,openWeekly,
+        c=>refreshPlan?.('weekly',c));
     }
     const due=window.WeekOneStudent?.due;
     const reminder=due&&add(info,'p','week-due-note',due);
@@ -1045,17 +1053,25 @@
     function present(summary){
       const local=window.PaperPack.draftInfo(profiles.id,profileKey(),Object.keys(window.ClassCloud.paperMaxima));
       resume=null;
+      // Report open homework to the Today planner (see home()); a
+      // submitted version awaiting marks/feedback is not a candidate.
+      const report=open=>refreshPlan?.('week1',open?
+        {kind:'homework',id:'g11-week1',title:'G11 homework · Week 1',
+          cta:open,open:()=>openPapers(false,null,resume)}:null);
       if(!summary){
+        report(null);
         labels('Check status',local?.question?'Draft on this device · Receipt unavailable':'Could not verify your submission.','Check homework',true);
         return;
       }
       const {version,total,gaps,received}=summary;
       if(local?.unavailable){
+        report(null);
         labels('Check draft',(version?'V'+version+' received · ':'')+'Local draft unavailable','Open homework',true);
         return;
       }
       if(local){
         if(version>=10){
+          report(null);
           labels('Limit reached','V10 received · Local edits not submitted','View versions',true);
           return;
         }
@@ -1070,17 +1086,21 @@
         const progress=draft?draft.edited.length+' of '+gaps.length+' revised':'Draft on this device';
         labels(version?'V'+(version+1)+' not submitted':'Not submitted',version?'V'+version+' received · '+progress:
           'Draft on this device · '+local.answered+' of 8 started',next,true);
+        report('Continue homework');
         return;
       }
       if(summary.draftVersion===version+1&&version<10){
         resume='draft';
         labels(version?'V'+(version+1)+' not submitted':'Not submitted',
           (version?'V'+version+' received · ':'')+'Private account draft','Continue draft',true);
+        report('Continue homework');
         return;
       }
       if(!version){
-        labels('52 marks','8 full questions · 9618 Paper 1','Open homework');return;
+        labels('52 marks','8 full questions · 9618 Paper 1','Open homework');
+        report('Start homework');return;
       }
+      report(null);
       const time=window.WeekOneStudent?.receipt(received)||'Received · '+(window.PaperPack.receivedAt(received)||'Awaiting feedback');
       const result=!gaps?'':gaps.length?' · '+gaps.length+' to review':' · Full marks';
       labels(gaps?total+' / 52':'Submitted','V'+version+' · '+time+result,gaps?'View feedback':'View submission');
@@ -1100,7 +1120,7 @@
       }finally{
         if(page.pending===pending){
           page.pending=null;
-          if(homePaper===page&&!page.starting)refreshPlan?.();
+          // present() already reported the homework candidate.
         }
       }
     };
@@ -1589,9 +1609,16 @@
     }
     // Main card = one current task; "Up next" queue below it lists the
     // rest without repeating it (docs/TODAY-TASK.md). No goals banner.
-    let todayPrimary=null;
+    let todayPrimary=null,refreshPlan=null;
     if(window.TodayTask){
-      const list=[];
+      // Homework joins the planner like the school surface (Daily >
+      // homework > system recommendation). Its status loads async, so
+      // homeworkEntry/WeeklyStudent report candidates by source and
+      // the main card re-plans in place; the homework card below stays.
+      const homeworkBySource=new Map();
+      let mainCard=null,homeworkSig='[]',mainRendered=false;
+      const buildTodayList=()=>{
+      const list=[...homeworkBySource.values()];
       // Pass every due verification: TodayTask.plan applies the cap and
       // counts the rest as deferred, so truncating here would understate
       // the "more checks moved to later days" note on a large backlog.
@@ -1638,17 +1665,47 @@
         title:'Choose a topic',cta:'Choose a topic',
         reason:'No Daily three is scheduled today — pick a topic to practise.',
         open:()=>choosePractice()});
-      const goalCount=Number(done)+Number(todayCard(today).done);
-      const goalAvailable=(done||paused||planToday?.ids?.length)?2:1;
-      todayPrimary=window.TodayTask.plan({candidates:list,context:{
-        progress:'Today’s goals '+Math.min(goalCount,goalAvailable)+' / '+goalAvailable,
-        allDone:daily.allDone&&!list.length,
-        isNew:!state.days.length&&!Object.keys(state.tries).length&&!paused,
-        returning:lastDay!==null&&lastDay<today-1&&!done}});
-      const mainCard=window.TodayTask.render(app,todayPrimary,item=>item.open?.());
-      if(mainCard)mainCard.dataset.scene=sceneProgress().choice;
+      return {list,daily,paused,lastDay};
+      };
+      const renderMain=()=>{
+        const {list,daily,paused,lastDay}=buildTodayList();
+        const goalCount=Number(done)+Number(todayCard(today).done);
+        const goalAvailable=(done||paused||planToday?.ids?.length)?2:1;
+        todayPrimary=window.TodayTask.plan({candidates:list,context:{
+          progress:'Today’s goals '+Math.min(goalCount,goalAvailable)+' / '+goalAvailable,
+          allDone:daily.allDone&&!list.length,
+          isNew:!state.days.length&&!Object.keys(state.tries).length&&!paused,
+          returning:lastDay!==null&&lastDay<today-1&&!done}});
+        const host=document.createElement('div');
+        const card=window.TodayTask.render(host,todayPrimary,item=>item.open?.(),
+          {skipViewMetric:mainRendered});
+        mainRendered=true;
+        if(card)card.dataset.scene=sceneProgress().choice;
+        if(mainCard?.isConnected){
+          const focused=mainCard.contains(document.activeElement)?
+            document.activeElement:null;
+          mainCard.replaceWith(card);
+          if(focused){
+            const same=[...card.querySelectorAll('button')].find(x=>
+              x.dataset.kind===focused.dataset.kind&&
+              x.dataset.task===focused.dataset.task);
+            (same||card.querySelector('.tt-cta'))?.focus({preventScroll:true});
+          }
+        }else app.append(card);
+        mainCard=card;
+      };
+      renderMain();
+      refreshPlan=(source,candidate)=>{
+        if(candidate)homeworkBySource.set(source,candidate);
+        else homeworkBySource.delete(source);
+        const sig=JSON.stringify([...homeworkBySource.values()]
+          .map(c=>[c.id,c.title,c.cta]));
+        if(sig===homeworkSig||!mainCard?.isConnected)return;
+        homeworkSig=sig;
+        renderMain();
+      };
     }
-    completedLinks(today,done,planToday);const refreshPlan=null;
+    completedLinks(today,done,planToday);
     if(window.MasteryMap&&!step)window.MasteryMap.thumbnail(app,
       window.MasteryMap.buildGuest(state,topics,i=>networks.notesChapter(null,i),recall),
       {add,button,onOpen:()=>{location.hash='#map';}});

@@ -67,9 +67,13 @@ window.MasteryMap=(()=>{
     return finish(chapters);
   }
   // School registry: transfer topics (AS, string topics with proof-chain
-  // stages) plus A2 Paper 3 sections from paper-filter metadata, which
-  // have no student evidence source yet and therefore read unseen.
-  function buildSchool(transfer,paperFilter,registry){
+  // stages) plus A2 Paper 3 sections from paper-filter metadata. A2
+  // evidence joins from the attempts overview (per-question latest
+  // graded score): paper-filter groups map question ids to sections.
+  // Conservative like EvidenceSignal.classify — hint/first-try history
+  // is unknown for these attempts, so A2 evidence caps at 'completed'
+  // (Learning) and never claims independent/delayed mastery.
+  function buildSchool(transfer,paperFilter,registry,attempts){
     const chapters=new Map();
     for(const topic of transfer?.topics||[]){
       const chain=topic.chain||topic.history||[];
@@ -93,13 +97,32 @@ window.MasteryMap=(()=>{
       chapters.get(chapter).nodes.push({id:'school-'+topic,name:topic,chapter,
         state:'unseen',skills:[],evidence:[]});
     }
+    const sectionOf=new Map();
+    for(const group of paperFilter?.groups||[]){
+      if(group.gid)sectionOf.set(group.gid,group.section);
+      for(const source of group.sources||[])
+        if(source.id)sectionOf.set(source.id,group.section);
+    }
+    const a2Evidence=new Map();
+    for(const row of attempts?.questions||[]){
+      const section=sectionOf.get(row.question_id);
+      if(!section||!(row.count>0))continue;
+      if(!a2Evidence.has(section))a2Evidence.set(section,[]);
+      const graded=row.graded;
+      a2Evidence.get(section).push({source:'practice',
+        label:'Attempted Paper 3 question'+(graded?
+          ' · latest mark '+graded.score+'/'+graded.max_marks:'')});
+    }
     for(const [chapter,data] of Object.entries(paperFilter?.chapters||{})){
       const n=Number(chapter);
       if(!chapters.has(n))chapters.set(n,{chapter:n,nodes:[]});
-      for(const section of data.sections||[])
+      for(const section of data.sections||[]){
+        const evidence=a2Evidence.get(section.code)||[];
         chapters.get(n).nodes.push({id:'a2-'+section.code,name:section.code+' '+section.name,
-          chapter:n,state:'unseen',skills:[],evidence:[],
-          note:'Paper 3 section — evidence joins when A2 checks are tracked'});
+          chapter:n,state:evidence.length?'completed':'unseen',skills:[],evidence,
+          ...(evidence.length?{}:
+            {note:'Paper 3 section — no attempts yet'})});
+      }
     }
     return finish(chapters);
   }

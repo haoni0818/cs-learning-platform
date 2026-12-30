@@ -868,8 +868,9 @@ window.StudyPlan=(()=>{
     if(!window.MasteryMap)return null;
     if(masteryPromise&&Date.now()-masteryAt<60000)return masteryPromise;
     masteryAt=Date.now();
-    masteryPromise=Promise.all([api('/v1/transfer?activity=true'),links().catch(()=>null)]).then(([data,registry])=>{
-      masteryModel=window.MasteryMap.buildSchool(data,window.PAPER_FILTER,registry);
+    masteryPromise=Promise.all([api('/v1/transfer?activity=true'),links().catch(()=>null),
+      api('/v1/attempts/overview').catch(()=>null)]).then(([data,registry,attempts])=>{
+      masteryModel=window.MasteryMap.buildSchool(data,window.PAPER_FILTER,registry,attempts);
       if(masteryHost){
         if(!masteryHost.isConnected)panes.map.append(masteryHost);
         masteryHost.replaceChildren();
@@ -933,8 +934,14 @@ window.StudyPlan=(()=>{
         title:'Fix '+(fb.focus_topic||fb.title||title(fb.question_id)),
         open:()=>homework(fb,'today')});
       for(const q of others.filter(q=>['retry','spaced','transfer'].includes(q.kind)))
+        // Parity with the guest surface: a due check with lag_days>=1
+        // omits its reason so TodayTask shows the shared delayed-check
+        // copy ("Independent check this week …") instead of the raw
+        // queue reason. Same-day retries keep their specific reason.
         list.push({kind:'verification',id:q.question_id,title:label(q),
-          reason:q.focus||q.reason||undefined,open:()=>start(q)});
+          lagDays:Number.isInteger(q.lag_days)?q.lag_days:undefined,
+          reason:q.lag_days>=1?undefined:q.focus||q.reason||undefined,
+          open:()=>start(q)});
       if(!today?.finished)list.push({kind:'daily',id:'daily',title:'Daily three',
         cta:today?.completed?'Continue Daily three':undefined,
         reason:'Today’s three short questions · '+(today?.completed||0)+' of 3 done',

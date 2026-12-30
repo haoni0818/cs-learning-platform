@@ -487,6 +487,7 @@ class StudentPath(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(item["review"]["prior_question_id"],Q[2])
         first=(await self.get())["items"][0]
         self.assertEqual((first["kind"],first["question_id"]),("spaced",Q[3]))
+        self.assertEqual(first["lag_days"],1)
         pending=await self.attempt(3)
         data,rows=await self.read_map()
         self.assertEqual((data["due"],rows["数制与单位"]["status"]),(0,"pending"))

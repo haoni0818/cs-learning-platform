@@ -265,6 +265,11 @@ class _Queue:
                 if new:
                     label = "This part" if self.marks.parts(topic,qid) else "This question"
                     self.add(new,"transfer",label+" reached 80% after correction. Try another question on the same skill.",topic,qid)
+                    # Parity with the guest surface: a correction from an
+                    # earlier day is a delayed independent check, so the
+                    # Today card can name its lag (lag_days>=1).
+                    if not same_day and self.items and self.items[-1]["question_id"]==new:
+                        self.items[-1]["lag_days"]=(self.today-day).days
                     break
 
     def verify(self, rows):
@@ -281,7 +286,9 @@ class _Queue:
                 elapsed=(self.today-baseline["day"]).days
                 self.add(target,"spaced",f"{elapsed} days since your last pass. Try a fresh question "
                          "and see how many marks you can earn on your first attempt.",topic,origin)
-                self.items[-1]["verification"]=row["stage"]
+                if self.items and self.items[-1]["question_id"]==target:
+                    self.items[-1]["verification"]=row["stage"]
+                    self.items[-1]["lag_days"]=elapsed
                 used.add(_family(origin))
 
     def daily(self, results):
