@@ -114,6 +114,7 @@ window.ClassProfile = (() => {
 
     const form = add(dialog,'form');
     form.method = 'dialog';
+    form.onkeydown = e => { if (e.key === 'Enter' && (e.isComposing || e.keyCode === 229)) e.preventDefault(); };
     form.noValidate = true;
     const body = add(add(form,'div','cp-fields'),'fieldset','cp-grid');
     function field(key, heading, help, value) {

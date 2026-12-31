@@ -1342,6 +1342,7 @@
     terms(add(area,'h2'),item.prompt);
     add(area,'p','review-context',item.source);
     const form=add(area,'form');
+    form.onkeydown=e=>{if(e.key==='Enter'&&(e.isComposing||e.keyCode===229))e.preventDefault();};
     const field=add(form,'label','field');
     const a=add(field,'input');a.maxLength=32;a.autocomplete='off';
     a.setAttribute('aria-label','Your answer');a.spellcheck=false;
@@ -2525,6 +2526,7 @@
     else if(slot==='focus'&&!sceneProgress().earned.includes('coast'))add(question,'span','review-context','Finish this topic to unlock Paper boat.');
     else if(session.optional)add(question,'span','review-context','Extra practice · Schedule unchanged');
     const form=add(question,'form');
+    form.onkeydown=e=>{if(e.key==='Enter'&&(e.isComposing||e.keyCode===229))e.preventDefault();};
     let a;
     if(choice){
       a=networks.choices(form,item,add).querySelector('input');

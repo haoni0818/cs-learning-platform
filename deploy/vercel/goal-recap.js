@@ -14,6 +14,7 @@ window.GoalRecap = (() => {
   function retry(detail,row,status,{check,record,offer},onFixed) {
     const form = add(detail,'form','recap-retry');
     form.autocomplete = 'off';
+    form.onkeydown = e => { if (e.key === 'Enter' && (e.isComposing || e.keyCode === 229)) e.preventDefault(); };
     const choice=row.item.format==='choice';
     let input;
     if(choice){

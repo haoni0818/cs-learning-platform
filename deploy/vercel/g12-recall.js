@@ -234,6 +234,7 @@ window.G12Recall=(()=>{
         code.tabIndex=0;
       }
       const form=add(sheet,'form');
+      form.onkeydown=e=>{if(e.key==='Enter'&&(e.isComposing||e.keyCode===229))e.preventDefault();};
       const long=item.answer.length>25;
       const input=add(form,long?'textarea':'input');
       if(long){

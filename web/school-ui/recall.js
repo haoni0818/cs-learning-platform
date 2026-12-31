@@ -437,8 +437,9 @@ window.Recall=(()=>{
         input.maxLength=32;input.autocapitalize='off';input.setAttribute('autocorrect','off');
         const unsigned=q.format==='denary'&&i.skill<4&&q.topic!=='补码运算';
         input.inputMode=q.format==='binary'||unsigned?'numeric':'text';input.enterKeyHint='done';
-        input.placeholder=({binary:'Keep leading zeros',hex:'Enter hexadecimal digits',letter:'Check capitalisation',
-          words:'Separate words with spaces',rle:'Count first, then colour code'})[q.format]||'Whole number only';
+        const placeholders={binary:'Keep leading zeros',hex:'Enter hexadecimal digits',letter:'Check capitalisation',
+          words:'Separate words with spaces',rle:'Count first, then colour code'};
+        input.placeholder=Object.hasOwn(placeholders,q.format)?placeholders[q.format]:'Whole number only';
         input.oninput=()=>{send.disabled=!input.value.trim();note.textContent='';};
       }
       if(practice&&q.hint){

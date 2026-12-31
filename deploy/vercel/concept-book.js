@@ -118,8 +118,11 @@ window.ConceptBook=(()=>{
     function draw(){
       holder.replaceChildren();
       const filter=clean(search.value).normalize('NFKC').toLowerCase();
+      let shown=0;
       for(const row of rows){
+        if(shown>=100)break;
         if(!clean([row.term,row.quote,row.note,row.paper?sourceName(row):''].join(' ').normalize('NFKC').toLowerCase()).includes(filter))continue;
+        shown++;
         const b=action(holder,'',()=>edit(row,true),'cb-row');
         el(b,'strong','',row.term);
         if(row.paper)el(b,'small','',sourceName(row));
@@ -130,7 +133,8 @@ window.ConceptBook=(()=>{
       }
       if(!holder.childElementCount)el(holder,'p','cb-note',warning||(!rows.length?'No concepts saved yet.':'No matching concepts.'));
     }
-    search.oninput=draw;
+    search.oninput=e=>{if(!e?.isComposing)draw();};
+    search.oncompositionend=()=>draw();
     draw();
     action(body,'Add a concept',()=>edit({},true),'cb-save');
   }
@@ -183,6 +187,7 @@ window.ConceptBook=(()=>{
     }
     action(controls,'Cancel',back);
     el(controls,'button','cb-save','Save').type='submit';
+    form.onkeydown=e=>{if(e.key==='Enter'&&(e.isComposing||e.keyCode===229))e.preventDefault();};
     form.onsubmit=e=>{e.preventDefault();commit(false);};
     // On phones the keyboard would cover the excerpt before it can be read.
     (term.value?controls.querySelector('.cb-save'):term).focus({preventScroll:true});
@@ -263,7 +268,7 @@ window.ConceptBook=(()=>{
     if(id){
       try{rows=read(id);}catch{warning='Concepts are unavailable. Check browser storage.';}
     }
-    const words=[...new Set(rows.map(x=>x.term))].sort((a,b)=>b.length-a.length)
+    const words=[...new Set(rows.map(x=>x.term))].sort((a,b)=>b.length-a.length).slice(0,500)
       .map(s=>s.replace(/[.*+?^{}$()|[\]\\]/g,'\\$&').replaceAll(' ','\\s+'));
     pattern=null;
     // Older WebKit versions can still use the book without range painting.

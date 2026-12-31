@@ -202,6 +202,7 @@ window.StudioRemixView=(()=>{
     if(typeof custom==='string'&&custom.trim())item.prompt=custom.trim();
     terms(add(panel,'h2','case-prompt remix-copy'),item.prompt);
     const form=add(panel,'form','remix-answer');
+    form.onkeydown=e=>{if(e.key==='Enter'&&(e.isComposing||e.keyCode===229))e.preventDefault();};
     window.ExamLayout?.working(form,item);
     const field=add(form,'label','field');
     const input=add(field,'input','');

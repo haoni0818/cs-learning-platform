@@ -2,11 +2,11 @@
 // Only active in the signed-in student's revision workspace. No progress is
 // persisted in local storage, query strings or URL fragments.
 window.StudyMap=(()=>{
-  const status={task:'Assigned',retry:'To correct',pending:'Unmarked',scheduled:'Scheduled',due:'Due',
+  const status={task:'Assigned',retry:'To correct',pending:'Unmarked',scheduled:'Scheduled',learning:'Learning',due:'Due',
                 history:'Review',new:'New',unavailable:'No questions'};
-  const glyph={task:'clipboard-check',retry:'pencil',pending:'clock',scheduled:'check',due:'refresh',
+  const glyph={task:'clipboard-check',retry:'pencil',pending:'clock',scheduled:'check',learning:'book-2',due:'refresh',
                history:'bulb',new:'book-2',unavailable:'info-circle'};
-  const order=['task','retry','due','history','pending','scheduled','new','unavailable'];
+  const order=['task','retry','due','history','pending','scheduled','learning','new','unavailable'];
   let root,bank,data,request=0,pending,chapter=1,key='',mode='map',scope='all',page=0,returnTopic;
   let composing=false,renderPending=false;
   const add=(p,tag,cls='',s)=>{
@@ -35,7 +35,7 @@ window.StudyMap=(()=>{
     return diff<0?'Overdue':diff===0?'Today':diff===1?'Tomorrow':date(d);
   };
   const visible=()=>root&&!root.hidden&&!el('revision').hidden&&!leaving&&role==='student';
-  const rank=r=>order.indexOf(r.status);
+  const rank=r=>{const i=order.indexOf(r.status);return i<0?order.length:i;};
   const chapters=()=>[...new Set(data.topics.map(x=>x.chapter))].sort((a,b)=>a-b);
   const entries=n=>data.topics.filter(t=>t.chapter===n);
   function mount(p){root=p;}
@@ -132,7 +132,7 @@ window.StudyMap=(()=>{
     add(text,'h2','',mode==='calendar'?'Schedule':mode==='parts'?'Part review':'Topic map');
     add(text,'p','',mode==='calendar'?'Plan your next review by topic.':mode==='parts'?
       (data.part_count?'Reviewed '+data.part_count+' parts · '+data.improved_parts+' improved':'See feedback by part and retry the original question.'):
-      data.topic_count+' topics · '+data.graded+' / '+data.mapped+' marked sets');
+      (Number.isFinite(data.topic_count)?data.topic_count:data.topics.length)+' topics · '+(Number.isFinite(data.graded)?data.graded:0)+' / '+(Number.isFinite(data.mapped)?data.mapped:0)+' marked sets');
     const tabs=box(text,'sm-mode');
     for(const [value,label] of [['map','Topic path'],['parts','Part review'],['calendar','Schedule']]){
       const b=button(tabs,label,()=>{
@@ -174,9 +174,12 @@ window.StudyMap=(()=>{
         chapterNumbers.push(Number(n));
         return ' ';
       }).trim().replace(/\s+/g,' ');
+      let shown=0;
       for(const row of data.topics){
+        if(shown>=20)break;
         if(chapterNumbers.some(n=>n!==Number(row.chapter)))continue;
         if(!(title(row.topic)+' '+row.topic+' '+chapterName(row.chapter)+' chapter '+row.chapter+' ch'+row.chapter).normalize('NFKC').toLowerCase().replace(/\s+/g,' ').includes(keyword))continue;
+        shown++;
         const b=button(results,'',()=>navigate(row.topic,true));
         add(b,'strong','',title(row.topic));add(b,'small','',chapterName(row.chapter));
       }
@@ -191,8 +194,8 @@ window.StudyMap=(()=>{
       if(e.isComposing||e.keyCode===229)return;
       if(e.key==='Escape'){find.focus();results.hidden=true;}
       if(e.key==='Enter'&&e.target===find&&!results.hidden)results.querySelector('button')?.click();
-      if(e.key==='ArrowDown'&&!results.hidden){e.preventDefault();(e.target===find?results.firstElementChild:e.target.nextElementSibling)?.focus();}
-      if(e.key==='ArrowUp'&&!results.hidden){e.preventDefault();(e.target.previousElementSibling||find).focus();}
+      if(e.key==='ArrowDown'&&!results.hidden){e.preventDefault();(e.target===find?results.querySelector('button'):e.target.nextElementSibling)?.focus();}
+      if(e.key==='ArrowUp'&&!results.hidden){e.preventDefault();(e.target===find?find:e.target.previousElementSibling||find).focus();}
     };
   }
   function trail(host){
@@ -208,11 +211,11 @@ window.StudyMap=(()=>{
       b.dataset.state=t.status;b.setAttribute('aria-pressed',String(current));
       b.setAttribute('aria-controls','sm-detail');
       const stamp=box(b,'sm-orb');
-      if(t.status==='new')add(stamp,'b','',index+1);else icon(stamp,glyph[t.status]);
+      if(t.status==='new')add(stamp,'b','',index+1);else icon(stamp,Object.hasOwn(glyph,t.status)?glyph[t.status]:'info-circle');
       const desc=box(b,'sm-desc');
       add(desc,'strong','',title(t.topic));
       add(desc,'span','',t.status==='new'?t.questions.length+' exam questions':
-        t.status==='scheduled'?until(t.review.due_on)+' · Review':status[t.status]);
+        t.status==='scheduled'?until(t.review.due_on)+' · Review':Object.hasOwn(status,t.status)?status[t.status]:'');
       if(current)icon(b,'chevron-right');
     });
     rail.onkeydown=e=>{
@@ -273,7 +276,7 @@ window.StudyMap=(()=>{
   function card(p,t,q,first){
     const r=box(p,first?'sm-feature':'sm-question');
     const line=box(r,'sm-caption');
-    add(line,'strong','',qname(q.question_id)+' · '+q.max_marks+' marks');
+    add(line,'strong','',qname(q.question_id)+(Number.isFinite(q.max_marks)?' · '+q.max_marks+' marks':''));
     if(q.pending_id)add(line,'span','sm-tag','Submitted');
     else if(q.attempt_id)add(line,'span','sm-tag',q.score+' / '+q.max_marks+' marks');
     else if(q.seen)add(line,'span','sm-tag','Related question attempted');
@@ -288,7 +291,7 @@ window.StudyMap=(()=>{
     const panel=box(host,'sm-detail');panel.id='sm-detail';panel.dataset.state=t.status;
     const head=box(panel,'sm-head');
     add(head,'h3','',title(t.topic));
-    add(head,'span','sm-state',status[t.status]);
+    add(head,'span','sm-state',Object.hasOwn(status,t.status)?status[t.status]:'');
     add(panel,'p','sm-blurb',note(t));
     const pick=t.questions.find(q=>q.question_id===t.target)||t.questions.find(q=>q.pending_id);
     if(pick)card(panel,t,pick,true);

@@ -66,6 +66,7 @@ window.WarmupView=(()=>{
     prompt.tabIndex=-1;
     terms(prompt,item.prompt);
     const form=add(question,'form');
+    form.onkeydown=e=>{if(e.key==='Enter'&&(e.isComposing||e.keyCode===229))e.preventDefault();};
     let input;
     if(choice){
       form.autocomplete='off';
