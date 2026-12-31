@@ -167,7 +167,10 @@ def _schedule(previous, today: date, known: bool):
     if previous and previous["due_on"] > today:
         # Early practice can reveal a gap, but cannot move mastery forward.
         return previous["stage"], previous["due_on"]
-    stage = min(len(INTERVALS), 1 + (previous["stage"] if previous else 0))
+    prior = previous["stage"] if previous else 0
+    if type(prior) is not int:
+        prior = 0
+    stage = min(len(INTERVALS), 1 + max(0, prior))
     return stage, today + timedelta(days=INTERVALS[stage-1])
 
 
@@ -278,16 +281,19 @@ CHECKIN_SQL = """
 
 def calendar(days,today):
     seen={d for d in days if d<=today}
-    end=today if today in seen else today-timedelta(days=1)
+    # Ordinal arithmetic keeps extreme dates from overflowing timedelta.
+    seen_ord={d.toordinal() for d in seen}
+    end_ord=today.toordinal() if today in seen else today.toordinal()-1
     streak=0
-    while end-timedelta(days=streak) in seen:
+    while end_ord-streak in seen_ord:
         streak+=1
-    monday=today-timedelta(days=today.weekday())
-    week=[monday+timedelta(days=n) for n in range(7)]
+    monday_ord=max(1,today.toordinal()-today.weekday())
+    monday=date.fromordinal(monday_ord)
+    week=[date.fromordinal(min(date.max.toordinal(),monday_ord+n)) for n in range(7)]
     # P0-7: rolling consistency headline; streak retained as secondary detail.
     # Make-up days are ordinary activity rows here, so they count as-is.
     return dict(day=today,streak=streak,done=today in seen,
-                last28=sum(today-timedelta(days=27)<=d<=today for d in seen),
+                last28=sum(today.toordinal()-27<=d.toordinal()<=today.toordinal() for d in seen),
                 week_done=sum(monday<=d<=today for d in seen),week_goal=_week_goal(monday),
                 total_days=len(seen),
                 days_since_last=(today-max(seen)).days if seen else None,

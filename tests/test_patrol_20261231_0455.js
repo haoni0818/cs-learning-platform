@@ -39,7 +39,8 @@ test('materials background detail failure keeps the reader', () => {
 
 test('study-plan partial refresh failure keeps old path and week', () => {
   const src = ui('study-plan.js');
-  assert.match(src, /if\(p\.status==='fulfilled'&&p\.value\)path=p\.value;/);
+  // 08:55: partial path also shape-validated before committing.
+  assert.match(src, /p\.status==='fulfilled'&&p\.value&&Array\.isArray\(p\.value\.items\)/);
   assert.match(src, /if\(w\.status==='fulfilled'&&w\.value\)week=w\.value;/);
   assert.doesNotMatch(src, /path=p\.value;week=w\.value;/);
 });
@@ -99,7 +100,7 @@ test('revision roster validates shape before replacing the good roster', () => {
 test('insights compose rejects malformed catalog inside the try', () => {
   const src = ui('insights.js');
   const guard = src.indexOf("if(!Array.isArray(catalog?.items)||!Array.isArray(current?.items))");
-  assert.ok(guard > 0 && guard < src.indexOf('bank=catalog.items;'),
+  assert.ok(guard > 0 && guard < src.indexOf('bank=catalog.items.filter'),
     'shape check precedes assignment, inside the handled try');
 });
 

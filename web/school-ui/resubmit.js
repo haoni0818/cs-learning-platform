@@ -49,7 +49,7 @@ window.Resubmit=(()=>{
     }
   }
   function compare(p,item){
-    if(!item.previous)return;
+    if(!item||typeof item!=='object'||!item.previous||typeof item.previous!=='object')return;
     const prev=item.previous,card=item.kind==='flashcard';
     const fields=[['title',card?'Question':'Title'],['body',card?'Answer':'Body'],['topic','Topic']]
       .filter(([key])=>prev[key]!==item[key]);
@@ -146,11 +146,11 @@ window.Resubmit=(()=>{
     return {changed,update};
   }
   function banner(parent,count,go){
-    if(!count)return;
+    if(!Number.isInteger(count)||count<1)return;
     const wrap=el(parent,'section','rv-banner');
     const icon=el(wrap,'div','rv-icon');glyph(icon,'pencil');
     const main=el(wrap,'div','');
-    el(main,'strong','',count+' posts to revise');
+    el(main,'strong','',count+(count===1?' post':' posts')+' to revise');
     el(main,'p','','Check your feedback, then resubmit.');
     const btn=el(wrap,'button','co-main rv-go','See feedback');btn.type='button';btn.onclick=go;
     glyph(btn,'chevron-right');

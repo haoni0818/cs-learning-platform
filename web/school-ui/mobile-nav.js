@@ -64,7 +64,7 @@
     const buttons={},items={};
     function select(key){
       if(header.inert||$('navigator').inert||links.hidden||leaving)return;
-      if(key==='more'){sheet.showModal();sheet.scrollTop=0;return;}
+      if(key==='more'){if(!sheet.open)sheet.showModal();sheet.scrollTop=0;return;}
       sheet.close();
       if(key==='cards'){window.StudyPlan.navigate('flashcards');return;}
       if(key==='timed'){window.TimedPaper.open();return;}
@@ -146,11 +146,14 @@
         else b.removeAttribute('aria-current');
         // Disabling the focused nav button (submission interlock) drops
         // focus to body; remember it and restore on re-enable below.
-        if($('navigator').inert&&document.activeElement===b)strandedFocus=key;
+        if($('navigator').inert&&document.activeElement===b)
+          strandedFocus={key,tab:!!buttons[key]&&b===buttons[key]};
         b.disabled=$('navigator').inert;
       }
       if(strandedFocus&&!$('navigator').inert){
-        const target=items[strandedFocus]||buttons[strandedFocus];
+        const target=strandedFocus.tab?
+          buttons[strandedFocus.key]||items[strandedFocus.key]:
+          items[strandedFocus.key]||buttons[strandedFocus.key];
         if(document.activeElement===document.body)target?.focus({preventScroll:true});
         strandedFocus=null;
       }

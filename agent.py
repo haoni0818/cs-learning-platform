@@ -10,6 +10,8 @@ from typing import Protocol
 LABELS = {"index_value", "loop_boundary", "needs_review"}
 
 def timestamp(value: str) -> datetime:
+    if not isinstance(value, str):
+        raise ValueError('submitted_at must be an ISO timestamp string')
     dt = datetime.fromisoformat(value.replace('Z', '+00:00'))
     if dt.tzinfo is None:
         raise ValueError('submitted_at must include a timezone')
@@ -62,7 +64,14 @@ def load(path: str | Path) -> list[Attempt]:
             if not line.strip():
                 continue
             try:
-                a = Attempt.from_dict(json.loads(line))
+                # Duplicate keys (e.g. two attempt_id values) must not
+                # silently fold into whichever value came last.
+                def unique(pairs):
+                    keys = [key for key, _ in pairs]
+                    if len(set(keys)) != len(keys):
+                        raise ValueError('duplicate JSON field')
+                    return dict(pairs)
+                a = Attempt.from_dict(json.loads(line, object_pairs_hook=unique))
                 if a.attempt_id in seen:
                     raise ValueError('duplicate attempt_id')
                 seen.add(a.attempt_id)
@@ -95,15 +104,17 @@ class ConservativeBaseline:
 
 
 def run(attempts: list[Attempt], diagnoser: Diagnoser, history_limit: int = 3) -> list[tuple[Attempt, Diagnosis]]:
-    if history_limit < 0:
-        raise ValueError('history_limit cannot be negative')
+    if type(history_limit) is not int or history_limit < 0:
+        raise ValueError('history_limit must be a non-negative integer')
     by_learner: dict[str, list[Attempt]] = defaultdict(list)
     result = []
     for a in sorted(attempts, key=lambda x: (timestamp(x.submitted_at), x.attempt_id)):
         earlier = [p for p in by_learner[a.learner_id] if timestamp(p.submitted_at) < timestamp(a.submitted_at)]
         context = [p.public() for p in earlier[-history_limit:]] if history_limit else []
         d = diagnoser.diagnose(a.public(), context)
-        if d.label not in LABELS or d.next_action not in {'ask_diagnostic_question', 'teacher_review'} or not d.evidence.strip():
+        if (getattr(d, 'label', None) not in LABELS
+                or getattr(d, 'next_action', None) not in ('ask_diagnostic_question', 'teacher_review')
+                or not isinstance(getattr(d, 'evidence', None), str) or not d.evidence.strip()):
             raise ValueError('diagnoser returned an invalid decision')
         if d.label == 'needs_review' and d.next_action != 'teacher_review':
             raise ValueError('uncertain diagnosis must route to teacher review')
@@ -113,7 +124,7 @@ def run(attempts: list[Attempt], diagnoser: Diagnoser, history_limit: int = 3) -
 
 
 def evaluate(results: list[tuple[Attempt, Diagnosis]], source: str = 'teacher_reviewed') -> dict:
-    if source not in {'teacher_reviewed', 'synthetic'}:
+    if source not in ('teacher_reviewed', 'synthetic'):
         raise ValueError('AI-generated labels are not evaluation gold')
     rows = [(a, d) for a, d in results if a.gold_source == source and a.gold_label is not None]
     answered = [(a, d) for a, d in rows if d.label != 'needs_review']

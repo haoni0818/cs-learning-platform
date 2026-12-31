@@ -54,6 +54,8 @@ def _rows(c,tid):
 
 def _snapshot(c,tid):
     rows,truncated=_rows(c,tid)
+    # BLOB/non-text answer or prompt rows cannot be excerpted or hashed; skip them.
+    rows=[r for r in rows if isinstance(r['answer'],str) and isinstance(r['prompt'],str) and isinstance(r['learner'],str)]
     active=knowledge._active(c,tid);version=knowledge._latest(c,tid)
     aliases={};items=[]
     # Learner names and DB IDs are not in the model-facing packet. Free text
@@ -242,6 +244,7 @@ def drafts_for_dashboard(c):
     out={}
     for r in c.execute('SELECT * FROM mining_drafts'):
         try:
+            if not isinstance(r['evidence'],str) or len(r['evidence'])>200000 or not isinstance(r['payload'],str) or len(r['payload'])>200000:continue
             ev=json.loads(r['evidence']);card=json.loads(r['payload'])
         except (ValueError,TypeError,KeyError,RecursionError):continue
         # Drafts may carry blank teacher-to-author fields, so only the

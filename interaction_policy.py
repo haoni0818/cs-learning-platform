@@ -33,10 +33,13 @@ EXAMPLES = {
 }
 
 def scripted_response(question_id: str, message: str) -> str | None:
+    if not isinstance(message, str):
+        return None
     action = DEMO_ACTIONS.get(message.strip().casefold().rstrip(' .!?。！？'))
     if action == 'wait': return 'Take your time. Continue when you are ready.'
     if action == 'stop': return 'We can stop here. Come back whenever you want to continue.'
     if action == 'slow': return 'We can go one small step at a time. Tell me which term or step you want to start with.'
     if action in ('explain', 'example'):
-        return EXAMPLES.get(question_id, 'Which specific term or step should I explain? This local demo does not have a worked explanation for this question.')
+        example = EXAMPLES.get(question_id) if isinstance(question_id, str) else None
+        return example or 'Which specific term or step should I explain? This local demo does not have a worked explanation for this question.'
     return None

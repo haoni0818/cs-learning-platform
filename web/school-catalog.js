@@ -128,6 +128,7 @@ window.SchoolCatalog = {
         const saved = await cached(topics,id,()=>api(path(id) + '/topics'));
         if (version !== detailVersion) return;
         if (!saved || !Array.isArray(saved.topic_refs) ||
+            !Number.isInteger(saved.revision) || saved.revision < 0 ||
             saved.topic_refs.some(ref => typeof ref !== 'string')) {
           topics.delete(id); throw Error('Malformed mapping');
         }
@@ -152,6 +153,13 @@ window.SchoolCatalog = {
       try {
         const q = await cached(questions,id,()=>api(path(id)));
         if (version !== detailVersion) return;
+        if (!q || typeof q !== 'object' || q.id == null ||
+            !Array.isArray(q.task_types) ||
+            q.task_types.some(t => typeof t !== 'string') ||
+            !q.provenance || typeof q.provenance !== 'object' ||
+            !q.provenance.qp || typeof q.provenance.qp !== 'object' ||
+            !q.provenance.ms || typeof q.provenance.ms !== 'object')
+          throw Error('Malformed question detail');
         selected = q.id;
         el('bank-title').textContent = label(q) + ' · ' + q.max_marks + ' marks';
         el('bank-image').alt = 'Original question · '+label(q);
@@ -159,10 +167,11 @@ window.SchoolCatalog = {
         el('bank-info').textContent = [topic(q), q.task_types.map(t => names[t] || t.replaceAll('_',' ')).join(', '),
           'AI marking available', review].join(' · ');
         const p = q.provenance;
-        el('bank-source').textContent = [p.qp.file + (p.qp_page ? ' Page '+p.qp_page+'' : ''),
-          p.ms.file + (p.ms_page ? ' Page '+p.ms_page+'' : '')].join(' / ');
-        el('bank-prompt').textContent = q.prompt;
-        el('bank-rubric').textContent = q.rubric;
+        const file = v => typeof v === 'string' ? v : '';
+        el('bank-source').textContent = [file(p.qp.file) + (p.qp_page ? ' Page '+p.qp_page+'' : ''),
+          file(p.ms.file) + (p.ms_page ? ' Page '+p.ms_page+'' : '')].join(' / ');
+        el('bank-prompt').textContent = file(q.prompt);
+        el('bank-rubric').textContent = file(q.rubric);
         el('bank-detail').hidden = false;
         el('bank-detail').parentElement.scrollTop = 0;
         el('bank-map').hidden = false;
@@ -249,7 +258,8 @@ window.SchoolCatalog = {
       try {
         const stats = await api(base+'/summary');
         if (version !== openVersion) return;
-        el('bank-count').textContent = stats.paired_papers+' papers · '+stats.questions+' questions with AI marking';
+        const count=v=>Number.isFinite(v)&&v>=0?String(Math.floor(v)):'—';
+        el('bank-count').textContent = count(stats?.paired_papers)+' papers · '+count(stats?.questions)+' questions with AI marking';
         const filter = el('bank-type'), prior = filter.value;
         filter.replaceChildren(new Option('All types',''), ...Object.keys(names).sort().map(key =>
           new Option(names[key],key)));
@@ -343,6 +353,13 @@ window.SchoolCatalog = {
         const saved = await pending;
         topics.delete(id);
         if (version !== detailVersion) return;
+        if (!saved || !Number.isInteger(saved.revision) || saved.revision < 0 ||
+            !Array.isArray(saved.topic_refs) ||
+            saved.topic_refs.some(ref => typeof ref !== 'string')) {
+          revision = null;
+          message('This mapping has changed. Reload before editing.');
+          return;
+        }
         revision = saved.revision;
         el('bank-topics').value = saved.topic_refs.join(', ');
         el('bank-map-state').textContent = 'Revision '+revision+' · '+(refs.length ? 'Mapping published' : 'Mapping removed');

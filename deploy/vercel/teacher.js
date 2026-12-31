@@ -71,6 +71,7 @@
 
   function resetScreen() {
     dashboard.hidden = true;
+    window.TeacherAliases?.reset();
     window.TeacherDashboard?.reset();
     window.WeeklyTeacher?.reset();
     window.TeacherGoals?.reset();
@@ -253,6 +254,7 @@
       if (dashboard.hidden) {
         form.hidden = true;
         dashboard.hidden = false;
+        window.TeacherAliases?.start();
         window.TeacherDashboard?.start();
         window.WeeklyTeacher?.start();
         window.TeacherGoals?.start();

@@ -114,6 +114,13 @@ PAGE = """<!doctype html>
     <button type="button" id="refresh-class">Refresh class</button>
   </div>
   <p id="class-status"></p>
+  <details class="panel" id="teacher-aliases">
+    <summary>Student names on this device</summary>
+    <p>Import a roster to display names beside your existing class records. Names are stored in this browser.</p>
+    <label>Import roster <input id="teacher-alias-file" type="file" accept=".json,application/json"></label>
+    <button id="teacher-alias-clear" type="button">Clear local names</button>
+    <p id="teacher-alias-status" role="status"></p>
+  </details>
   <div id="class-reports"></div>
   <div id="class-tools">
     <section id="past-papers-teacher" aria-label="Past papers"></section>
@@ -133,6 +140,7 @@ PAGE = """<!doctype html>
       <h2 id="paper-heading">G11 · Week 1 · Original papers</h2>
       <strong id="paper-count" class="badge"></strong>
       <button type="button" id="paper-preview" aria-controls="paper-review" aria-pressed="false">Preview questions</button>
+      <button type="button" id="paper-return-ready" hidden>Return ready marks</button>
     </div>
     <p id="paper-status" role="status"></p>
     <p id="paper-waiting"></p>
@@ -244,6 +252,7 @@ def render():
         (assets / "p3-insights-view.js").read_text("utf-8"),
         paper_card_pack.client(),
         (assets / "paper-card-teacher.js").read_text("utf-8"),
+        (assets / "teacher-aliases.js").read_text("utf-8"),
         (assets / "teacher-papers.js").read_text("utf-8"),
         (assets / "teacher-goals.js").read_text("utf-8"),
         (assets / "topic-catalog.js").read_text("utf-8"),

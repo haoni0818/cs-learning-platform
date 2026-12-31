@@ -219,8 +219,12 @@ window.Materials = (() => {
         notice.textContent='';
       }
       try {
-        const row=await api(root+'/'+id);
+        const row=await api(root+'/'+encodeURIComponent(id));
         if (seq!==version) return;
+        // Validate before clearing the reader: a malformed background
+        // poll keeps the resource being read (failure path below).
+        if(!row||typeof row!=='object'||typeof row.title!=='string'||typeof row.body!=='string')
+          throw Error('Resource unavailable. Please try again.');
         // Leave focus where the learner moved it during either request.
         if (background) readerFocus=captureReaderFocus();
         reader.replaceChildren();
@@ -241,7 +245,7 @@ window.Materials = (() => {
           const restore=captureReaderFocus();
           change.disabled=true;
           try {
-            await api(root+'/'+id+(staff?'/publication':'/read'),'PUT',staff?{published:!row.published}:undefined);
+            await api(root+'/'+encodeURIComponent(id)+(staff?'/publication':'/read'),'PUT',staff?{published:!row.published}:undefined);
             if (seq===version) await load(false,restore);
           } catch (err) {
             if (seq===version) {
@@ -272,7 +276,7 @@ window.Materials = (() => {
       const wasFocused=document.activeElement===b;
       b.disabled=true;
       try {
-        const response=await fetch(root+'/'+row.id+'/pdf',{headers:authHeaders(),cache:'no-store',
+        const response=await fetch(root+'/'+encodeURIComponent(row.id)+'/pdf',{headers:authHeaders(),cache:'no-store',
           signal:AbortSignal.timeout(30000),redirect:'error'});
         if (!response.ok || response.headers.get('content-type')!=='application/octet-stream') throw response;
         const blob=await response.blob();
@@ -341,6 +345,10 @@ window.Materials = (() => {
           try {payload.pdf=await fileData(file.files[0]);}
           catch (err) {notice.textContent=err.message;return;}
           const result=await api(root,'POST',payload);
+          // Without a confirmed id the save is unproven: keep the
+          // teacher's text instead of resetting the form as success.
+          if(!result||typeof result!=='object'||result.id==null)
+            throw Error('Save not confirmed. Please retry.');
           chapter=payload.chapter; offset=0;selected=result.id;
           selector.value=chapter;
           pending=null; form.reset();editing=false;form.hidden=true;grid.hidden=false;

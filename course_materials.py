@@ -50,8 +50,14 @@ def _validate_document(raw):
             elif isinstance(item, dict):
                 if forbidden.intersection(item) or (isinstance(item, StreamObject) and "/F" in item):
                     return False
+                # Bound before extending: one huge container must not
+                # amplify memory far beyond the input before counting.
+                if len(stack) + len(item) > 500000:
+                    return False
                 stack.extend(item.values())
             elif isinstance(item, list):
+                if len(stack) + len(item) > 500000:
+                    return False
                 stack.extend(item)
             elif isinstance(item, NameObject) and item in forbidden:
                 return False

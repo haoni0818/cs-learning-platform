@@ -128,8 +128,11 @@ window.Insights=(()=>{
       // keep the last good report, not poison it for the next tab switch.
       if(!d||typeof d!=='object'||!Array.isArray(d.members)||
          !d.members.every(m=>m&&typeof m==='object')||
-         !Array.isArray(d.questions)||!Array.isArray(d.tracking)||
+         !Array.isArray(d.questions)||!d.questions.every(q=>q&&typeof q==='object')||
+         !Array.isArray(d.tracking)||
+         !d.tracking.every(t=>t&&typeof t==='object'&&Array.isArray(t.rows))||
          !f||typeof f!=='object'||!Array.isArray(f.items)||
+         !f.items.every(x=>x&&typeof x==='object')||
          !s||typeof s!=='object')
         throw Error('Malformed insights report');
       const first=!report;
@@ -257,7 +260,10 @@ window.Insights=(()=>{
       // Malformed payload: keep the last good view / error state instead
       // of storing junk that crashes every redraw.
       if(!next||typeof next!=='object'||!Array.isArray(next.topics)||
-         !next.topics.every(t=>t&&typeof t==='object'&&Array.isArray(t.rows)))
+         !next.topics.every(t=>t&&typeof t==='object'&&Array.isArray(t.rows)&&
+           t.rows.every(r=>r&&typeof r==='object'&&
+             (r.next_on==null||typeof r.next_on==='string')&&
+             (!r.due||!['building','verified'].includes(r.stage)||Array.isArray(r.options)))))
         throw Error('Malformed transfer report');
       transferData=next;transferError=false;
     }catch{
@@ -310,7 +316,7 @@ window.Insights=(()=>{
     }
     for(const group of groups){
       group.students=[...group.students.values()]
-        .sort((a,b)=>a.name.localeCompare(b.name,'en-GB'));
+        .sort((a,b)=>String(a.name??'').localeCompare(String(b.name??''),'en-GB'));
       for(const student of group.students)
         student.items.sort((a,b)=>(a.due_on||'9999').localeCompare(b.due_on||'9999')||
           String(a.label).localeCompare(String(b.label),'en-GB'));
@@ -487,7 +493,7 @@ window.Insights=(()=>{
     for(const entry of transferData.topics){
       const rows=entry.rows.filter(r=>members.has(r.view)&&Object.hasOwn(transferStages,r.stage))
         .map(r=>({...r,name:members.get(r.view),available:eligibleQuestions(r,assignments)}))
-        .sort((a,b)=>(a.next_on||'9999').localeCompare(b.next_on||'9999')||a.name.localeCompare(b.name,'en-GB'));
+        .sort((a,b)=>(a.next_on||'9999').localeCompare(b.next_on||'9999')||String(a.name??'').localeCompare(String(b.name??''),'en-GB'));
       if(!rows.length)continue;
       groups.push({...entry,rows,title:window.StudyPlan.topicName(entry.topic)});
     }
@@ -815,7 +821,7 @@ window.Insights=(()=>{
     const row=box(dialog,'ix-line');
     node(row,'h2','',caption).id='ix-title';
     btn(row,'',()=>dialog.close(),'ix-close','x').setAttribute('aria-label','Close');
-    dialog.showModal();dialog.scrollTop=0;
+    if(!dialog.open)dialog.showModal();dialog.scrollTop=0;
   }
   async function send(url,method,payload,err,check=null){
     const fields=[...dialog.querySelectorAll('button,input,select')].filter(n=>!n.disabled);
@@ -826,8 +832,12 @@ window.Insights=(()=>{
         await check();
         if(!dialog.open||!dialog.contains(err)||leaving)return;
       }
-      await api(url,method,payload);
+      const sent=await api(url,method,payload);
       if(!dialog.isConnected||!dialog.open||leaving||!dialog.contains(err))return;
+      // A malformed success must not close as Assigned/Withdrawn.
+      if(!sent||typeof sent!=='object'||sent.id==null||!Number.isFinite(sent.count)||
+         (!payload&&sent.ok!==true))
+        throw Error('Not confirmed. Please retry.');
       dialog.close();
       const message=payload?'Assigned '+label(payload.question_id)+' to '+payload.views.length+
         (payload.views.length===1?' student.':' students.'):'Assignment withdrawn.';
@@ -850,7 +860,7 @@ window.Insights=(()=>{
     const err=node(dialog,'p','ix-error');err.setAttribute('role','alert');
     const footer=box(dialog,'ix-actions');
     btn(footer,'Keep',()=>dialog.close(),'ix-quiet');
-    btn(footer,'Withdraw batch',()=>send('/v1/teacher/followups/'+group.id+'/cancel','PUT',undefined,err),'ix-main').id='ix-confirm';
+    btn(footer,'Withdraw batch',()=>send('/v1/teacher/followups/'+encodeURIComponent(group.id)+'/cancel','PUT',undefined,err),'ix-main').id='ix-confirm';
   }
   function commonQuestions(plan,tasks,topic,views){
     const rows=plan.topics.find(g=>g.topic===topic)?.rows||[];
@@ -914,7 +924,8 @@ window.Insights=(()=>{
       if(!dialog.open||!dialog.contains(area)||leaving)return;
       if(!Array.isArray(catalog?.items)||!Array.isArray(current?.items))
         throw Error('Question list unavailable');
-      bank=catalog.items;assignments=current.items;
+      bank=catalog.items.filter(q=>q&&typeof q==='object'&&q.id!=null);
+      assignments=current.items.filter(x=>x&&typeof x==='object');
       if(testing){
         const ids=commonQuestions(plan,assignments,options.topic,options.views);
         options.refs=options.refs.filter(r=>ids.includes(r.question_id)&&bank.some(q=>q.id===r.question_id));
@@ -1178,6 +1189,11 @@ window.Insights=(()=>{
     publishWork({...studentWork,unread_feedback});
   }
   function publishWork(res){
+    // A malformed snapshot must not poison studentWork for later events.
+    if(!res||typeof res!=='object'||!Array.isArray(res.items)||
+       !res.items.every(q=>q&&typeof q==='object')||
+       (res.practice_set!=null&&!Array.isArray(res.practice_set.items)))
+      throw Error('Malformed homework list');
     // A save on another device can change the order without adding a draft.
     // Only Today uses that order. Keep the Homework list and its focus intact.
     const draftsChanged=JSON.stringify(res.draft_ids)!==JSON.stringify(studentWork?.draft_ids);

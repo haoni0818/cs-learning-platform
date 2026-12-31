@@ -14,8 +14,9 @@ window.ClassScreen=(()=>{
     const b=add(host,'button',style,label);
     b.type='button';b.onclick=action;return b;
   }
-  function present({topic,lesson},after){
-    if(role!=='teacher'||leaving||active()||!lesson?.prompt||!lesson.solution)return;
+  function present(input,after){
+    const {topic,lesson}=input&&typeof input==='object'?input:{};
+    if(role!=='teacher'||leaving||active()||typeof lesson?.prompt!=='string'||!lesson.prompt||typeof lesson.solution!=='string'||!lesson.solution)return;
     const dlg=slide=add(document.body,'dialog','cscreen');
     dlg.setAttribute('aria-labelledby','cscreen-title');
     const activePage=add(dlg,'div','cscreen-page');
@@ -32,9 +33,9 @@ window.ClassScreen=(()=>{
     prompt.id='cscreen-title';
     if(Array.isArray(lesson.options)&&lesson.options.length){
       const choices=add(content,'ol','cscreen-options');
-      for(const opt of lesson.options)add(choices,'li','',String(opt??''));
+      for(const opt of lesson.options.slice(0,10))add(choices,'li','',typeof opt==='string'?opt:String(opt??''));
     }else if(lesson.unit){
-      add(content,'p','cscreen-unit','Expected format · '+lesson.unit);
+      add(content,'p','cscreen-unit','Expected format · '+String(lesson.unit));
     }
     const worked=add(content,'div','cscreen-work');
     worked.hidden=true;worked.setAttribute('role','status');

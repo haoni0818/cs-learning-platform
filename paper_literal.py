@@ -20,13 +20,15 @@ def _literal(text):
 
 
 def literals(rubric, limits):
+    if not isinstance(rubric, str) or not isinstance(limits, dict):
+        return {}
     table = _ROW.split(rubric.partition('\nVerified marks:')[0])
     labels = table[1::2]
     if len(labels) != len(limits) or set(labels) != set(limits):
         return {}
     keys = {}
     for part, cell in zip(labels, table[2::2]):
-        if limits[part] != 1:
+        if type(limits[part]) is not int or limits[part] != 1:
             continue
         cell = cell.strip()
         leading = _HEADER.match(cell)
@@ -41,22 +43,39 @@ def literals(rubric, limits):
     return keys
 
 
+def confirmed_matches(record):
+    """Award only an exact, explicitly labelled single-mark match."""
+    if not isinstance(record, dict):
+        return {}
+    limits = record.get("parts")
+    answers = sections(record.get("answer"), limits)
+    if not answers:
+        return {}
+    keys = literals(record.get("rubric"), limits)
+    return {part: 1 for part, expected in keys.items()
+            if _literal(answers[part].lstrip(":：").strip()) == expected}
+
+
 def agrees(record, points):
-    limits = record['parts']
-    answers = sections(record['answer'], limits)
+    if not isinstance(record, dict) or not isinstance(points, (list, tuple)):
+        return True
+    limits = record.get('parts')
+    answers = sections(record.get('answer'), limits)
     if not answers:
         return True
-    expected = literals(record['rubric'], limits)
+    expected = literals(record.get('rubric'), limits)
     for row in points:
-        part = row['part']
-        if part not in answers:
+        if not isinstance(row, dict):
+            return False
+        part = row.get('part')
+        if not isinstance(part, str) or part not in answers:
             return False
         # A syntactically empty answer cannot earn marks, even if another
         # part happens to contain the expected value.
-        if not answers[part] and row['awarded']:
+        if not answers[part] and row.get('awarded'):
             return False
         if part in expected:
             actual = _literal(answers[part].lstrip(':：').strip())
-            if actual and (actual == expected[part]) != (row['awarded'] == 1):
+            if actual and (actual == expected[part]) != (row.get('awarded') == 1):
                 return False
     return True

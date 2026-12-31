@@ -49,6 +49,7 @@ window.MasteryMap=(()=>{
   // Guest registry: every topic in GuestNetworks, chapter resolved with
   // the existing notesChapter mapping (exam topics carry examChapter).
   function buildGuest(state,topics,chapterOf,recall){
+    if(!state||typeof state!=='object')state={};
     const chapters=new Map();
     (Array.isArray(topics)?topics:[]).forEach((topic,i)=>{
       if(!topic||typeof topic!=='object')return;

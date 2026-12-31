@@ -33,13 +33,16 @@ async function api(path, method = 'GET', body, metadata) {
   if (!response.ok) {
     if (response.status===401 && method!=='DELETE') closeAccountPage('expired');
     const detail = await response.json().catch(() => ({}));
-    const message = response.status === 401 ? loginMessage() : detail.detail;
+    const raw = detail?.detail;
+    const message = response.status === 401 ? loginMessage() :
+      typeof raw === 'string' ? raw :
+      Array.isArray(raw) ? raw.map(x=>typeof x?.msg==='string'?x.msg:'').filter(Boolean).slice(0,2).join(' ').slice(0,200) : '';
     const error = new Error(message || 'Request failed. Please try again.');
     error.status = response.status;
     throw error;
   }
   if (metadata) metadata.total=Number(response.headers.get('X-Queue-Total'));
-  return response.json();
+  return response.json().catch(() => { const error=new Error('Request failed. Please try again.'); error.status=response.status; throw error; });
 }
 function click(element, action, eventName = 'click') {
   element.addEventListener(eventName, async event => {
@@ -48,7 +51,7 @@ function click(element, action, eventName = 'click') {
     const hadFocus = document.activeElement === button;
     button.disabled = true;
     inform('');
-    try { await action(); } catch (e) { inform(e.message); }
+    try { await action(); } catch (e) { inform(typeof e?.message==='string'&&e.message?e.message:'Something went wrong. Please try again.'); }
     finally {
       button.disabled = false;
       // Disabling dropped keyboard focus to body; put it back unless the
@@ -86,7 +89,12 @@ function renderPaper(pages) {
   return !!readingURL;
 }
 function paperLayoutURL(pages,host) {
-  if(!pages?.length)return null;
+  if(!Array.isArray(pages)||!pages.length||pages.length>8)return null;
+  for(const page of pages){
+    if(!page||typeof page!=='object'||!(page.width>0&&page.width<=900)||
+       !(page.height>0&&page.height<=1200)||!Array.isArray(page.runs)||
+       !page.runs.length||page.runs.length>2000)return null;
+  }
   const make=(parent,tag,attrs)=>{
     const node=document.createElementNS('http://www.w3.org/2000/svg',tag);
     for(const [k,v] of Object.entries(attrs))node.setAttribute(k,v);
@@ -103,12 +111,19 @@ function paperLayoutURL(pages,host) {
   for(const page of pages){
     if(top)make(svg,'rect',{x:0,y:top-7,width:w,height:1,fill:'#dee6e4'});
     const group=make(svg,'g',{transform:'translate(0 '+top+')'});
-    for(const [x,y,width,size,style,word] of page.runs){
+    for(const run of page.runs){
+      if(!Array.isArray(run))continue;
+      const [x,y,width,size,style,word]=run;
+      if(![x,y,width,size].every(Number.isFinite)||width<=0||size<6||size>24)continue;
+      const label=typeof word==='number'&&Number.isFinite(word)?
+        '.'.repeat(Math.min(1024,Math.max(0,Math.floor(word)))) :
+        typeof word==='string'?word.slice(0,1024):'';
+      if(!label)continue;
       const attrs={x,y,'font-size':size,textLength:width,lengthAdjust:'spacingAndGlyphs'};
       if(style&1)attrs['font-weight']='700';
       if(style&2)attrs['font-style']='italic';
       if(style&4)attrs['font-family']='Courier New, monospace';
-      make(group,'text',attrs).textContent=typeof word==='number'?'.'.repeat(word):word;
+      make(group,'text',attrs).textContent=label;
     }
     top+=page.height+12;
   }
@@ -179,6 +194,10 @@ async function loadQuestion(attempt) {
     throw error;
   }
   if (run !== generation) return;
+  if (!q || typeof q !== 'object' || q.id !== id) {
+    el('title').textContent='Could not load this question';
+    throw Error('Could not load this question. Please try again.');
+  }
   current = q.id;
   replay = pendingSubmissions.get(current) || null;
   el('answer').value = drafts.get(current) || '';
@@ -199,7 +218,7 @@ function openImage(url=illustration,title=el('series').textContent+' · '+el('ti
   el('viewer-title').textContent=title;
   const image = el('large-image');
   image.src = url;
-  el('viewer').showModal();
+  if (!el('viewer').open) el('viewer').showModal();
   scaleImage(1);
   image.parentElement.scrollTo(0,0);
 }
@@ -215,7 +234,7 @@ function scaleImage(factor) {
   const y=(area.scrollTop+area.clientHeight/2)/(img.offsetHeight || 1);
   const original=factor===null;
   img.classList.toggle('original',original);
-  scaleFactor=original ? img.naturalWidth/Math.max(area.clientWidth,1) : Math.min(5,Math.max(1,factor));
+  scaleFactor=original ? (img.naturalWidth>0?img.naturalWidth/Math.max(area.clientWidth,1):1) : Math.min(5,Math.max(1,factor));
   img.style.maxWidth='none';
   img.style.width=original?'auto':scaleFactor*100+'%';
   el('magnification').textContent=Math.round(100*scaleFactor)+'%';
@@ -248,7 +267,7 @@ async function list() {
   for (let pages=0; pages<100; pages++) {
     const page=await api('/v1/questions?'+new URLSearchParams({after:cursor,limit:'100'}));
     if (!page||typeof page!=='object'||!Array.isArray(page.items)||!page.items.length) break;
-    all.push(...page.items);
+    all.push(...page.items.slice(0,Math.max(0,10000-all.length)));
     // A repeated cursor would page forever (and duplicate the bank);
     // stop instead of looping on a malformed next value.
     cursor=typeof page.next==='string'&&page.next&&!seen.has(page.next)?page.next:'';
@@ -313,7 +332,8 @@ function buildTutor(card, attemptId) {
     button.textContent = 'Thinking…';
     input.disabled = consent.disabled = include.disabled = true;
     try {
-      const reply = await api('/v1/attempts/'+attemptId+'/tutor','POST',pending);
+      const reply = await api('/v1/attempts/'+encodeURIComponent(attemptId)+'/tutor','POST',pending);
+      if (!reply || typeof reply.reply !== 'string' || !reply.reply) throw Error('Tutor reply unavailable. Please try again.');
       text(dialogue,'p','You · '+message);
       text(dialogue,'pre',reply.reply);
       input.value = '';
@@ -438,7 +458,7 @@ function updateAttempt(view,row) {
   outcome.classList.toggle('ai-result',assessed && !row.revision);
   if (row.revision) {
     text(outcome,'strong','Teacher mark · '+row.score+' / '+row.max_marks+' marks');
-    text(outcome,'pre',row.feedback);
+    text(outcome,'pre',typeof row.feedback==='string'?row.feedback:'');
     const teacherPoints=Array.isArray(row.teacher_points)?row.teacher_points.filter(p=>
       p&&typeof p.part==='string'&&Number.isInteger(p.awarded)&&Number.isInteger(p.max_marks)&&
       p.max_marks>=1&&p.awarded>=0&&p.awarded<=p.max_marks):[];
@@ -463,7 +483,7 @@ function updateAttempt(view,row) {
     text(outcome,'strong','Practice · AI hints');
     text(outcome,'pre',row.self_feedback);
   } else {
-    text(outcome,'strong',row.status_message);
+    text(outcome,'strong',typeof row.status_message==='string'&&row.status_message?row.status_message:'Submitted');
     if (row.ai_feedback) text(outcome,'pre',row.ai_feedback).className='ai-feedback';
     else if (row.study_tip) text(outcome,'p',row.study_tip);
   }
@@ -474,6 +494,7 @@ function updateAttempt(view,row) {
 }
 // Retain the card and its controls when only the grading state has changed.
 function renderRows(rows,total) {
+  rows=(Array.isArray(rows)?rows:[]).filter(row=>row&&typeof row==='object'&&row.id!=null);
   const learner = role === 'student';
   const container = el(learner ? 'history' : 'reviews');
   const cards = learner ? studentCards : reviewCards;
@@ -797,7 +818,7 @@ function updateAIStatus(who) {
   el('ai-status').textContent='OpenAI is off. You can still practise, submit work and mark answers.';
   el('ai-status').hidden=who.ai_key_configured!==false;
 }
-let voiceWindow = null;
+let voiceWindow = null, voiceTicketPending = false;
 function detachVoice() {
   if (voiceWindow && !voiceWindow.child.closed) {
     voiceWindow.child.postMessage({type:'school.voice.signedOut'},location.origin);
@@ -823,10 +844,12 @@ window.addEventListener('message', async event => {
   if (event.data?.type === 'school.voice.hello') {
     session.child.postMessage({type:'school.voice.attached',question:session.question},location.origin);
   }
-  if (event.data?.type === 'school.voice.requestTicket' && event.data.consent === true && typeof event.data.requestId === 'string') {
+  if (event.data?.type === 'school.voice.requestTicket' && event.data.consent === true && typeof event.data.requestId === 'string' && event.data.requestId.length<=128 && !voiceTicketPending) {
+    voiceTicketPending = true;
     const response = {type:'school.voice.ticket',requestId:event.data.requestId};
     try { response.value = await api('/v1/voice/tickets','POST',{question_id:session.question, consent:true}); }
     catch (error) { response.status = error.status || 503; }
+    voiceTicketPending = false;
     if (session === voiceWindow && !session.child.closed) session.child.postMessage(response,location.origin);
   }
 });
@@ -930,7 +953,7 @@ async function submitAttempt(mode, source=null) {
       request.homework_version=version;
     }
     const saved=await api('/v1/attempts','POST',request);
-    if (!saved?.attempt_id) throw Error();
+    if (!(typeof saved?.attempt_id==='string'&&saved.attempt_id||Number.isInteger(saved?.attempt_id))) throw Error();
     submitted=true;
     if (source) {
       source.forwarded=true;

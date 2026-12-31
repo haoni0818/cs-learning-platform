@@ -59,7 +59,12 @@ def submit(path, learner, question_id, answer, help_report="unknown", *, structu
             saved=c.execute('SELECT revision FROM answer_drafts WHERE learner=? AND scope=? AND question_id=?',(learner,activity_id or '',question_id)).fetchone()
             if type(draft_revision) is not int or draft_revision!=(saved['revision'] if saved else 0):raise ValueError('Draft changed in another tab; refresh before submitting')
         cfg=c.execute('SELECT config FROM answer_formats WHERE question_id=?',(question_id,)).fetchone()
-        if cfg:answer=answer_formats.normalize(json.loads(cfg['config']),structured)
+        if cfg:
+            # A corrupt stored format fails cleanly, like drafts, instead of
+            # leaking a raw JSON parse error to the student.
+            try:stored=answer_formats.config(json.loads(cfg['config']))
+            except (ValueError,TypeError,KeyError,RecursionError):raise ValueError('Invalid stored answer format') from None
+            answer=answer_formats.normalize(stored,structured)
         elif structured is not None:raise ValueError('This question requires text')
         if not isinstance(answer,str) or not answer.strip() or len(answer)>12000:raise ValueError('Answer must contain 1–12000 characters.')
         return insert_attempt(c,learner,question_id,answer,help_report,structured,activity_id)
@@ -81,7 +86,9 @@ def insert_attempt(c,learner,question_id,answer,help_report,structured,activity_
         empty={'answer':'','structured':None,'help_report':'unknown'}
         fmt=c.execute('SELECT config FROM answer_formats WHERE question_id=?',(question_id,)).fetchone()
         if fmt:
-            cfg=json.loads(fmt['config']);kind=cfg['kind']
+            try:cfg=answer_formats.config(json.loads(fmt['config']))
+            except (ValueError,TypeError,KeyError,RecursionError):raise ValueError('Invalid stored answer format') from None
+            kind=cfg['kind']
             empty['structured']={'kind':'working','working':'','result':''} if kind=='working' else ({'kind':'truth_table','outputs':[[None]*(len(cfg['columns'])-cfg['inputs']) for _ in range(2**cfg['inputs'])]} if kind=='truth_table' else {'kind':'diagram','nodes':[],'edges':[]})
         c.execute('INSERT INTO answer_drafts VALUES(?,?,?,?,?,?) ON CONFLICT(learner,scope,question_id) DO UPDATE SET payload=excluded.payload,revision=answer_drafts.revision+1,updated=excluded.updated',(learner,'',question_id,json.dumps(empty,sort_keys=True),1,time.time()))
     return aid
@@ -130,7 +137,7 @@ def review(path, aid, score, feedback, independent=False, *, actor=None):
         c.execute('BEGIN IMMEDIATE')
         if not isinstance(aid,str):raise ValueError('Invalid attempt or mark outside rubric')
         q=c.execute('SELECT q.max_marks FROM attempts a JOIN questions q ON q.id=a.question_id WHERE a.id=?',(aid,)).fetchone()
-        if q is None or not 0<=score<=q['max_marks']: raise ValueError('Invalid attempt or mark outside rubric')
+        if q is None or type(q['max_marks']) is not int or not 0<=score<=q['max_marks']: raise ValueError('Invalid attempt or mark outside rubric')
         if actor is not None:
             previous=c.execute('SELECT score FROM reviews WHERE attempt_id=?',(aid,)).fetchone()
             c.execute('INSERT INTO review_audit(attempt_id,reviewer,previous_score,new_score,independent,created) VALUES(?,?,?,?,?,?)',(aid,actor,previous[0] if previous else None,score,int(independent),time.time()))
@@ -145,7 +152,9 @@ class BaselineAssessor:
         if not isinstance(accepted,list):accepted=[]
         accepted=[x for x in accepted if isinstance(x,str)]
         normalize=lambda x:' '.join(x.strip().casefold().split())
-        if accepted and normalize(record['answer']) in {normalize(x) for x in accepted}:
+        # A BLOB answer or corrupt max_marks abstains for teacher review
+        # instead of crashing the job into its retry/failure path.
+        if accepted and isinstance(record.get('answer'),str) and type(record.get('max_marks')) is int and record['max_marks']>0 and normalize(record['answer']) in {normalize(x) for x in accepted}:
             return {'suggested_score':record['max_marks'],'evidence':'Exact match with an accepted demo answer.','next_action':'teacher_review','assessor':'exact_match_v1'}
         return {'suggested_score':None,'evidence':'No verified automatic match. An answer may still be correct.','next_action':'teacher_review','assessor':'exact_match_v1'}
 
@@ -159,15 +168,22 @@ def process_one(path, assessor=None):
         aid=job['attempt_id']
         c.execute("UPDATE jobs SET state='running',tries=tries+1,lease_until=?,token=?,error=NULL WHERE attempt_id=?",(now+120,token,aid))
         # Do not pass learner ID, teacher marks or previous AI output to the assessor.
-        record=dict(c.execute('SELECT a.answer,q.prompt,q.rubric,q.max_marks,q.accepted FROM attempts a JOIN questions q ON a.question_id=q.id WHERE a.id=?',(aid,)).fetchone())
+        row=c.execute('SELECT a.answer,q.prompt,q.rubric,q.max_marks,q.accepted FROM attempts a JOIN questions q ON a.question_id=q.id WHERE a.id=?',(aid,)).fetchone()
+        if row is None:
+            # Orphan job (attempt/question gone): fail it in this transaction
+            # instead of crashing and rolling the claim back forever.
+            c.execute("UPDATE jobs SET state='failed',error='Attempt or question missing',lease_until=NULL WHERE attempt_id=?",(aid,))
+            return True
+        record=dict(row)
         fmt=c.execute('SELECT f.config FROM attempts a JOIN answer_formats f ON f.question_id=a.question_id WHERE a.id=?',(aid,)).fetchone()
     try:
-        if fmt and json.loads(fmt['config'])['kind']=='diagram':
+        stored=_stored_json(fmt['config']) if fmt else None
+        if stored and stored.get('kind')=='diagram':
             result={'suggested_score':None,'evidence':'Diagram requires teacher visual review; text assessor not used.','next_action':'teacher_review','assessor':'diagram_abstention'}
         else:result=assessor.assess(record)
         if not isinstance(result,dict) or result.get('next_action')!='teacher_review' or not isinstance(result.get('evidence'),str) or not result['evidence'].strip() or not isinstance(result.get('assessor'),str): raise ValueError('Invalid assessor result')
         mark=result.get('suggested_score')
-        if mark is not None and (type(mark) is not int or not 0<=mark<=record['max_marks']): raise ValueError('Invalid suggested mark')
+        if mark is not None and (type(mark) is not int or type(record.get('max_marks')) is not int or not 0<=mark<=record['max_marks']): raise ValueError('Invalid suggested mark')
         payload=json.dumps({k:result.get(k) for k in ('suggested_score','evidence','next_action','assessor')},ensure_ascii=False)
         with db(path) as c:c.execute("UPDATE jobs SET state='complete',result=?,lease_until=NULL WHERE attempt_id=? AND token=? AND state='running'",(payload,aid,token))
     except Exception:

@@ -9,7 +9,9 @@
   const dashboard=el('dashboard'),panel=el('teacher-papers'),accounts=el('paper-accounts');
   const review=el('paper-review'),view=el('paper-view'),caption=el('paper-caption');
   const preview=el('paper-preview');
+  const batch=el('paper-return-ready');
   const status=el('paper-status'),waiting=el('paper-waiting'),count=el('paper-count');
+  const buttonProfiles=new WeakMap();
   let epoch=0,request=0,markRevision=0,pack=null,selected=null,rows=new Map();
   const insights=cloud.paperMaxima && typeof createPaperInsights==='function'?
     createPaperInsights({host:el('paper-insights'),cloud,add,preview:previewResult}):null;
@@ -17,6 +19,32 @@
     ? createPaperMarking({cloud,add,expired,load:()=>load(),changed:markLabels,committed,versionsFor:code=>rows.get(code)}) : null;
   const modes=marking&&typeof createPaperGroup==='function'?el('paper-modes'):null;
   let group=null,rosterSize=0,trendRoster=null;
+  let returning=false;
+  const readyMarks=()=>marking?[...rows.keys()].map(marking.readyToReturn).filter(Boolean):[];
+  if(batch&&marking)batch.onclick=async()=>{
+    if(returning||dashboard.hidden)return;
+    returning=true;
+    markLabels();
+    try{
+      if(!await load())return;
+      const candidates=readyMarks();
+      if(!candidates.length||!window.confirm('Return marks for '+candidates.length+' saved submissions?\n\n'+
+          candidates.map(r=>r.code+' · v'+r.version+' · '+r.total+'/52').join('\n')))return;
+      let done=0;
+      const failed=[];
+      for(let i=0;i<candidates.length;i+=3){
+        if(dashboard.hidden||panel.hidden)break;
+        const group=candidates.slice(i,i+3);
+        const results=await Promise.allSettled(group.map(marking.returnReady));
+        results.forEach((result,j)=>{
+          if(result.status==='fulfilled'&&result.value===true)done++;
+          else failed.push(group[j].code);
+        });
+      }
+      if(!dashboard.hidden&&!panel.hidden)status.textContent='Returned '+done+' of '+candidates.length+
+        (failed.length?'. Check '+failed.join(', ')+' before retrying.':'.');
+    }finally{returning=false;markLabels();}
+  };
 
   function setMode(byQuestion){
     if(!modes)return;
@@ -76,6 +104,7 @@
     epoch++;rows.clear();rosterSize=0;trendRoster=null;close();accounts.replaceChildren();
     status.textContent=waiting.textContent=count.textContent='';status.className='';
     panel.hidden=true;
+    if(batch)batch.hidden=true;
   }
   function expired(err){
     if(err?.status===403){
@@ -140,7 +169,10 @@
       const b=add(accounts,'button');
       b.type='button';b.setAttribute('aria-controls',review.id);
       b.setAttribute('aria-pressed',String(selected?.code===code));
-      add(b,'strong',code);add(b,'span','v'+latest.version);
+      buttonProfiles.set(b,code);
+      const label=add(b,'strong',code);
+      window.TeacherAliases?.mark(label,code);
+      add(b,'span','v'+latest.version);
       add(b,'small','Received '+Reader.time(latest.received));
       if(marking)add(b,'small').className='paper-ready';
       b.onclick=()=>open(code,b);
@@ -193,9 +225,15 @@
   }
   function markLabels(){
     if(!marking)return;
+    if(batch){
+      const ready=readyMarks().length;
+      batch.hidden=!ready&&!returning;
+      batch.disabled=returning;
+      batch.textContent=returning?'Returning marks…':'Return ready marks ('+ready+')';
+    }
     group?.refresh();
     for(const b of accounts.children){
-      const code=b.firstChild.textContent,versions=rows.get(code),latest=versions.at(-1);
+      const code=buttonProfiles.get(b),versions=rows.get(code),latest=versions.at(-1);
       b.children[1].textContent='v'+latest.version+(marking.label(code,latest)||' · To mark');
       const work=marking.completion(code,latest);
       b.children[3].textContent=!work?'':work.count===8?'Ready for review · '+work.total+'/52':work.count+' of 8 marked';
@@ -242,6 +280,13 @@
       add(original,'summary','Original question');
       add(original,'div').id='paper-image';
       add(compare,'div').id='paper-group-list';
+    }else if(code&&marking){
+      compare.className+=' paper-mark-workspace';
+      const reference=add(compare,'section');reference.className='paper-reference-column';
+      add(reference,'div').id='paper-scheme-reference';
+      const original=add(reference,'details');original.className='paper-original-reference';
+      add(original,'summary','Original question');
+      add(original,'div').id='paper-image';
     }else add(compare,'div').id='paper-image';
     if(code){
       const response=add(compare,'div');response.className='paper-response';
@@ -254,26 +299,28 @@
     caption.focus({preventScroll:true});
     if(!selected.group)review.scrollIntoView({block:'start'});
   }
-  function show(){
+  function show(imagesOnly=false){
     const id=el('paper-question').value;
     group=null;
     if(selected.group){
       for(const key of ['paper-group-progress','paper-group-actions','paper-group-list'])el(key).replaceChildren();
     }
-    marking?.detach();
-    if(selected.code){
+    if(!imagesOnly)marking?.detach();
+    if(!imagesOnly)el('paper-scheme-reference')?.replaceChildren();
+    if(selected.code&&!imagesOnly){
       const v=rows.get(selected.code)[selected.index];
       el('paper-times').textContent='Received '+Reader.time(v.received)+' · Device '+Reader.time(v.submitted)+' · Shanghai';
       const answer=v.answers[id];
       el('paper-answer').textContent=answer?.trim()?answer:'No answer submitted.';
       el('paper-answer').scrollTop=0;
-      if(pack?.length && marking){
-        marking.open(el('paper-marking'),selected.code,v,pack,id,next=>{
+      const questions=pack?.length?pack:Object.entries(cloud.paperMaxima||{}).map(([id,marks])=>({id,marks}));
+      if(questions.length===8&&marking){
+        marking.open(el('paper-marking'),selected.code,v,questions,id,next=>{
           const menu=el('paper-question');
           menu.value=next;menu.onchange();
           review.scrollIntoView({block:'start'});
           el('paper-mark')?.focus({preventScroll:true});
-        });
+        },el('paper-scheme-reference'));
       }
     }
     const host=el('paper-image');
@@ -312,7 +359,7 @@
       group=createPaperGroup({add,marking,pack,id,rows,order:session.order,maxima:cloud.paperMaxima,
         active:()=>selected===session&&current===rows&&token===request&&!dashboard.hidden&&review.open,
         goToPaper:code=>{
-          const button=[...accounts.children].find(b=>b.firstChild.textContent===code);
+          const button=[...accounts.children].find(b=>buttonProfiles.get(b)===code);
           if(button)open(code,button,{code,index:rows.get(code).length-1,question:id});
         }});
     }
@@ -372,13 +419,20 @@
       if(ticket!==request||dashboard.hidden||expired(err))return;
       pack=[];
     }
+    if(selected.code&&Object.keys(cloud.paperMaxima||{}).length===8){
+      for(const option of menu.children){
+        const q=pack.find(item=>item.id===option.value);
+        if(q)option.textContent=option.textContent.replace(/ · \d+ marks?$/,'')+' · '+q.marks+(q.marks===1?' mark':' marks');
+      }
+      return show(true);
+    }
     options(pack.length?pack:ids.map(id=>({id})));
   }
   review.ontoggle=()=>{
     if(!review.open && selected){
       const prior=selected.receipt;
       if(prior && rows.get(prior.code)?.[prior.index]){
-        const button=[...accounts.children].find(b=>b.firstChild.textContent===prior.code);
+        const button=[...accounts.children].find(b=>buttonProfiles.get(b)===prior.code);
         if(button)return open(prior.code,button,prior);
       }
       const active=selected.group?el('paper-by-question'):selected.code?accounts.querySelector('[aria-pressed=true]'):

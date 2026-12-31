@@ -1,5 +1,5 @@
 """Loopback HTTP service. Legacy demo or authenticated synthetic pilot; no public deployment."""
-import argparse,json,sqlite3
+import argparse,json,math,sqlite3
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
 from http.cookies import SimpleCookie
@@ -12,8 +12,7 @@ from class_dashboard import overview
 from lesson_plan import draft as lesson_draft
 import activity,drafts,study_planner,teacher_knowledge,misconception_mining,adaptive_teaching
 from platform_core import db
-from threading import RLock
-from collections import defaultdict
+from threading import Lock,RLock
 from contextlib import nullcontext
 ROOT=Path(__file__).parent
 ROLES={'student-a','student-b','teacher'}
@@ -26,9 +25,37 @@ def _loads_no_duplicates(data):
         return dict(pairs)
     return json.loads(data,object_pairs_hook=unique)
 
+def _json_safe(value,_depth=0):
+    # Corrupt rows can carry inf/NaN, BLOBs, lone surrogates or absurd
+    # nesting; degrade those fields to null/replacement text instead of
+    # invalid JSON or a TypeError/RecursionError that 503s the whole view.
+    if _depth>100:return None
+    if isinstance(value,float):return value if math.isfinite(value) else None
+    if isinstance(value,bytes):return None
+    if isinstance(value,str):
+        try:value.encode('utf-8')
+        except UnicodeEncodeError:return value.encode('utf-8','replace').decode('utf-8')
+        return value
+    if isinstance(value,dict):
+        out={}
+        for k,v in value.items():
+            if isinstance(k,str):key=_json_safe(k,_depth+1)
+            elif isinstance(k,bytes):key=k.decode('utf-8','replace')
+            elif isinstance(k,float) and not math.isfinite(k):key='null'
+            elif k is None or isinstance(k,(int,bool,float)):key=k
+            else:key=str(k)
+            out[key]=_json_safe(v,_depth+1)
+        return out
+    if isinstance(value,(list,tuple)):return [_json_safe(v,_depth+1) for v in value]
+    if value is None or isinstance(value,(int,bool)):return value
+    return str(value)
+
 def handler(default_db, port, gateway=None, identity=None):
     if identity is not None and gateway is not None:raise ValueError('External API disabled in authenticated pilot')
-    class_locks=defaultdict(RLock)
+    class_locks={};class_locks_guard=Lock()
+    def class_lock(class_id):
+        with class_locks_guard:
+            return class_locks.setdefault(class_id,RLock())
     demo_locks={role:RLock() for role in ROLES}
     class Handler(BaseHTTPRequestHandler):
         # A stalled client must not pin a thread (and the class/role lock
@@ -36,7 +63,7 @@ def handler(default_db, port, gateway=None, identity=None):
         timeout=30
         def allowed(self):return self.headers.get('Host','').lower() in {f'127.0.0.1:{port}',f'localhost:{port}'}
         def respond(self,code,payload,ctype='application/json; charset=utf-8',extra=()):
-            b=payload if isinstance(payload,bytes) else json.dumps(payload,ensure_ascii=False).encode()
+            b=payload if isinstance(payload,bytes) else json.dumps(_json_safe(payload),ensure_ascii=False,allow_nan=False).encode()
             self.send_response(code);self.send_header('Content-Type',ctype);self.send_header('Content-Length',str(len(b)));self.send_header('Cache-Control','no-store');self.send_header('X-Content-Type-Options','nosniff');self.send_header('Referrer-Policy','no-referrer');self.send_header('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self'; frame-ancestors 'none'; base-uri 'none'")
             for k,v in extra:self.send_header(k,v)
             self.end_headers();self.wfile.write(b)
@@ -48,7 +75,7 @@ def handler(default_db, port, gateway=None, identity=None):
             self.roster=identity.roster(self.principal['class_id']) if self.principal else (() if identity else ('student-a','student-b'))
             self.db_path=identity.class_path(self.principal['class_id']) if self.principal else default_db
             # Serialize class mutations across teacher/student requests; demo preserves per-user locks.
-            self.locks={role:class_locks[self.principal['class_id']] for role in (*self.roster,'teacher')} if self.principal else ({} if identity else demo_locks)
+            self.locks={role:class_lock(self.principal['class_id']) for role in (*self.roster,'teacher')} if self.principal else ({} if identity else demo_locks)
         def role(self):
             if identity:return ('teacher' if self.principal['kind']=='teacher' else self.principal['username']) if self.principal else None
             try:

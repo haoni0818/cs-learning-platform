@@ -4,7 +4,7 @@ No inferred emotion, personality, raw audio or biometric data. Independent
 assessment is only a teacher-confirmed candidate, not proof of exam conditions.
 """
 from __future__ import annotations
-import time
+import math,time
 from contextlib import nullcontext
 from retention import schedule,daily_progress
 
@@ -26,11 +26,17 @@ OPTIONS={'explanation':('no_preference','hint_first','worked_example','direct_ex
          'language':('no_preference','english','chinese_with_english_terms')}
 DEFAULT={k:'no_preference' for k in OPTIONS}
 
+def _clean_preferences(row):
+    # A corrupt stored preference degrades to the default for that field
+    # instead of leaking an unsupported value into planning/tutor context.
+    saved=dict(row) if row else {}
+    return {k:saved[k] if saved.get(k) in allowed else DEFAULT[k] for k,allowed in OPTIONS.items()}
+
 def preferences(path,learner):
     from platform_core import db
     with db(path) as c:
         row=c.execute('SELECT explanation,pace,language FROM learner_preferences WHERE learner=?',(learner,)).fetchone()
-    return dict(row) if row else dict(DEFAULT)
+    return _clean_preferences(row)
 
 def set_preferences(path,learner,values):
     from platform_core import db
@@ -62,6 +68,8 @@ def capture(c,attempt_id,learner,question_id,help_report):
     # writing the provenance only after insertion. Return the immutable snapshot.
     return (attempt_id,help_report,int(seen),int(contact),0)
 
+def _finite(v):return type(v) in (int,float) and math.isfinite(v)
+
 def eligible(row):
     return bool(row and row['help_report']=='none_reported' and row['prior_variant_seen']==0 and row['prior_tutor_contact']==0)
 
@@ -79,7 +87,7 @@ def plan(path,learner,*,connection=None,now=None,include_context=False):
     with (db(path) if connection is None else nullcontext(connection)) as c:
         if connection is None:c.execute('BEGIN')
         pref=c.execute('SELECT explanation,pace,language FROM learner_preferences WHERE learner=?',(learner,)).fetchone()
-        saved_preferences=dict(pref) if pref else dict(DEFAULT)
+        saved_preferences=_clean_preferences(pref)
         types=[dict(r) for r in c.execute('SELECT k.id,k.title,k.topic_id,t.title AS topic,t.position AS topic_order,k.position AS type_order FROM taxonomy_types k JOIN taxonomy_topics t ON t.id=k.topic_id ORDER BY t.position,k.position,k.id')]
         items=[dict(r) for r in c.execute('SELECT g.question_id,g.type_id,g.variant_id,q.max_marks FROM question_tags g JOIN questions q ON q.id=g.question_id ORDER BY g.question_id')]
         rows=[dict(r) for r in c.execute('''SELECT a.id,a.question_id,a.created,r.score,p.help_report,p.prior_variant_seen,p.prior_tutor_contact,p.teacher_confirmed
@@ -102,7 +110,12 @@ def plan(path,learner,*,connection=None,now=None,include_context=False):
         k=(q['type_id'],q['variant_id'])
         if a['score'] is None:
             pending.add(k);continue
-        e={'attempt_id':a['id'],'question_id':q['question_id'],'variant_id':q['variant_id'],'ratio':a['score']/q['max_marks'],'created':a['created']}
+        # Corrupt rows (text/NaN score, marks or timestamp) degrade to no
+        # evidence instead of crashing the whole plan for the learner.
+        if not (_finite(a['score']) and _finite(q['max_marks']) and q['max_marks']>0 and _finite(a['created'])):continue
+        ratio=a['score']/q['max_marks']
+        if ratio!=ratio or ratio in (float('inf'),float('-inf')):continue
+        e={'attempt_id':a['id'],'question_id':q['question_id'],'variant_id':q['variant_id'],'ratio':ratio,'created':a['created']}
         is_independent=a['teacher_confirmed']==1 and eligible(a)
         if include_context:
             e['independent']=is_independent
@@ -114,8 +127,8 @@ def plan(path,learner,*,connection=None,now=None,include_context=False):
     states=[]; candidates=[]
     for t in types:
         tid=t['id']; qs=[q for q in items if q['type_id']==tid]; variants={q['variant_id'] for q in qs}
-        reviewed=sorted([e for (k,_),e in latest.items() if k==tid],key=lambda e:(e['created'],e['attempt_id']),reverse=True)
-        verified=sorted([e for (k,_),e in independent.items() if k==tid],key=lambda e:(e['created'],e['attempt_id']),reverse=True)
+        reviewed=sorted([e for (k,_),e in latest.items() if k==tid],key=lambda e:(e['created'],str(e['attempt_id'])),reverse=True)
+        verified=sorted([e for (k,_),e in independent.items() if k==tid],key=lambda e:(e['created'],str(e['attempt_id'])),reverse=True)
         unseen=[q for q in qs if not exposed[(tid,q['variant_id'])]]
         waiting=sum(k==tid for k,v in pending)
         if not qs:state='no_questions';why='No questions assigned to this type.';rank=99
@@ -138,7 +151,7 @@ def plan(path,learner,*,connection=None,now=None,include_context=False):
             out['reason']=why
         if rank<99 and not unseen:out['inventory_gap']=True
         if rank<99 and unseen and not waiting:
-            q=unseen[0];candidates.append((rank,t['topic_order'],t['type_order'],tid,{'question_id':q['question_id'],'type_id':tid,'title':t['title'],'topic':t['topic'],'reason':why,'mode':'try_without_tutor_first','unseen_in_platform':True,'review_due':retention['due']}))
+            q=unseen[0];candidates.append((rank,t['topic_order'] if _finite(t['topic_order']) else 0,t['type_order'] if _finite(t['type_order']) else 0,str(tid),{'question_id':q['question_id'],'type_id':tid,'title':t['title'],'topic':t['topic'],'reason':why,'mode':'try_without_tutor_first','unseen_in_platform':True,'review_due':retention['due']}))
         states.append(out)
     candidates.sort(key=lambda v:v[:4])
     return {'policy_version':'evidence-plan-v2','progress':daily_progress(events,now),'due_count':sum(s['retention']['due'] for s in states),'preferences':saved_preferences,'types':states,'next':candidates[0][-1] if candidates else None,'inventory_gaps':sum(s.get('inventory_gap',False) for s in states), 'note':'Provisional practice targets, not calibrated mastery. Unseen means no prior recorded submission or tutor contact for this variant in this platform.'}

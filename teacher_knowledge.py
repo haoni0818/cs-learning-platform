@@ -43,8 +43,13 @@ def validate(card):
     return {'summary':text(card['summary'],500),'misconceptions':out,'marking_notes':text(card['marking_notes'],1000),'source':text(card['source'],500)}
 
 def seeds():
-    raw=json.loads((ROOT/'knowledge_seeds.json').read_text(encoding='utf8'))
-    if not isinstance(raw,dict):raise ValueError('Invalid knowledge seeds')
+    # Bounded read: this runs on every dashboard load, so a replaced or
+    # oversize seed file must not be swallowed whole before validation.
+    with (ROOT/'knowledge_seeds.json').open('rb') as f:raw_bytes=f.read(1_000_001)
+    if len(raw_bytes)>1_000_000:raise ValueError('Invalid knowledge seeds')
+    try:raw=json.loads(raw_bytes.decode('utf-8'))
+    except (ValueError,UnicodeDecodeError,RecursionError):raise ValueError('Invalid knowledge seeds') from None
+    if not isinstance(raw,dict) or len(raw)>1000:raise ValueError('Invalid knowledge seeds')
     return {k:validate(v) for k,v in raw.items()}
 
 def _db(path):
@@ -63,6 +68,7 @@ def _require_type(c,tid):
 def publish(path,tid,card,expected_version,actor,*,seed_only=False):
     """Explicit publication; optimistic revision guards. Never updates questions or rubrics."""
     actor=text(actor,128);card=validate(card)
+    if not isinstance(tid,str):raise ValueError('Unknown question type')
     if seed_only and card!=seeds().get(tid):raise ValueError('External demo permits only bundled synthetic teaching cards')
     with _db(path) as c:
         c.execute('BEGIN IMMEDIATE')
@@ -98,7 +104,7 @@ def annotate(path,attempt_id,misconception_id,evidence,version,actor):
         try:published=validate(json.loads(card['payload']))
         except (ValueError,TypeError,KeyError,RecursionError):raise ValueError('Active knowledge card is unavailable; withdraw it first') from None
         if misconception_id not in {m['id'] for m in published['misconceptions']}:raise ValueError('Unknown misconception for this type')
-        if evidence not in a['answer']:raise ValueError('Evidence must quote the original student answer exactly')
+        if not isinstance(a['answer'],str) or evidence not in a['answer']:raise ValueError('Evidence must quote the original student answer exactly')
         c.execute('''INSERT INTO knowledge_annotations VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(attempt_id,type_id,version,misconception_id) DO UPDATE SET evidence=excluded.evidence,actor=excluded.actor,created=excluded.created,review_updated=excluded.review_updated''',(attempt_id,a['type_id'],version,misconception_id,evidence,actor,time.time(),a['updated']))
     return {'saved':True,'changes_marks':False}
 
@@ -129,6 +135,7 @@ def candidate_evidence(c,tid,version,card,seed):
     for a in c.execute('SELECT a.id,a.answer FROM attempts a JOIN question_tags t ON t.question_id=a.question_id JOIN reviews r ON r.attempt_id=a.id WHERE t.type_id=? ORDER BY a.created DESC,a.id DESC LIMIT 200',(tid,)):
         for mid,pattern in patterns:
             if (a['id'],mid) in existing:continue
+            if not isinstance(a['answer'],str):continue
             match=pattern.search(a['answer'])
             if match:found.append({'attempt_id':a['id'],'misconception_id':mid,'evidence':match.group(0),'status':'unverified_literal_cue'})
             if len(found)>=20:return found
@@ -141,7 +148,7 @@ def dashboard(path):
         mined=drafts_for_dashboard(c)
         mining_history={}
         for entry in c.execute('SELECT * FROM mining_publications ORDER BY version DESC'):
-            try:evidence=json.loads(entry['evidence'])
+            try:evidence=json.loads(entry['evidence']) if isinstance(entry['evidence'],str) and len(entry['evidence'])<=200000 else []
             except (ValueError,TypeError,RecursionError):evidence=[]
             if not isinstance(evidence,list):evidence=[]
             mining_history.setdefault(entry['type_id'],[]).append({'version':entry['version'],'method':entry['method'],'actor':entry['actor'],'evidence':evidence})
@@ -156,6 +163,7 @@ def dashboard(path):
             published=None
             if r:
                 try:
+                    if not isinstance(r['payload'],str) or len(r['payload'])>200000:raise ValueError('oversized payload')
                     parsed=json.loads(r['payload'])
                     published=validate(parsed)
                 except (ValueError,TypeError,KeyError,RecursionError):published=None

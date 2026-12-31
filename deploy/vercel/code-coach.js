@@ -31,10 +31,15 @@ window.CodeCoach=(()=>{
     return '';
   }
   function compare(rows,previous){
-    const passed=rows.filter(r=>r.ok).length;
-    const fixed=previous?rows.filter((r,i)=>r.ok&&!previous[i]).length:0;
-    const lost=previous?rows.filter((r,i)=>!r.ok&&previous[i]).length:0;
-    return {passed,fixed,lost,first:rows.findIndex(r=>!r.ok)};
+    const fixed=[],lost=[],remaining=[];
+    rows.forEach((row,i)=>{
+      if(!row.ok)(previous?.[i]?lost:remaining).push(i);
+      else if(previous?.[i]===false)fixed.push(i);
+    });
+    // Focus on a newly broken case first, even when the total stayed the
+    // same. Keep the published check order within each group and on the meter.
+    const issues=lost.concat(remaining);
+    return {passed:rows.length-issues.length,fixed,lost,issues};
   }
   // All Python surfaces keep a working native input even when the optional
   // local parser is unavailable. Never send source to a completion service.
@@ -176,6 +181,38 @@ window.CodeCoach=(()=>{
       }else if(msg&&msg!=='AssertionError')add(host,'p','coach-message',msg);
       hint(host,advice(msg)||test.hint);
     }
+    function showIssues(root,rows,issues,lost,meter){
+      const panels=new Map();
+      let pos=0,label,active;
+      if(issues.length>1){
+        const controls=add(root,'div','coach-navigation');
+        label=add(controls,'span','');
+        const next=button(controls,'coach-next','Next issue',()=>{
+          pos=(pos+1)%issues.length;
+          show();
+        });
+        next.setAttribute('aria-label','Next issue in this check');
+      }
+      const focus=add(root,'div','coach-focus');
+      focus.setAttribute('aria-live','polite');
+      focus.setAttribute('aria-atomic','true');
+      function show(){
+        const i=issues[pos];
+        if(label)label.textContent='Issue '+(pos+1)+' of '+issues.length;
+        meter.forEach((segment,index)=>{
+          if(!rows[index].ok)segment.className=index===i?'selected':'';
+        });
+        // Keep expanded hints and tracebacks until the student edits or reruns.
+        if(active)active.hidden=true;
+        active=panels.get(i);
+        if(active){active.hidden=false;return;}
+        active=add(focus,'div','coach-case');
+        panels.set(i,active);
+        if(lost.includes(i))add(active,'span','coach-regression','New since last check');
+        detail(active,rows[i],task.tests[i]);
+      }
+      show();
+    }
     function display(result,mark=true){
       report.replaceChildren();
       const root=add(report,'div','code-coach');
@@ -189,32 +226,27 @@ window.CodeCoach=(()=>{
         return;
       }else if(mark){
         const rows=result.rows;
-        if(!Array.isArray(rows)||rows.length!==task.tests.length||rows.some(row=>typeof row?.ok!=='boolean')){
+        if(!Array.isArray(rows)||rows.length!==task.tests.length||[...rows].some(row=>typeof row?.ok!=='boolean')){
           report.textContent='Checks incomplete. Try again.';return;
         }
-        const {passed,fixed,lost,first}=compare(rows,previous);
+        const {passed,fixed,lost,issues}=compare(rows,previous);
         previous=rows.map(row=>row.ok);
         const summary=add(root,'div','coach-summary');
         add(summary,'strong','',passed+' / '+rows.length+' checks passed');
-        if(fixed)add(summary,'span','coach-fixed',fixed+' fixed');
-        if(lost)add(summary,'span','coach-regression',lost+(lost===1?' new issue':' new issues'));
+        if(fixed.length)add(summary,'span','coach-fixed',fixed.length+' fixed'+
+          (fixed.length<=2?' · '+fixed.map(i=>task.tests[i].name).join(' · '):''));
         const track=add(root,'div','coach-meter');
         track.setAttribute('aria-hidden','true');
-        for(const row of rows)add(track,'span',row.ok?'passed':'');
-        if(first>=0)detail(add(root,'div','coach-focus'),rows[first],task.tests[first]);
+        const meter=rows.map(row=>add(track,'span',row.ok?'passed':''));
+        if(issues.length)showIssues(root,rows,issues,lost,meter);
         else if(homework)add(root,'p','coach-hint','All checks passed. Your teacher awards the marks.');
-        const list=add(root,'details','coach-list');
-        add(list,'summary','',first<0?'Review checks':'Other checks ('+(rows.length-1)+')');
-        rows.forEach((row,i)=>{
-          if(i===first)return;
-          const test=task.tests[i];
-          if(row.ok)add(list,'div','coach-pass','✓  '+test.name);
-          else{
-            const item=add(list,'details','coach-more');
-            add(item,'summary','',test.name+' · Review');
-            detail(item,row,test);
-          }
-        });
+        if(passed){
+          const list=add(root,'details','coach-list');
+          add(list,'summary','',issues.length?'Passed checks ('+passed+')':'Review checks');
+          rows.forEach((row,i)=>{
+            if(row.ok)add(list,'div','coach-pass',(fixed.includes(i)?'Fixed · ':'✓  ')+task.tests[i].name);
+          });
+        }
         if(!homework)onPassed?.(passed,summary);
       }else add(root,'strong','','Run complete');
       if(result.output){

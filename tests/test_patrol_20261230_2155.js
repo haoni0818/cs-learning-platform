@@ -43,7 +43,8 @@ test('daily-history stem, options and date guards', () => {
 test('attempt-history synchronize normalises malformed payloads', () => {
   const src = school('attempt-history.js');
   assert.match(src, /Array\.isArray\(fresh\)/);
-  assert.match(src, /Array\.isArray\(overview\.questions\)/);
+  // 08:55: malformed success now keeps loaded history instead of normalising to empty.
+  assert.match(src, /!Array\.isArray\(model\.questions\)/);
   assert.match(src, /const eligible=\(\)=>/);
 });
 

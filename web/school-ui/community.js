@@ -370,6 +370,10 @@ window.Community=(()=>{
           {id:draftFocus.dataset.draft,cls:document.activeElement.className}:null;
         const caret=focus?.selectionStart,caretEnd=focus?.selectionEnd;
         const y=root.scrollTop;
+        // Clear the committed signature before replacing the pane: if
+        // draw throws, the catch must not mistake the blank pane for a
+        // kept screen and same-signature polls must retry.
+        last='';
         pane.replaceChildren();
         window.CardStudio.draw(pane,data,shareCard,t=>open(null,t,'creator'));
         window.WriterImpact.link(pane.querySelector('.cs-stats'),impact);
@@ -800,7 +804,7 @@ window.Community=(()=>{
       const signature=JSON.stringify([start,d.total,d.items]);
       if(t.signature===signature)return;
       const moved=t.offset!==start;
-      t.offset=start;t.signature=signature;
+      t.offset=start;
       const y=t.scroll.scrollTop;
       const posts=()=>[...t.feed.querySelectorAll('.co-post')];
       const anchor=posts().find(p=>p.getBoundingClientRect().bottom>t.scroll.getBoundingClientRect().top);
@@ -818,6 +822,7 @@ window.Community=(()=>{
         node(nav,'span','co-sub',start+1+'–'+(start+d.items.length)+' / '+d.total);
         button(nav,'Next',()=>readThread(t,start+size,true)).disabled=start+size>=d.total;
       }
+      t.signature=signature;
       t.scroll.scrollTop=moved?0:y;
       if(!moved&&anchor&&y>0){
         const match=posts().find(p=>p.dataset.post===anchor.dataset.post);
@@ -855,10 +860,10 @@ window.Community=(()=>{
     for(const item of items){
       const p=node(grid,'article','co-post');p.dataset.post=item.id;
       const meta=box(p,'co-meta');
-      const tag=node(meta,'span','co-tag '+item.kind,view==='feed'&&item.kind==='flashcard'?'Study tip':kinds[item.kind]);
-      if(!staff)tag.prepend(icon(tag,{flashcard:'stack-2',solution:'bulb',pitfall:'messages'}[item.kind]));
+      const tag=node(meta,'span','co-tag '+(Object.hasOwn(kinds,item.kind)?item.kind:'flashcard'),view==='feed'&&item.kind==='flashcard'?'Study tip':(Object.hasOwn(kinds,item.kind)?kinds[item.kind]:'Post'));
+      if(!staff)tag.prepend(icon(tag,Object.hasOwn(kinds,item.kind)?{flashcard:'stack-2',solution:'bulb',pitfall:'messages'}[item.kind]:'messages'));
       if(item.featured)node(meta,'span','co-choice','✦ Teacher pick');
-      if(item.mine||staff)node(meta,'span','co-status',item.has_revision?'Updated version':item.report_count?'Reported':statuses[item.status]);
+      if(item.mine||staff)node(meta,'span','co-status',item.has_revision?'Updated version':item.report_count?'Reported':(Object.hasOwn(statuses,item.status)?statuses[item.status]:'Pending'));
       if(item.previous)node(meta,'span','rv-tag','Revised');
       if(!discussion)node(meta,'small','',item.question_id?describe(item.question_id):en(window.CardStudio.label(item.topic,true)));
       if(item.reply_to){
@@ -905,7 +910,7 @@ window.Community=(()=>{
           if(busyPosts.has(String(item.id)))return;
           const b=e.currentTarget;b.disabled=true;
           try{
-            const d=await api('/v1/community/drafts/'+item.draft_id);
+            const d=await api('/v1/community/drafts/'+encodeURIComponent(item.draft_id));
             if(b.isConnected&&!staff&&!root.hidden&&!leaving&&d.parent_id===item.id)
               compose('flashcard',null,{...d,draft:true});
           }catch(err){
@@ -998,7 +1003,7 @@ window.Community=(()=>{
           post.querySelectorAll('button').forEach(b=>b.disabled=false);
     }
   }
-  const action=(item,type,active)=>api('/v1/community/'+item.id+'/action','PUT',{action:type,active});
+  const action=(item,type,active)=>api('/v1/community/'+encodeURIComponent(item.id)+'/action','PUT',{action:type,active});
   function react(e,item,type,active=true){
     return mutate(e.currentTarget,async()=>{
       await action(item,type,active);
@@ -1006,7 +1011,7 @@ window.Community=(()=>{
     },{save:active?'Saved':'Removed from saved items',helpful:active?'Thanks for the feedback!':'Helpful vote removed',withdraw:'Post withdrawn',report:'Hidden pending teacher review'}[type],item,type==='report'||type==='withdraw');
   }
   function review(e,item,type,reason){
-    return mutate(e.currentTarget,()=>api('/v1/teacher/community/'+item.id,'PUT',{action:type,reason,revision:item.revision}),
+    return mutate(e.currentTarget,()=>api('/v1/teacher/community/'+encodeURIComponent(item.id),'PUT',{action:type,reason,revision:item.revision}),
       {approve:'Published',reject:'Returned',remove:'Removed',feature:'Featured',unfeature:'No longer featured'}[type],item,['approve','remove','reject'].includes(type));
   }
   // Only confirmations and references tied to a visible post participate.
@@ -1035,7 +1040,7 @@ window.Community=(()=>{
     const h=box(dialog,'co-line');
     node(h,'h2','',title).id='co-modal-title';
     const b=button(h,'',()=>dialog.close(),'co-close','x');b.setAttribute('aria-label','Close');
-    dialog.showModal();
+    if(!dialog.open)dialog.showModal();
     if(thread)backCloses(dialog);
   }
   function warn(p){
@@ -1215,7 +1220,7 @@ window.Community=(()=>{
       const fields=[...form.elements].filter(n=>!n.disabled);form.dataset.sending='yes';
       fields.forEach(n=>n.disabled=true);msg.textContent='Submitting…';
       try{
-        await api(saved?'/v1/community/drafts/'+saved.id+'/submit':'/v1/community','POST',request);
+        await api(saved?'/v1/community/drafts/'+encodeURIComponent(saved.id)+'/submit':'/v1/community','POST',request);
         if(!dialog.contains(form)||!dialog.open||leaving)return;
         dialog.close();message('Submitted. Your class can see the post after approval.');
         if(!root.hidden&&view!=='relay'&&!origin?.previous?.reply_to)change('mine');
@@ -1426,7 +1431,7 @@ window.Community=(()=>{
         if(helpful)helpful.disabled=true;
         const buttons=[...actions.children];buttons.forEach(b=>b.disabled=true);
         try{
-          const value=await api('/v1/study-growth/cards/'+card.id,'POST',pending);
+          const value=await api('/v1/study-growth/cards/'+encodeURIComponent(card.id),'POST',pending);
           if(!alive()){
             // If the student closed the card while the save was in flight,
             // the earlier close refresh may predate the receipt.

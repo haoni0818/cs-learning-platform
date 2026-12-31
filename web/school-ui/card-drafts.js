@@ -36,7 +36,7 @@ window.CardDrafts=(()=>{
       node(info,'strong','',(typeof d.title==='string'?d.title.trim():'')||'Untitled card');
       node(info,'small','',(d.parent_id?'Revision · ':'')+window.CardStudio.label(d.topic)+' · '+(Number.isNaN(Date.parse(d.updated_at))?'—':fmt.format(new Date(d.updated_at))));
       const row=box(slot,'df-row');
-      const url=base+'/'+d.id;
+      const url=base+'/'+encodeURIComponent(d.id);
       async function run(fn){
         if(!actions.active()||slot.getAttribute('aria-busy')==='true')return;
         slot.setAttribute('aria-busy','true');
@@ -61,7 +61,7 @@ window.CardDrafts=(()=>{
           row.replaceChildren();
           const back=button(row,'df-back','Cancel',()=>{normal();row.querySelector('.df-delete').focus();});
           button(row,'df-confirm','Delete draft',()=>run(async()=>{
-            await api(url+'?revision='+d.revision,'DELETE');
+            await api(url+'?'+new URLSearchParams({revision:d.revision}),'DELETE');
             if(!slot.isConnected||!actions.active())return;
             normal();actions.message('Draft deleted');
           }));
@@ -196,8 +196,10 @@ window.CardDrafts=(()=>{
       warn.textContent='';feedback('Saving…');
       let failure;
       try{
-        const result=await api(base+'/'+next,'PUT',payload);
+        const result=await api(base+'/'+encodeURIComponent(next),'PUT',payload);
         if(!form.isConnected||!dialog.open)return;
+        if(!result||typeof result.id!=='string'||!result.id||!Number.isInteger(result.revision)||result.revision<0)
+          throw new Error('Save not confirmed. Please retry.');
         id=result.id;revision=result.revision;copyId=null;
         original=key();conflict=false;agree.checked=false;
       }catch(e){failure=e;if(newCopy&&e.status===409)copyId=null;}

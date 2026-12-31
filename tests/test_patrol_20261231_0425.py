@@ -125,7 +125,7 @@ class BackupGuards(unittest.TestCase):
             self.assertEqual(list(dest.iterdir()), [])  # untouched
 
     def test_restore_rechecks_destination_before_rename(self):
-        self.assertIn("Restore destination appeared during restore",
+        self.assertIn("Destination appeared during backup; not overwriting",
                       source("backup.py"))
 
 

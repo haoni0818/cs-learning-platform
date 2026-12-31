@@ -26,7 +26,7 @@ window.addEventListener('message', event => {
     question.value = message.question;
     state.textContent = 'Ready. Start a call to enable the microphone.';
   } else if (message?.type === 'school.voice.ticket' && awaitingTicket && awaitingTicket.id === message.requestId) {
-    if (message.value?.protocol === 'cs.voice.v2' && typeof message.value.ticket === 'string') {
+    if (message.value?.protocol === 'cs.voice.v2' && typeof message.value.ticket === 'string' && message.value.ticket) {
       awaitingTicket.resolve(message.value);
     } else {
       awaitingTicket.reject(Error('Practice session ticket unavailable (HTTP ' + (message.status || 503) + ').'));
@@ -62,7 +62,10 @@ async function getTicket(call) {
     signal:call.abort.signal,cache:'no-store',
   });
   if (!response.ok) throw Error('Voice ticket unavailable (HTTP '+response.status+').');
-  return response.json();
+  const value = await response.json().catch(() => null);
+  if (value?.protocol !== 'cs.voice.v2' || typeof value.ticket !== 'string' || !value.ticket)
+    throw Error('Voice ticket unavailable. Please try again.');
+  return value;
 }
 
 function finish(call, message) {
@@ -157,7 +160,8 @@ form.addEventListener('submit', async event => {
               Math.max(0, context.currentTime - (context.outputLatency || 0));
             const heard = call.timeline.reduce((sum, segment) =>
               sum + Math.max(0, Math.min(segment.duration, rendered - segment.start)), 0);
-            for (const source of call.playing) source.stop();
+            const playing=[...call.playing];call.playing.clear();
+            for (const source of playing){try{source.stop();}catch{}}
             call.nextOutput = context.currentTime;
             call.timeline = [];
             socket.send(JSON.stringify({type:'played',turn:call.turn,ms:Math.floor(heard*1000)}));
@@ -172,6 +176,7 @@ form.addEventListener('submit', async event => {
         }
         if (call.stopping) return;
         if (!(data instanceof ArrayBuffer)) return;
+        if (data.byteLength>48000*2) return; // >2s at 24kHz: drop before converting
         const pcm = new Int16Array(data.byteLength % 2 ? data.slice(0, data.byteLength - 1) : data);
         // Drop empty/truncated frames instead of letting a zero-length
         // AudioBuffer throw and end the whole call.
@@ -185,7 +190,7 @@ form.addEventListener('submit', async event => {
         source.buffer = buffer;
         source.connect(context.destination);
         call.nextOutput = Math.max(context.currentTime, call.nextOutput);
-        if (!call.turn || call.nextOutput > context.currentTime + 120) throw Error('Playback queue full.');
+        if (!call.turn || call.nextOutput > context.currentTime + 120 || call.timeline.length>=600 || call.playing.size>=600) throw Error('Playback queue full.');
         source.start(call.nextOutput);
         call.timeline.push({start:call.nextOutput,duration:buffer.duration});
         call.nextOutput += buffer.duration;
@@ -193,7 +198,7 @@ form.addEventListener('submit', async event => {
     };
     socket.onclose = () => finish(call, 'Disconnected without confirmation from the voice service.');
     socket.onerror = () => finish(call, 'Could not connect. Check your network and service capacity.');
-  } catch (err) { finish(call, err.message); }
+  } catch (err) { finish(call, typeof err?.message==='string'&&err.message?err.message:'Call unavailable. Please try again.'); }
 });
 
 stop.addEventListener('click', () => {
@@ -202,7 +207,7 @@ stop.addEventListener('click', () => {
   call.stopping = true;
   call.stream?.getTracks().forEach(track => track.stop());
   if (call.socket?.readyState !== WebSocket.OPEN) return finish(call, 'Call cancelled.');
-  call.socket.send('stop');
+  try { call.socket.send('stop'); } catch { return finish(call, 'Call ended locally.'); }
   stop.disabled = true;
   state.textContent = 'Ending call…';
   clearTimeout(call.timer);

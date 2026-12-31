@@ -120,7 +120,8 @@ window.G12Teacher = (() => {
       });
       open.disabled = !v || saving;
       open.setAttribute('aria-pressed', String(current?.code === code));
-      add(open, 'strong', code);
+      const label=add(open, 'strong', code);
+      window.TeacherAliases?.mark(label,code);
       const result = !v ? 'Not submitted' : v.feedback ? 'Returned · ' + score(v.feedback.marks) :
         v.markingDraft ? 'Private draft · ' + progress(v.markingDraft) : 'To mark';
       add(open, 'span', result);
@@ -265,7 +266,8 @@ window.G12Teacher = (() => {
       notes:{...saved?.notes}, reused:new Set()};
     const conflict = edits.has(id) && (old || draft.stamp !== stamp || draft.draftStamp !== draftStamp);
     const top = add(view, 'div', undefined, 'bar g12-receipt');
-    add(top, 'h3', code);
+    const student=add(top, 'h3', code);
+    window.TeacherAliases?.mark(student,code);
     const history = add(top, 'select');
     history.setAttribute('aria-label', 'Submission history for ' + code);
     for (const entry of [...row.versions].reverse()) {

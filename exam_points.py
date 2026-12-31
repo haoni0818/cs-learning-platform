@@ -30,6 +30,15 @@ def _unique(pairs):
 
 
 def _read(path):
+    # Any shape corruption in the index file must surface as ValueError
+    # so callers degrade instead of 500ing on unpacking/indexing errors.
+    try:
+        return _read_inner(path)
+    except (TypeError, KeyError, IndexError, AttributeError) as error:
+        raise ValueError("Invalid exam practice index") from error
+
+
+def _read_inner(path):
     with path.open("rb") as f:
         raw = f.read(1024 * 1024 + 1)
     if len(raw) > 1024 * 1024:

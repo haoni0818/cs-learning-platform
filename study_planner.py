@@ -35,6 +35,15 @@ CREATE UNIQUE INDEX IF NOT EXISTS one_open_study_step ON study_steps(session_id)
 '''
 
 
+def _deadline_ok(s):return type(s['deadline']) in (int,float) and math.isfinite(s['deadline'])
+
+def _now(now):
+    now=time.time() if now is None else now
+    # NaN/inf would crash the remaining-time math or mint a session whose
+    # deadline never arrives; reject instead of storing it.
+    if type(now) not in (int,float) or not math.isfinite(now):raise ValueError('Invalid current time')
+    return now
+
 def _session(c,learner,active=True):
     clause='AND ended IS NULL' if active else ''
     return c.execute(f'SELECT * FROM study_sessions WHERE learner=? {clause} ORDER BY created DESC,rowid DESC LIMIT 1',(learner,)).fetchone()
@@ -57,7 +66,8 @@ def _rank(t,goal):
     elif state=='not_assessed':kind='coverage'
     else:return None
     order={'balanced':('weak','due','verify','coverage'), 'weaknesses':('weak','verify','due','coverage'),
-           'due_review':('due','weak','verify','coverage'), 'coverage':('coverage','weak','due','verify')}[goal]
+           'due_review':('due','weak','verify','coverage'), 'coverage':('coverage','weak','due','verify')}.get(goal if isinstance(goal,str) else '')
+    if order is None:return None  # corrupt stored goal: recommend nothing
     return order.index(kind),kind
 
 
@@ -73,7 +83,7 @@ def _weak_source(c,learner,tid):
         if row['variant_id'] in seen:continue
         seen.add(row['variant_id'])
         if len(seen)>2:break
-        if row['score']/row['max_marks']<.8:return dict(row)
+        if type(row['score']) in (int,float) and type(row['max_marks']) in (int,float) and math.isfinite(row['score']) and math.isfinite(row['max_marks']) and row['max_marks']>0 and row['score']/row['max_marks']<.8:return dict(row)
     return None
 
 
@@ -126,7 +136,7 @@ def _finish(c,sid,now,reason):
 
 def _next(path,c,s,now):
     steps=_steps(c,s['id'])
-    if now>=s['deadline']:_finish(c,s['id'],now,'time_budget_reached');return
+    if not _deadline_ok(s) or now>=s['deadline']:_finish(c,s['id'],now,'time_budget_reached');return
     if len(steps)>=MAX_STEPS:_finish(c,s['id'],now,'task_budget_reached');return
     task,reason=_choose(path,c,s,steps,now)
     if not task:_finish(c,s['id'],now,reason);return
@@ -168,7 +178,7 @@ def _view(c,learner,now):
             v['current_evidence_status']=_outcome(row) if row else 'unavailable'
     # A corrupt deadline (inf/NaN/text) reads as expired with 0 remaining
     # instead of crashing int()/comparison in the view.
-    deadline_ok=type(s['deadline']) in (int,float) and math.isfinite(s['deadline'])
+    deadline_ok=_deadline_ok(s)
     state='finished' if s['ended'] is not None else 'expired' if not deadline_ok or now>=s['deadline'] else 'active'
     observed=_observed(c,s,current) if current and current['kind']=='practice' else None
     return {'session':{k:s[k] for k in ('id','goal','focus_type','minutes','created','deadline','ended','reason','policy')},
@@ -180,7 +190,7 @@ def _view(c,learner,now):
 
 def view(path,learner,*,now=None):
     from platform_core import db
-    now=time.time() if now is None else now
+    now=_now(now)
     with db(path) as c:
         c.execute('BEGIN')
         if activity.current(c,learner):raise ValueError('Finish the assigned activity first')
@@ -189,7 +199,7 @@ def view(path,learner,*,now=None):
 
 def start(path,learner,minutes=15,goal='balanced',focus_type=None,*,now=None):
     from platform_core import db
-    now=time.time() if now is None else now
+    now=_now(now)
     if type(minutes) is not int or minutes not in MINUTES or goal not in GOALS or (focus_type is not None and not isinstance(focus_type,str)):
         raise ValueError('Choose a supported study goal and time budget')
     with db(path) as c:
@@ -198,7 +208,7 @@ def start(path,learner,minutes=15,goal='balanced',focus_type=None,*,now=None):
         if focus_type is not None and not c.execute('SELECT 1 FROM taxonomy_types WHERE id=?',(focus_type,)).fetchone():raise ValueError('Unknown question type')
         old=_session(c,learner)
         if old:
-            if type(old['deadline']) in (int,float) and math.isfinite(old['deadline']) and now<old['deadline']:return _view(c,learner,now) # retry/resume; do not overwrite
+            if _deadline_ok(old) and now<old['deadline']:return _view(c,learner,now) # retry/resume; do not overwrite
             _finish(c,old['id'],now,'time_budget_reached')
         sid=uuid.uuid4().hex
         c.execute('INSERT INTO study_sessions(id,learner,goal,focus_type,minutes,created,deadline,policy) VALUES(?,?,?,?,?,?,?,?)',
@@ -209,7 +219,7 @@ def start(path,learner,minutes=15,goal='balanced',focus_type=None,*,now=None):
 
 def advance(path,learner,sid,step_id,command='check',*,now=None):
     from platform_core import db
-    now=time.time() if now is None else now
+    now=_now(now)
     if command not in ('check','complete_review','skip','stop'):raise ValueError('Unknown study action')
     with db(path) as c:
         c.execute('BEGIN IMMEDIATE')
@@ -218,7 +228,7 @@ def advance(path,learner,sid,step_id,command='check',*,now=None):
         if not s or s['id']!=sid:raise ValueError('Study session is no longer active')
         step=next((v for v in _steps(c,sid) if v['ended'] is None),None)
         if not step or step['id']!=step_id:raise ValueError('Study task changed; refresh the plan')
-        if now>=s['deadline']:_finish(c,sid,now,'time_budget_reached')
+        if not _deadline_ok(s) or now>=s['deadline']:_finish(c,sid,now,'time_budget_reached')
         elif command=='stop':_finish(c,sid,now,'student_stopped')
         else:
             observed=_observed(c,s,step) if step['kind']=='practice' else None
@@ -235,13 +245,17 @@ def advance(path,learner,sid,step_id,command='check',*,now=None):
 def class_summary(path,roster):
     """Teacher aggregate only; no answers, conversations or inferred emotions."""
     from platform_core import db
+    if isinstance(roster,(str,bytes,dict)):raise ValueError('An explicit roster is required')
+    try:roster=list(roster)
+    except TypeError:raise ValueError('An explicit roster is required') from None
+    if any(not isinstance(x,str) or not x for x in roster):raise ValueError('An explicit roster is required')
     with db(path) as c:
         c.execute('BEGIN')
         states=Counter();outcomes=Counter();reasons=Counter()
         for learner in roster:
             sessions=list(c.execute('SELECT id,ended,deadline,reason FROM study_sessions WHERE learner=?',(learner,)))
             for s in sessions:
-                states['active' if s['ended'] is None and s['deadline']>time.time() else 'ended_or_expired']+=1
+                states['active' if s['ended'] is None and _deadline_ok(s) and s['deadline']>time.time() else 'ended_or_expired']+=1
                 if s['reason']:reasons[s['reason']]+=1
                 outcomes.update(r[0] for r in c.execute('SELECT outcome FROM study_steps WHERE session_id=? AND outcome IS NOT NULL',(s['id'],)))
         return {'sessions':dict(states),'task_outcomes':dict(outcomes),'stop_reasons':dict(reasons),'policy':POLICY,

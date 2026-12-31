@@ -17,7 +17,7 @@ from graded_feedback import StudentAssessor, _safe_feedback
 from marking_policy import denies_credit, evidence_excerpt, guidance, sections
 from openai_responses import (ASTRA_MODEL, IDENTIFIERS, ProviderError, SensitiveText, SyntheticTransport,
                               ensure_deidentified, screen_local_names, validate_payload)
-from paper_literal import agrees
+from paper_literal import agrees, confirmed_matches
 from question_bank import Catalog, publication_fingerprint
 from rubric_assessor import _citation, _layout, _valid_text
 from scripts.provision_paper_homework import QUESTIONS
@@ -141,9 +141,47 @@ def preview(qid, answer, names=()):
         clean = _redact(answer, tuple(names))
     except SensitiveText:
         clean = ""
-    return {"answer": clean, "redacted": clean != answer, "blocked": not clean,
+    # An edited privacy preview may have removed meaningful text. Only
+    # recognise a complete fixed row without relying on that removal.
+    fixed = clean == answer and len(confirmed_matches({**context, "answer": clean})) == len(context["parts"])
+    return {"answer": clean, "redacted": clean != answer, "blocked": not clean, "fixed": fixed,
             "max": context["max_marks"], "parts": context["parts"],
             "images": len(context["images"]), "model": _model()}
+
+
+def review_choices(parts, confirmed=None):
+    """Expose mark choices without interpreting unsupported model output."""
+    confirmed = confirmed or {}
+    return {part: ({"status": "verified", "choices": [confirmed[part]]} if part in confirmed else
+                   {"status": "needs_review", "choices": list(range(maximum + 1))})
+            for part, maximum in parts.items()}
+
+
+def manual_review(parts, model, confirmed=None):
+    confirmed = confirmed or {}
+    return {"mark": None, "comment": "", "model": model, "usage": {"input": 0, "output": 0},
+            "review": review_choices(parts, confirmed),
+            "points": [{"part": part, "max": maximum, "awarded": confirmed.get(part),
+                        "feedback": "Exact match to the official marking table." if part in confirmed else ""}
+                       for part, maximum in parts.items()]}
+
+
+def _fixed_grade(record, model):
+    confirmed = confirmed_matches(record)
+    parts = record["parts"]
+    if len(confirmed) != len(parts):
+        return None
+    result = manual_review(parts, model, confirmed)
+    result["mark"] = sum(confirmed.values())
+    result["comment"] = "Every listed answer matches the official marking table."
+    return result
+
+
+def review_without_suggestion(qid, clean_answer, *, allow_fixed=True):
+    """No additional provider call after an unverifiable response."""
+    material = _materials(qid)
+    confirmed = confirmed_matches({**material, "answer": clean_answer}) if allow_fixed else {}
+    return manual_review(material["parts"], _model(), confirmed)
 
 
 def _comment(text, tip, names):
@@ -349,7 +387,7 @@ class _PaperAssessor(StudentAssessor):
         return verified
 
 
-def grade(qid, clean_answer, names=()):
+def grade(qid, clean_answer, names=(), *, fixed_only=False, allow_fixed=True):
     """One request per explicit approval. Return a teacher draft with verified quotes."""
     _check(clean_answer)
     names = tuple(names)
@@ -361,6 +399,10 @@ def grade(qid, clean_answer, names=()):
     model = _model()
     material = _materials(qid)
     record = {**material, "question_id": qid, "answer": clean_answer}
+    if allow_fixed and (fixed := _fixed_grade(record, model)):
+        return fixed
+    if fixed_only:
+        raise AssistError("unverified")
     # This existing synchronous adapter uses post_response with trust_env=False
     # and follow_redirects=False. The endpoint and credential are server-owned.
     assessor = _PaperAssessor(model, SyntheticTransport())
@@ -389,7 +431,9 @@ def grade(qid, clean_answer, names=()):
             raise AssistError("unverified")
         _require(agrees(record, points))
         usage = response.get("usage")
+        confirmed = confirmed_matches(record) if allow_fixed else {}
         return {"mark": learner["score"], "points": points, "model": model,
+                "review": review_choices(material["parts"], confirmed),
                 "comment": _part_comment(qid, points, checked["corrections"], material, names,
                                          _comment(learner["feedback"], checked.get("study_tip"), names), clean_answer),
                 "usage": {"input": _tokens(usage, "input_tokens"), "output": _tokens(usage, "output_tokens")}}

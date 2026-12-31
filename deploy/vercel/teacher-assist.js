@@ -47,18 +47,24 @@ window.PaperAssist=(()=>{
     return row;
   }
   function verifyGrade(q,preview,value){
-    const {points,mark,comment}=value||{},seen=new Set();
+    const {points,mark,comment,review}=value||{},seen=new Set();
     if(!Array.isArray(points)||points.length!==Object.keys(preview.parts).length||
-       !Number.isInteger(mark)||mark<0||mark>q.marks||!safe(comment,q.material?300:400))invalid();
+       (mark!==null&&(!Number.isInteger(mark)||mark<0||mark>q.marks))||!safe(comment,q.material?300:400))invalid();
     let score=0;
+    let verified=0;
     for(const p of points){
+      const rule=review&&Object.hasOwn(review,p?.part)?review[p.part]:null;
+      const fixed=rule?.status==='verified'&&Array.isArray(rule.choices)&&rule.choices.length===1&&rule.choices[0]===p.awarded;
       if(typeof p?.part!=='string'||seen.has(p.part)||!Object.hasOwn(preview.parts,p.part)||
-         p.max!==preview.parts[p.part]||!Number.isInteger(p.awarded)||p.awarded<0||
-         p.awarded>p.max||!safe(p.feedback,4000))invalid();
+         p.max!==preview.parts[p.part]||!safe(p.feedback,4000)||
+         (p.awarded===null?mark!==null||rule?.status!=='needs_review':
+           !Number.isInteger(p.awarded)||p.awarded<0||p.awarded>p.max))invalid();
+      if(fixed&&Number.isInteger(p.awarded))verified++;
       seen.add(p.part);score+=p.awarded;
     }
-    if(score!==mark)invalid();
-    return value;
+    if(mark!==null&&score!==mark)invalid();
+    if(mark===null&&verified===points.length)invalid();
+    return {...value,verified:mark!==null&&verified===points.length};
   }
 
   // A marking sheet belongs to exactly one sign-in, learner and version.
@@ -262,15 +268,17 @@ window.PaperAssist=(()=>{
         consent.checked=false;
         const selected=rows.filter(r=>r.selected);
         const pending=selected.some(r=>!r.preview?.ticket);
+        const paid=selected.filter(r=>r.preview?.fixed!==true).length;
+        consent.parentElement.hidden=paid===0;
         review.hidden=!pending;
         submit.hidden=pending;
         const blank=selected.some(r=>!r.text.value.trim());
         review.disabled=busy||blank;
-        consent.disabled=busy||pending||!selected.length;
-        submit.disabled=true;
-        submit.textContent='Send '+count(selected.length,'answer')+' to OpenAI';
+        consent.disabled=busy||pending||!paid;
+        submit.disabled=busy||pending||blank||!selected.length||paid>0;
+        submit.textContent=paid?'Send '+count(paid,'answer')+' to OpenAI':'Apply verified marks to draft';
         status.textContent=!selected.length?'Select at least one answer.':blank?'Enter an answer or deselect it.':
-          pending?'Edited text needs a local check.':'Confirm below the answers.';
+          pending?'Edited text needs a local check.':paid?'Confirm below the answers.':'Fixed answers can be checked locally.';
       }
       function previews(){
         body.replaceChildren();controls.replaceChildren();body.scrollTop=0;
@@ -284,7 +292,7 @@ window.PaperAssist=(()=>{
           const pick=add(label,'input');pick.type='checkbox';pick.checked=r.selected;
           add(label,'strong',r.label+' · '+count(r.q.marks,'mark'));
           const tag=add(label,'small',v.edited?'Edited':v.blocked?'Blocked':!v.ticket?'Check again':
-            v.redacted?'Details removed':'Checked locally');
+            v.fixed===true?'Fixed answer':v.redacted?'Details removed':'Checked locally');
           const text=r.text=add(card,'textarea',undefined,'ai-preview');
           text.rows=3;text.maxLength=answerLimit(r.q);text.value=v.answer;text.spellcheck=false;text.autocomplete='off';
           text.setAttribute('aria-label',r.label+' answer for OpenAI');
@@ -302,7 +310,7 @@ window.PaperAssist=(()=>{
             sync();
           };
         }
-        add(body,'p','OpenAI receives the selected text, verified questions, mark schemes and required figures. No account codes or history are included. Each answer uses one paid request.','ai-info');
+        add(body,'p','Fixed answers are checked locally. For each other answer, OpenAI receives the approved text and the question and marking evidence in one request.','ai-info');
         const label=add(body,'label',undefined,'ai-line ai-consent');
         consent=add(label,'input');consent.id='paper-ai-consent';consent.type='checkbox';
         add(label,'span','I have permission to send these materials to OpenAI and have removed all personal details.');
@@ -346,33 +354,81 @@ window.PaperAssist=(()=>{
       }
       function resultCard(r,draw){
         const card=add(body,'section',undefined,'ai-card');
+        r.card=card;
         const title=add(card,'div',undefined,'ai-line');
-        add(title,'strong',r.label+' · '+r.result.mark+' / '+r.q.marks);
+        add(title,'strong',r.label+(r.result.mark===null?' · Needs a mark':' · '+r.result.mark+' / '+r.q.marks));
         const use=button(title,'','Use suggestion',()=>{adopt(r);draw();},'ai-use');
         if(group)use.setAttribute('aria-label','Use suggestion for '+r.label);
         r.use=use;
-        add(card,'small','Comment for student');
-        add(card,'p',r.result.comment||'No comment.','ai-comment');
-        const evidence=add(card,'details',undefined,'ai-evidence');
-        add(evidence,'summary','Answer and marks by part');
-        add(evidence,'small','Reviewed answer');
-        add(evidence,'p',r.preview.answer,'ai-comment');
+        const split=add(card,'div',undefined,'ai-result-grid');
+        const answer=add(split,'div');
+        add(answer,'strong','Student answer');
+        add(answer,'p',r.preview.answer,'ai-comment ai-result-answer');
+        const reference=add(split,'div');
+        const scheme=()=>window.PaperScheme?.mount(reference,{id:r.q.id,version:r.session.version,
+          max:r.q.marks,teacher:true,active:()=>live()&&reference.isConnected});
+        if(/^9618_/.test(r.q.id)&&!r.q.material&&!r.result.verified)scheme();
+        const guide=add(card,'details',undefined,'ai-evidence');
+        add(guide,'summary','Marks by part');
         for(const p of r.result.points){
-          add(evidence,'strong',p.part+' · '+p.awarded+' / '+p.max);
-          add(evidence,'p',p.feedback,'ai-comment');
+          add(guide,'strong',p.part+' · '+(p.awarded??'–')+' / '+p.max);
+          if(p.feedback)add(guide,'p',p.feedback,'ai-comment');
         }
-        const usage=r.result.usage;
-        if(Number.isInteger(usage?.input)&&Number.isInteger(usage?.output))
-          add(evidence,'small',r.preview.model+' · '+usage.input+' input and '+usage.output+' output tokens');
+        if(r.result.comment)add(card,'p',r.result.comment,'ai-comment');
+        if(!r.result.verified){
+          const form=add(card,'details',undefined,'ai-evidence');
+          add(form,'summary','Choose a mark or write feedback');
+          const select=add(add(form,'label','Mark out of '+r.q.marks),'select',undefined,'ai-preview');
+          add(select,'option','Choose a mark').value='';
+          for(let i=0;i<=r.q.marks;i++)add(select,'option',String(i)).value=String(i);
+          if(r.result.mark!==null)select.value=String(r.result.mark);
+          const parts=add(form,'div',undefined,'ai-part-choices');
+          const decisions=[];
+          let pendingParts=0;
+          const verified=r.result.points.reduce((sum,p)=>{
+            const rule=r.result.review&&Object.hasOwn(r.result.review,p.part)?r.result.review[p.part]:null;
+            if(rule?.status==='verified'&&Number.isInteger(p.awarded)&&
+                Array.isArray(rule.choices)&&rule.choices.length===1&&rule.choices[0]===p.awarded)return sum+p.awarded;
+            pendingParts++;
+            if(rule?.status!=='needs_review'||!Array.isArray(rule.choices))return sum;
+            const marks=[...new Set(rule.choices.filter(m=>Number.isInteger(m)&&m>=0&&m<=p.max))];
+            if(!marks.length)return sum;
+            const pick=add(add(parts,'label',p.part+' out of '+p.max),'select',undefined,'ai-preview');
+            add(pick,'option','Choose').value='';
+            for(const m of marks)add(pick,'option',String(m)+(m===p.awarded?' · Suggested':'')).value=String(m);
+            if(marks.includes(p.awarded))pick.value=String(p.awarded);
+            decisions.push(pick);
+            return sum;
+          },0);
+          if(decisions.length&&decisions.length===pendingParts)for(const pick of decisions)pick.onchange=()=>{
+            select.value=decisions.every(input=>input.value!=='')?
+              String(decisions.reduce((sum,input)=>sum+Number(input.value),verified)):'';
+          };
+          const note=add(add(form,'label','Feedback for student'),'textarea',undefined,'ai-preview');
+          note.maxLength=r.q.material?300:400;
+          note.rows=3;
+          note.value=r.result.comment;
+          note.placeholder='Explain which marking point was met or missed.';
+          const save=button(form,'','Use my mark and feedback',()=>{
+            if(!live()||r.applied||!empty(r)||select.value===''||!safe(note.value,note.maxLength))return;
+            const mark=Number(select.value);
+            if(!Number.isInteger(mark)||mark<0||mark>r.q.marks)return;
+            r.applied=r.apply(mark,note.value.trim())===true;
+            if(r.applied)onApplied?.();
+            draw();
+          },'ai-manual-save');
+          r.manual=save;
+        }
       }
       function adopt(r){
-        if(!live()||r.applied||!r.result||!empty(r))return;
+        if(!live()||r.applied||!Number.isInteger(r.result?.mark)||!empty(r))return;
         r.applied=r.apply(r.result.mark,r.result.comment)===true;
         if(r.applied)onApplied?.();
       }
       async function grade(){
-        if(busy||!live()||!consent?.checked||consent.disabled||submit.disabled)return;
+        if(busy||!live()||submit.disabled)return;
         const batch=rows.filter(r=>r.selected);
+        if(batch.some(r=>r.preview?.fixed!==true)&&(!consent?.checked||consent.disabled))return;
         if(!batch.length||batch.some(r=>!empty(r)||r.session.requesting||group&&saved(r)||
             !r.preview?.ticket||r.text.value!==r.preview.answer)||
             new Set(batch.map(r=>r.preview.ticket)).size!==batch.length){
@@ -387,33 +443,34 @@ window.PaperAssist=(()=>{
         busy=!restoring;
         const pending=new Set(batch.map(r=>r.session));
         if(busy)for(const session of pending)session.requesting=true;
-        heading.textContent='Review suggestions';
+        heading.textContent='Marking review';
         body.replaceChildren();controls.replaceChildren();
-        const message=restoring?'From this sign-in · No new request. Existing marks stay unchanged.':
-          'Check the mark and explanation against the original. Applying a suggestion fills your draft only. Save or return it separately.';
+        const message='Verified fixed answers can fill the draft. Review the remaining answers before returning marks.';
         add(body,'p',message,'ai-info');
         body.scrollTop=0;
         close.textContent=restoring?'Done':'Close and stop';
         const cancel=button(controls,'paper-ai-stop','Stop after this answer',()=>{
           stop=true;cancel.disabled=true;status.textContent='Finishing the current answer…';
         });
-        const bulk=group?null:button(controls,'paper-ai-apply','Apply to empty fields',()=>{
-          if(busy||!live())return;
-          for(const r of batch)adopt(r);
-          draw();
-        },'ai-primary');
-        if(bulk)bulk.hidden=true;
+        let all=false;
+        const filter=button(controls,'','Show all checked answers',()=>{all=!all;draw();});
+        filter.setAttribute('aria-pressed','false');
         const draw=()=>{
           if(!live())return;
           const results=batch.filter(r=>r.result);
           for(const r of results){
+            r.card.hidden=!all&&r.applied;
+            r.use.hidden=r.result.mark===null;
             r.use.disabled=r.applied||!empty(r);
             r.use.textContent=r.applied?'Applied':r.use.disabled?'Already marked':'Use suggestion';
+            if(r.manual)r.manual.disabled=r.applied||!empty(r);
           }
+          filter.textContent=all?'Show only answers to review':'Show all checked answers';
+          filter.setAttribute('aria-pressed',String(all));
+          filter.hidden=!results.some(r=>r.applied||r.result.verified);
           if(busy)return;
           const used=results.filter(r=>r.applied).length;
-          status.textContent=(stop?'Stopped · ':'')+results.length+' of '+batch.length+' suggested · '+used+' applied';
-          if(bulk)bulk.hidden=results.length<2||!results.some(r=>!r.use.disabled);
+          status.textContent=(stop?'Stopped · ':'')+used+' of '+batch.length+' applied · '+(results.length-used)+' to review';
         };
         if(restoring){
           cancel.hidden=true;
@@ -430,7 +487,7 @@ window.PaperAssist=(()=>{
             cancel.hidden=i===batch.length-1;
             status.textContent='Marking '+r.label+' · '+(i+1)+' of '+batch.length;
             try{
-              const value=await cloud.assist('grade',{ticket:r.preview.ticket,confirmed:true});
+              const value=await cloud.assist('grade',{ticket:r.preview.ticket,confirmed:true,triage:true});
               // Closing a panel can stop the batch while one paid response
               // is in flight. Only its original sheet may keep that result.
               if(!signedIn()||!owned(r))return;
@@ -438,6 +495,7 @@ window.PaperAssist=(()=>{
               const {answer,model}=r.preview;
               r.session.seen.set(r.q.id,{result:r.result,preview:{answer,model}});
               if(!live())return;
+              if(r.result.verified&&r.preview.fixed===true)adopt(r);
               resultCard(r,draw);draw();
             }catch(err){
               if(!live())return;

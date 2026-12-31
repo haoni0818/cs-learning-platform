@@ -12,8 +12,17 @@ window.Daily=(()=>{
     return glyphs[topics.indexOf(topic)]||(Object.hasOwn(extra,topic)?extra[topic]:'bulb');
   }
   const validPath=v=>!!v&&typeof v==='object'&&Array.isArray(v.steps)&&
-    v.steps.every(step=>step&&typeof step==='object')&&
-    Number.isInteger(v.completed)&&v.completed>=0&&v.completed<=v.steps.length;
+    v.steps.length===3&&
+    v.steps.every(step=>step&&typeof step==='object'&&
+      (step.stem==null||typeof step.stem==='string')&&
+      (step.prompt==null||typeof step.prompt==='string')&&
+      (step.options==null||(Array.isArray(step.options)&&
+        step.options.every(o=>typeof o==='string'))))&&
+    typeof v.day==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v.day)&&
+    // Round-trip rejects overflow dates (2026-02-31) Date.parse rolls over.
+    new Date(v.day+'T00:00:00Z').toISOString().slice(0,10)===v.day&&
+    Number.isInteger(v.completed)&&v.completed>=0&&v.completed<=v.steps.length&&
+    (v.finished||v.completed<v.steps.length);
   let home,modal,content,path,busy=false,cursor=0,loadId=0,dayTimer,shortcutRow,refreshSig='';
   function node(p,tag,cls='',str){
     const n=document.createElement(tag);
@@ -46,7 +55,7 @@ window.Daily=(()=>{
     if(!Number.isFinite(next))return;
     dayTimer=setTimeout(()=>{
       if(!leaving&&!document.hidden&&!modal?.open)refresh();
-    },Math.max(next-Date.now()+1000,60000));
+    },Math.min(86400000,Math.max(next-Date.now()+1000,60000)));
   }
   async function refresh(){
     if(leaving||role!=='student'||busy||modal?.open)return;

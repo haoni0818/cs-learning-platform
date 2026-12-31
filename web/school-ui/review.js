@@ -199,7 +199,10 @@ window.Reviews = (() => {
     button.textContent = 'Publishing…';
     status.textContent = '';
     try {
-      await api('/v1/teacher/reviews/'+encodeURIComponent(row.id),'PUT',payload);
+      const published=await api('/v1/teacher/reviews/'+encodeURIComponent(row.id),'PUT',payload);
+      if(!published||typeof published!=='object'||Array.isArray(published)||
+         !Number.isInteger(published.revision)||published.revision<1)
+        throw Error('Publish not confirmed. Please retry.');
       view.submitted = true;
       updateLabel(view);
       button.textContent = 'Published';

@@ -4,7 +4,8 @@
 [data-scene=grove]{--scene-sky:linear-gradient(115deg,#fff5d8 8%,#ffcf8f)}
 [data-scene=starlight]{--scene-sky:linear-gradient(112deg,#282953 15%,#464784)}
 .tt-card[data-scene],.scene-picture{background:var(--scene-sky)}
-.tt-card[data-scene=starlight] :is(.tt-title,.tt-reason,.tt-meta,.tt-next-head){color:white}
+.tt-card[data-scene=starlight]{--tt-text:#fff;--tt-muted:#eef1ff;--tt-accent:#aeffdf;
+  --tt-on-accent:#0b3a36;--tt-border:#898fbf;--tt-row:#ffffff0d;--tt-focus:#ffdb75}
 .goal-week-summary:has(.scene-open){gap:0}
 .scene-open{display:flex;align-items:center;justify-content:center;gap:6px;justify-self:start;min-height:40px;font-size:14px;font-weight:600;color:var(--leaf);border-radius:8px}
 .scene-open svg,.scene-mark svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:2.15}

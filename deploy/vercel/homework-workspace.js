@@ -46,7 +46,7 @@ window.HomeworkWorkspace=(()=>{
     }
   }
 
-  function paper({panel,area,add,button,expandImage,item}){
+  function paper({panel,area,add,button,expandImage,item,place}){
     const grid=add(panel,'div','hw-paper-grid');
     const left=add(grid,'div','hw-paper-source'),right=panel.querySelector('.pp-response');
     const tools=panel.querySelector('.pp-tools'),frame=panel.querySelector('.pp-view');
@@ -79,7 +79,7 @@ window.HomeworkWorkspace=(()=>{
       insert.setAttribute('aria-label','Insert '+label);
     }
     area.placeholder='Use the part labels on the paper. Show your working where asked.';
-    window.PaperParts?.mount({item,area,add,button,toolsRow,frame});
+    window.PaperParts?.mount({item,area,add,button,toolsRow,frame,place});
     shortcuts({left,right,add,button});
   }
 

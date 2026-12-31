@@ -17,6 +17,8 @@ MANIFEST_SHA256 = "0c78f009e5ba8ce3e01d5f39a5d5c49bec0ca26428704486d17a2d23e4446
 
 def accepts_webp(accept: str) -> bool:
     """Opt in only for an explicit, positive image/webp preference."""
+    if not isinstance(accept, str):
+        return False
     preferred = False
     for entry in accept.lower().split(","):
         media, sep, options = entry.strip().partition(";")
@@ -72,6 +74,6 @@ def read_webp(catalog: str | None, png: bytes) -> bytes | None:
                              (key, len(png))).fetchone()
             if row and sha256(row[0]).hexdigest() == expected:
                 return row[0]
-    except (OSError, sqlite3.Error, TypeError, ValueError, RecursionError):
+    except (OSError, sqlite3.Error, TypeError, ValueError, RecursionError, AttributeError):
         pass
     return None

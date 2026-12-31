@@ -12,6 +12,12 @@ def schedule(events, now):
     extend it; early successes cannot push a due date back.
     All events are teacher-reviewed, so pending work never grants credit.
     """
+    if type(now) not in (int,float) or not math.isfinite(now):
+        raise ValueError('Invalid current time')
+    try:
+        events=list(events)
+    except TypeError:
+        raise ValueError('Invalid review events') from None
     seen=set();stage=-1;due=None
     # Corrupt events (non-finite/non-numeric created or ratio, unhashable
     # variant) are skipped, matching daily_progress, instead of crashing
@@ -27,7 +33,7 @@ def schedule(events, now):
     for e in sorted((e for e in events if valid(e)),key=order):
         if not e['ratio']>=.8:  # NaN is not a pass
             seen.clear();stage=-1;due=None;continue
-        if not e['independent'] or e['variant_id'] in seen:continue
+        if not e.get('independent') or e['variant_id'] in seen:continue
         seen.add(e['variant_id'])
         if stage<0 and len(seen)>=2:
             stage=0;due=e['created']+INTERVALS[stage]*DAY
@@ -41,18 +47,37 @@ def daily_progress(events,now,goal=2):
     # A non-positive goal would make the streak loop below spin forever.
     if type(goal) is not int or goal<1:
         raise ValueError('Daily goal must be a positive integer')
-    today=datetime.fromtimestamp(now,SCHOOL_TZ).date()
+    if type(now) not in (int,float) or not math.isfinite(now) or abs(now)>=253402300800:
+        raise ValueError('Invalid current time')
+    try:
+        today=datetime.fromtimestamp(now,SCHOOL_TZ).date()
+    except (ValueError,OverflowError,OSError):
+        raise ValueError('Invalid current time') from None
+    try:
+        events=list(events)
+    except TypeError:
+        raise ValueError('Invalid review events') from None
     days={}
     for e in events:
-        # A corrupt stored timestamp (inf/NaN/out of range) is skipped,
-        # not a crash for the whole progress view.
-        if e['independent'] and e['ratio']>=.8 and isinstance(e['created'],(int,float)) \
-                and math.isfinite(e['created']) and abs(e['created'])<253402300800:
-            date=datetime.fromtimestamp(e['created'],SCHOOL_TZ).date()
+        # Corrupt events (missing keys, text/bool/inf ratio or timestamp,
+        # unhashable type/variant) are skipped, matching schedule, instead
+        # of crashing or counting as a verified success.
+        if isinstance(e,dict) and e.get('independent') \
+                and type(e.get('ratio')) in (int,float) and math.isfinite(e['ratio']) and e['ratio']>=.8 \
+                and type(e.get('created')) in (int,float) \
+                and math.isfinite(e['created']) and abs(e['created'])<253402300800 \
+                and type(e.get('type_id')) in (str,int) and type(e.get('variant_id')) in (str,int):
+            try:
+                date=datetime.fromtimestamp(e['created'],SCHOOL_TZ).date()
+            except (ValueError,OverflowError,OSError):
+                continue  # unrepresentable attempt day: skip, never crash
             if date<=today:days.setdefault(date,set()).add((e['type_id'],e['variant_id']))
+    from datetime import date as _date
     count=len(days.get(today,set()));streak=0
-    date=today if count>=goal else today-timedelta(days=1)
+    date=today if count>=goal else today-timedelta(days=1) if today>_date.min else today
     while len(days.get(date,set()))>=goal:
-        streak+=1;date-=timedelta(days=1)
+        streak+=1
+        if date==_date.min:break
+        date-=timedelta(days=1)
     return {'day':today.isoformat(),'timezone':'UTC+08:00','goal':goal,'verified_today':count,'goal_met':count>=goal,'goal_streak_days':streak,
             'note':'Credit appears after teacher review, attributed to the attempt day. No rewards for repeats; no leaderboard.'}

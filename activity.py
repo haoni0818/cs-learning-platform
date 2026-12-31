@@ -31,10 +31,18 @@ def current(c,learner):
     return dict(r) if r else None
 
 def deadline(a):
+    if not isinstance(a,dict):return None
     started,duration=a.get('started'),a.get('duration_seconds')
     # A corrupt row must not crash viewing/submitting; no deadline then.
-    if type(started) in (int,float) and type(duration) in (int,float) \
-            and math.isfinite(started) and math.isfinite(duration):
+    # A non-positive duration or pre-epoch start is corruption, not an
+    # already-expired exam.
+    try:
+        valid=(type(started) in (int,float) and type(duration) in (int,float)
+               and math.isfinite(started) and math.isfinite(duration)
+               and started>=0 and duration>0)
+    except OverflowError:
+        valid=False
+    if valid:
         result=started+duration
         # inf/NaN would make the exam never expire and leak illegal JSON.
         return result if math.isfinite(result) else None

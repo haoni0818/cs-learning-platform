@@ -75,3 +75,28 @@ test('Apply it respects skill slots, chapter and the original prompt for feedbac
   delete apply.item;
   assert.equal(application(state,topics),null);
 });
+
+test('a due or paused card review does not hide the current course application or its feedback',()=>{
+  const source=readFileSync(__dirname+'/../deploy/vercel/study.js','utf8');
+  const toolbar=source.slice(source.indexOf('  function cardToolbar('),source.indexOf('  function topicList('));
+  const apply={day:8,ids:[84],cards:false,pos:0,results:[],item:1,title:'Apply it'};
+  const state={chapter:3,sessions:{apply}};
+  function actions(paused){
+    const buttons=[];
+    vm.runInNewContext(toolbar+'\ncardToolbar(plan)',{
+      plan:{ready:[211],paused,apply:application(state,topics)},app:{},add:()=>({}),
+      button:(_,kind,label,run)=>buttons.push({label,run}),trackName:()=>'G12',
+      skillFor:id=>({name:'Skill '+id}),start:key=>key,reviewCards:()=>'cards'
+    });
+    return buttons;
+  }
+  const paused={...round([210,211]),pos:1,results:[true]};
+  assert.deepEqual(actions().map(b=>b.label),['Review cards','Resume question · Skill 84']);
+  const both=actions(paused);
+  assert.deepEqual(both.map(b=>b.run()),['cards','apply']);
+  assert.equal(paused.pos,1);
+  apply.results=[false];
+  assert.deepEqual(actions(paused).map(b=>b.label),['Continue','View feedback · Skill 84']);
+  state.chapter=2;
+  assert.deepEqual(actions().map(b=>b.label),['Review cards']);
+});
