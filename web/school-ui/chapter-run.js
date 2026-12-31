@@ -100,8 +100,9 @@ window.ChapterRun=(()=>{
     const l=box(p,'cr-kicker');icon(l,symbol);l.append(caption);return l;
   }
   function info(e){
-    return e.status&&e.status!==422||e.status===422&&!e.message.includes('object Object')?
-      display(e.message):'Check your connection and try again.';
+    const message=typeof e?.message==='string'?e.message:'';
+    return e?.status&&e.status!==422||e?.status===422&&message&&!message.includes('object Object')?
+      display(message):'Check your connection and try again.';
   }
   async function load(unit,view,scroll=true,silent=false){
     const id=++seq;
@@ -117,8 +118,24 @@ window.ChapterRun=(()=>{
       // A malformed payload takes the failure path below (silent refresh
       // keeps the current screen) instead of half-rendering.
       if(!data||typeof data!=='object'||!Array.isArray(data.units)||
+         !data.units.length||data.units.length>20||
          !data.units.every(x=>x&&typeof x==='object')||
          !Number.isInteger(data.selected)||data.selected<1||data.selected>data.units.length)
+        throw Error('Chapter unavailable');
+      // Deeper shape checks also run before the screen is replaced: a
+      // malformed current/steps payload must take the failure path above
+      // (silent refresh keeps the map) instead of half-rendering over it.
+      const cur=data.current;
+      if(cur!=null&&(typeof cur!=='object'||!Number.isInteger(cur.unit)||
+         cur.unit<1||cur.unit>data.units.length||!Number.isInteger(cur.step)||
+         cur.step<0||typeof cur.prompt!=='string'||typeof cur.label!=='string'||
+         (cur.tries!=null&&!Number.isFinite(cur.tries))))
+        throw Error('Chapter unavailable');
+      if(view!=='map'&&!cur&&data.units[data.selected-1].status==='complete'&&
+         (!Array.isArray(data.steps)||
+          !data.steps.every(x=>x&&typeof x==='object')||
+          (!data.finished&&(!Number.isInteger(data.recommended)||
+            data.recommended<1||data.recommended>data.units.length))))
         throw Error('Chapter unavailable');
       summary={completed:data.completed,started:data.completed>0||data.units.some(x=>x.mistakes),
         units:data.units.map(x=>x.completed)};
@@ -252,6 +269,12 @@ window.ChapterRun=(()=>{
       try{
         const r=await api(path+'/check','POST',pending);
         if(!active(id))return;
+        // A malformed success reply must not be read as a wrong answer
+        // (which would lock the typed answer as "missed"); throwing keeps
+        // the same pending request_id for a safe retry.
+        if(!r||typeof r!=='object'||typeof r.correct!=='boolean'||
+           (r.changed!=null&&typeof r.changed!=='boolean'))
+          throw Error('Check your connection and try again.');
         attempt=r.tries;pending=null;summary=null;last=0;
         feedback(r.correct,r.changed,r.worked||r.hint,r.guide);
         if(r.correct||r.changed){
@@ -285,7 +308,8 @@ window.ChapterRun=(()=>{
       }
     };
   }
-  function recap(sheet,steps,mixed){
+  function recap(sheet,allSteps,mixed){
+    const steps=allSteps.slice(0,50);
     const gains=box(sheet,'cr-gains');
     if(mixed)node(gains,'strong','cr-challenge','Final challenge');
     // A step can have several misses, including on a previous variant. Count
@@ -335,14 +359,14 @@ window.ChapterRun=(()=>{
     art(hero);
     stamp.hidden=true;
     api('/v1/study-growth?view=checkin').then(d=>{
-      if(!d.done||!stamp.isConnected||leaving)return;
+      if(!d?.done||!Number.isFinite(d.last28)||!stamp.isConnected||leaving)return;
       stamp.hidden=false;icon(stamp,'circle-check');
       stamp.append('Checked in today · '+d.last28+' of last 28 days');
     }).catch(()=>{ /* The solved exercises remain accessible offline. */ });
     recap(sheet,data.steps,mixed);
     const links=box(sheet,'cr-links');
-    const focus=mixed?[...data.steps].sort((a,b)=>b.mistakes-a.mistakes||
-      data.units[b.step].mistakes-data.units[a.step].mistakes)[0]:g;
+    const focus=mixed?[...data.steps].sort((a,b)=>(b.mistakes||0)-(a.mistakes||0)||
+      (data.units[b.step]?.mistakes||0)-(data.units[a.step]?.mistakes||0))[0]:g;
     const topic=focus.topic,unit=mixed?focus.step+1:g.unit;
     const park=mixed&&data.finished&&parkLink(links,true);
     if(!data.finished){

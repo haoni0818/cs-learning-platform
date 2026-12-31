@@ -424,6 +424,14 @@ window.TimedPaper=(()=>{
           fail('Save failed. Your text is still here.',retry);return false;
         }
         if(reply.status!=='active'){await screenCheck();return false;}
+        // A shallow {status:'active'} reply would poison the model via
+        // accept() (items emptied, deadline zeroed) and trap the student;
+        // treat it as the existing save failure and keep their text.
+        if(reply.id!==model.id||!Number.isInteger(reply.revision)||
+           !Number.isFinite(reply.remaining_seconds)||
+           (reply.item!=null&&reply.item?.question_id!==body.question_id)){
+          fail('Save failed. Your text is still here.',retry);return false;
+        }
         if(reply.item){
           const {item,...session}=reply;
           const items=model.items.slice();items[index]=item;

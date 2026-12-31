@@ -370,6 +370,10 @@ window.Community=(()=>{
           {id:draftFocus.dataset.draft,cls:document.activeElement.className}:null;
         const caret=focus?.selectionStart,caretEnd=focus?.selectionEnd;
         const y=root.scrollTop;
+        // Clear the committed signature before replacing the pane: if
+        // draw throws, the catch must not mistake the blank pane for a
+        // kept screen and same-signature polls must retry.
+        last='';
         pane.replaceChildren();
         window.CardStudio.draw(pane,data,shareCard,t=>open(null,t,'creator'));
         window.WriterImpact.link(pane.querySelector('.cs-stats'),impact);
@@ -800,7 +804,7 @@ window.Community=(()=>{
       const signature=JSON.stringify([start,d.total,d.items]);
       if(t.signature===signature)return;
       const moved=t.offset!==start;
-      t.offset=start;t.signature=signature;
+      t.offset=start;
       const y=t.scroll.scrollTop;
       const posts=()=>[...t.feed.querySelectorAll('.co-post')];
       const anchor=posts().find(p=>p.getBoundingClientRect().bottom>t.scroll.getBoundingClientRect().top);
@@ -818,6 +822,7 @@ window.Community=(()=>{
         node(nav,'span','co-sub',start+1+'–'+(start+d.items.length)+' / '+d.total);
         button(nav,'Next',()=>readThread(t,start+size,true)).disabled=start+size>=d.total;
       }
+      t.signature=signature;
       t.scroll.scrollTop=moved?0:y;
       if(!moved&&anchor&&y>0){
         const match=posts().find(p=>p.dataset.post===anchor.dataset.post);
@@ -905,7 +910,7 @@ window.Community=(()=>{
           if(busyPosts.has(String(item.id)))return;
           const b=e.currentTarget;b.disabled=true;
           try{
-            const d=await api('/v1/community/drafts/'+item.draft_id);
+            const d=await api('/v1/community/drafts/'+encodeURIComponent(item.draft_id));
             if(b.isConnected&&!staff&&!root.hidden&&!leaving&&d.parent_id===item.id)
               compose('flashcard',null,{...d,draft:true});
           }catch(err){

@@ -263,9 +263,12 @@ window.AttemptHistory=(()=>{
     // A live update must not replace the cursor chosen by a click still in flight.
     while((reading||browsing)&&!leaving)await Promise.all([reading,browsing]);
     if(leaving)return;
-    recent=Array.isArray(fresh)?fresh.filter(r=>r&&typeof r==='object').slice(0,500):[];
-    overview=model&&typeof model==='object'?model:{total:0,questions:[]};
-    if(!Array.isArray(overview.questions))overview={...overview,questions:[]};
+    // A malformed success must not blank history already on screen; the
+    // caller retries on the next live update.
+    if(!Array.isArray(fresh)||!model||typeof model!=='object'||!Array.isArray(model.questions))
+      throw Error('Malformed attempt history');
+    recent=fresh.filter(r=>r&&typeof r==='object').slice(0,500);
+    overview=model;
     overview={...overview,questions:overview.questions.filter(q=>q&&typeof q==='object').slice(0,2000)};
     index=new Map(overview.questions.map(q=>[q.question_id,q]));
     if(detail||book){

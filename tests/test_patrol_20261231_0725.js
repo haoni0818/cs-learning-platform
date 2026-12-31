@@ -89,7 +89,7 @@ test('catalog validates detail and mapping revisions before mutating', () => {
 test('knowledge mining and coverage degrade on malformed payloads', () => {
   const src = web('knowledge.js');
   assert.match(src, /coverage:\{published:count\(data\.coverage\.published\)/);
-  assert.match(src, /rows=Array\.isArray\(rows\)\?rows:\[\];/);
+  assert.match(src, /rows=\(Array\.isArray\(rows\)\?rows:\[\]\)\.filter/);
   assert.match(src, /if\(!d\|\|typeof d!=='object'\|\|!Array\.isArray\(d\.candidates\)\)throw Error\('Scan unavailable\./);
   assert.match(src, /d\.candidates\.filter\(c=>c&&typeof c==='object'\)/);
   assert.match(src, /if\(!x\|\|typeof x!=='object'\)throw Error\('Staging unavailable\./);
