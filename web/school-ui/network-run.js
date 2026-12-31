@@ -72,7 +72,24 @@ window.NetworkRun=(()=>{
     try{
       const d=await api(endpoint+(unit?'?unit='+unit:''));
       if(!active(id))return;
-      window.StudyPlan.remember(2,unit&&(d.current||d.units?.[unit-1]?.status==='complete')?unit:null);
+      // Validate before replacing the screen: a malformed payload takes
+      // the failure path below instead of half-rendering over the lesson
+      // the student is looking at (or trapping them on an empty map).
+      if(!d||typeof d!=='object'||!Array.isArray(d.units)||!d.units.length||
+         d.units.length>20||!d.units.every(u=>u&&typeof u==='object')||
+         (unit&&!d.units[unit-1]))
+        throw Error('Chapter unavailable');
+      const cur=d.current;
+      if(unit&&cur!=null&&(typeof cur!=='object'||!Number.isInteger(cur.step)||
+         cur.step<0||typeof cur.prompt!=='string'||!Array.isArray(cur.options)||
+         cur.options.length<2||cur.options.length>6||
+         !cur.options.every(o=>typeof o==='string')||
+         (cur.tries!=null&&!Number.isFinite(cur.tries))))
+        throw Error('Chapter unavailable');
+      if(unit&&!cur&&d.units[unit-1].status==='complete'&&
+         (!Array.isArray(d.steps)||!d.steps.every(x=>x&&typeof x==='object')))
+        throw Error('Chapter unavailable');
+      window.StudyPlan.remember(2,unit&&(d.current||d.units[unit-1].status==='complete')?unit:null);
       pane.replaceChildren();el('revision').scrollTop=0;
       if(unit&&d.current)question(d,id);
       else if(unit&&d.units?.[unit-1]?.status==='complete')finish(d);
@@ -232,6 +249,12 @@ window.NetworkRun=(()=>{
       try{
         const r=await api(endpoint+'/check','POST',pending);
         if(!active(id))return;
+        // A malformed success reply must not be read as a wrong answer
+        // (which would permanently disable the chosen option); throwing
+        // keeps the same pending request_id for a safe retry.
+        if(!r||typeof r!=='object'||typeof r.correct!=='boolean'||
+           (r.changed!=null&&typeof r.changed!=='boolean'))
+          throw Error('Malformed check reply');
         tries=r.tries;pending=null;
         const selected=options[answer].parentElement;
         selected.dataset.result=r.correct?'yes':'no';
@@ -283,12 +306,14 @@ window.NetworkRun=(()=>{
     art(hero,mixed?'trail':'signal-hill');
     const details=node(sheet,'details','nr-answers-key');
     const reveal=node(details,'summary','','Review answers');icon(reveal,'chevron-down');
-    for(const s of (Array.isArray(d.steps)?d.steps:[]).filter(s=>s&&typeof s==='object')){
+    for(const s of (Array.isArray(d.steps)?d.steps:[]).filter(s=>s&&typeof s==='object').slice(0,50)){
       const row=node(details,'section');
       const title=box(row,'cr-work-title');
-      node(title,'strong','',s.skill);node(title,'small','',s.tries===1?'First try':'Corrected');
-      node(row,'p','',s.prompt);
-      node(row,'b','',s.options[s.choice]);node(row,'p','',s.worked);
+      node(title,'strong','',typeof s.skill==='string'?s.skill:'');
+      node(title,'small','',s.tries===1?'First try':'Corrected');
+      node(row,'p','',typeof s.prompt==='string'?s.prompt:'');
+      node(row,'b','',Array.isArray(s.options)&&typeof s.options[s.choice]==='string'?s.options[s.choice]:'');
+      node(row,'p','',typeof s.worked==='string'?s.worked:'');
     }
     const actions=box(sheet,'cr-links');
     if(!d.finished){

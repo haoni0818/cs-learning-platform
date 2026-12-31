@@ -563,9 +563,14 @@ window.ChapterClass=(()=>{
         // Malformed roster: take the poll-failure path (keep the roster
         // on screen) instead of half-rendering over it.
         if(!report||typeof report!=='object'||!Array.isArray(report.members)||
-           !report.members.every(m=>m&&typeof m==='object')||!Array.isArray(report.skills)||
+           !report.members.every(m=>m&&typeof m==='object'&&Array.isArray(m.basics)&&Array.isArray(m.mixed))||
+           !Array.isArray(report.skills)||
            !Array.isArray(report.priorities)||!Array.isArray(report.strengths)||
-           !report.skills.every(s=>s&&typeof s==='object'))
+           !report.skills.every(s=>s&&typeof s==='object')||
+           ![...report.priorities,...report.strengths].every(i=>
+             Number.isInteger(i)&&i>=0&&i<report.skills.length)||
+           (report.networks!=null&&(typeof report.networks!=='object'||
+             (report.networks.focus!=null&&typeof report.networks.focus!=='object'))))
           throw Error('Malformed class report');
         const signature=JSON.stringify(report);
         if(signature===last){status.hidden=!notice;status.textContent=notice||'';return;}
@@ -585,9 +590,18 @@ window.ChapterClass=(()=>{
           held.textContent.trim().slice(0,120)]:null;
         const heldIndex=held?[...body.querySelectorAll('button,summary,input,select,a[href]')]
           .filter(n=>n.tagName===held.tagName&&n.className===held.className).indexOf(held):-1;
+        const previousData=data,previousLast=last;
         last=signature;data=report;
         status.hidden=true;
-        paint();
+        try{paint();}
+        catch(error){
+          // A paint failure must not leave a half-emptied body with the
+          // new signature committed (same-signature polls would early
+          // return forever); restore and take the poll-failure path.
+          data=previousData;last=previousLast;
+          if(data)paint();
+          throw error;
+        }
         if(held&&(document.activeElement===document.body||document.activeElement===dlg)){
           const options=[...body.querySelectorAll('button,summary,input,select,a[href]')].filter(n=>!n.disabled);
           const exact=options.find(n=>JSON.stringify([n.tagName,n.className,

@@ -34,14 +34,22 @@ def _valid_snapshot(data):
     # through save_snapshot are not required to match it.
     if not isinstance(data,dict):return False
     records=data.get('records')
-    if not isinstance(records,list) or 'topics' not in data or 'materials' not in data:return False
+    if not isinstance(records,list) or len(records)>200 or 'topics' not in data or 'materials' not in data:return False
+    # Bound the rendered evidence: a corrupt/oversized import degrades to
+    # the disabled home view instead of expanding without limit.
+    if sum(len(r['items']) for r in records if isinstance(r,dict) and isinstance(r.get('items'),list))>5000:
+        return False
     return all(isinstance(r,dict) and isinstance(r.get('items'),list) and
                all(isinstance(x,dict) and isinstance(x.get('id'),str) for x in r['items'])
                for r in records)
 
 async def save_snapshot(conn,tenant,learner,data):
     # Source corrections replace the old view. Local practice does not edit the source.
-    encoded=json.dumps(data,ensure_ascii=False,sort_keys=True,separators=(',',':'),allow_nan=False)
+    try:
+        encoded=json.dumps(data,ensure_ascii=False,sort_keys=True,separators=(',',':'),allow_nan=False)
+        encoded.encode()
+    except (ValueError,TypeError,RecursionError) as error:
+        raise ValueError('Invalid revision snapshot') from error
     return await conn.fetchval("""INSERT INTO school_revision_profiles AS p
         (tenant_id,learner_id,evidence,source_digest) VALUES($1,$2,$3::jsonb,$4)
         ON CONFLICT (tenant_id,learner_id) DO UPDATE
@@ -74,7 +82,7 @@ async def progress_for(pool,who):
 
 async def profile(pool,who):
     raw=await pool.fetchval("SELECT evidence FROM school_revision_profiles WHERE tenant_id=$1 AND learner_id=$2",*identity(who))
-    if not raw:return None
+    if not raw or (isinstance(raw,str) and len(raw)>4000000):return None
     try:data=json.loads(raw) if isinstance(raw,str) else raw
     except (ValueError,TypeError,RecursionError):return None
     return data if isinstance(data,dict) else None

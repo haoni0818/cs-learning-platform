@@ -288,6 +288,11 @@ window.Revision=(()=>{
       working=submit.disabled=input.disabled=true;
       try{
         const result=await api('/v1/revision/check','POST',last);
+        // A malformed reply must not poison data.progress (every later
+        // counts/exercise read would throw); keep the pending request.
+        if(!result||typeof result!=='object'||typeof result.correct!=='boolean'||
+           !result.progress||typeof result.progress!=='object'||Array.isArray(result.progress))
+          throw Error('Check unavailable. Please try again.');
         const previousLevel=percent(data.understanding?.chapters?.[0]?.percent);
         data.progress=result.progress;
         if(result.understanding)syncProgress(result.understanding);
@@ -460,6 +465,7 @@ window.Revision=(()=>{
     const list=v=>Array.isArray(v)?v.filter(x=>x&&typeof x==='object'):[];
     info={...info,records:list(info.records).map(r=>({...r,items:list(r.items)})),
       topics:list(info.topics),exercises:list(info.exercises),
+      progress:info.progress&&typeof info.progress==='object'&&!Array.isArray(info.progress)?info.progress:{},
       materials:Number.isFinite(info.materials)&&info.materials>0?Math.trunc(info.materials):0};
     data=info;
     revisited=new Set(Array.isArray(info.revisited)?info.revisited:[]);
@@ -504,7 +510,8 @@ window.Revision=(()=>{
     node(drill,'strong','Warm-up · instant feedback');
     section(drill,'rv-tabs').id='rv-tabs';
     section(drill,'rv-exercise').id='rv-exercise';
-    exercise(Math.max(0,data.exercises.findIndex(q=>!data.progress[q.id]?.passed)));
+    if(data.exercises.length)
+      exercise(Math.max(0,data.exercises.findIndex(q=>!data.progress[q.id]?.passed)));
     mountCorrections(plan.notebook);
     window.Community?.home(main);
     const links=section(main,'studio-links');

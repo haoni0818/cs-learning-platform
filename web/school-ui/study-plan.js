@@ -202,7 +202,8 @@ window.StudyPlan=(()=>{
     const id=++stampSeq;
     try{
       const d=await api('/v1/study-growth?view=checkin');
-      if(leaving||id!==stampSeq||!d.week?.length)return;
+      if(leaving||id!==stampSeq||!Array.isArray(d?.week)||!d.week.length||
+         !d.week.every(day=>day&&typeof day==='object'&&typeof day.day==='string'))return;
       const rollover=attendanceDay&&d.day!==attendanceDay.day;
       attendanceDay=d;
       // The first check-in response can also be the first observation
@@ -469,7 +470,9 @@ window.StudyPlan=(()=>{
       const url=window.TodayFocus.url(focusTopic)+'&journey=true'+(panes.chapter2?'&networks=true':'');
       const [result]=await Promise.allSettled([api(url),window.CardStudio.catalog()]);
       if(id!==request||leaving)return;
-      if(result.value?.focus&&result.value?.week){
+      if(result.value?.focus&&result.value?.week&&
+         Array.isArray(result.value.items)&&Array.isArray(result.value.waiting)&&
+         Array.isArray(result.value.evidence)){
         const data=result.value;
         if(focusDay&&focusDay!==data.focus.day&&focusTopic){
           focusTopic='';focusDay=data.focus.day;return refresh(false,false);
@@ -483,7 +486,8 @@ window.StudyPlan=(()=>{
     if(id!==request||leaving)return;
     // Partial failure keeps the half already on screen instead of
     // overwriting it with undefined and blanking the home cards.
-    if(p.status==='fulfilled'&&p.value)path=p.value;
+    if(p.status==='fulfilled'&&p.value&&Array.isArray(p.value.items)&&
+       Array.isArray(p.value.waiting)&&Array.isArray(p.value.evidence))path=p.value;
     if(w.status==='fulfilled'&&w.value)week=w.value;
     status=[p.status!=='fulfilled'&&'Recommendations',w.status!=='fulfilled'&&'Activity',home&&'Focus'].filter(Boolean).join(' and ');
     draw();

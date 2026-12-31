@@ -128,8 +128,11 @@ window.Insights=(()=>{
       // keep the last good report, not poison it for the next tab switch.
       if(!d||typeof d!=='object'||!Array.isArray(d.members)||
          !d.members.every(m=>m&&typeof m==='object')||
-         !Array.isArray(d.questions)||!Array.isArray(d.tracking)||
+         !Array.isArray(d.questions)||!d.questions.every(q=>q&&typeof q==='object')||
+         !Array.isArray(d.tracking)||
+         !d.tracking.every(t=>t&&typeof t==='object'&&Array.isArray(t.rows))||
          !f||typeof f!=='object'||!Array.isArray(f.items)||
+         !f.items.every(x=>x&&typeof x==='object')||
          !s||typeof s!=='object')
         throw Error('Malformed insights report');
       const first=!report;
@@ -826,8 +829,12 @@ window.Insights=(()=>{
         await check();
         if(!dialog.open||!dialog.contains(err)||leaving)return;
       }
-      await api(url,method,payload);
+      const sent=await api(url,method,payload);
       if(!dialog.isConnected||!dialog.open||leaving||!dialog.contains(err))return;
+      // A malformed success must not close as Assigned/Withdrawn.
+      if(!sent||typeof sent!=='object'||sent.id==null||!Number.isFinite(sent.count)||
+         (!payload&&sent.ok!==true))
+        throw Error('Not confirmed. Please retry.');
       dialog.close();
       const message=payload?'Assigned '+label(payload.question_id)+' to '+payload.views.length+
         (payload.views.length===1?' student.':' students.'):'Assignment withdrawn.';
@@ -850,7 +857,7 @@ window.Insights=(()=>{
     const err=node(dialog,'p','ix-error');err.setAttribute('role','alert');
     const footer=box(dialog,'ix-actions');
     btn(footer,'Keep',()=>dialog.close(),'ix-quiet');
-    btn(footer,'Withdraw batch',()=>send('/v1/teacher/followups/'+group.id+'/cancel','PUT',undefined,err),'ix-main').id='ix-confirm';
+    btn(footer,'Withdraw batch',()=>send('/v1/teacher/followups/'+encodeURIComponent(group.id)+'/cancel','PUT',undefined,err),'ix-main').id='ix-confirm';
   }
   function commonQuestions(plan,tasks,topic,views){
     const rows=plan.topics.find(g=>g.topic===topic)?.rows||[];
@@ -914,7 +921,8 @@ window.Insights=(()=>{
       if(!dialog.open||!dialog.contains(area)||leaving)return;
       if(!Array.isArray(catalog?.items)||!Array.isArray(current?.items))
         throw Error('Question list unavailable');
-      bank=catalog.items;assignments=current.items;
+      bank=catalog.items.filter(q=>q&&typeof q==='object'&&q.id!=null);
+      assignments=current.items.filter(x=>x&&typeof x==='object');
       if(testing){
         const ids=commonQuestions(plan,assignments,options.topic,options.views);
         options.refs=options.refs.filter(r=>ids.includes(r.question_id)&&bank.some(q=>q.id===r.question_id));
@@ -1178,6 +1186,11 @@ window.Insights=(()=>{
     publishWork({...studentWork,unread_feedback});
   }
   function publishWork(res){
+    // A malformed snapshot must not poison studentWork for later events.
+    if(!res||typeof res!=='object'||!Array.isArray(res.items)||
+       !res.items.every(q=>q&&typeof q==='object')||
+       (res.practice_set!=null&&!Array.isArray(res.practice_set.items)))
+      throw Error('Malformed homework list');
     // A save on another device can change the order without adding a draft.
     // Only Today uses that order. Keep the Homework list and its focus intact.
     const draftsChanged=JSON.stringify(res.draft_ids)!==JSON.stringify(studentWork?.draft_ids);

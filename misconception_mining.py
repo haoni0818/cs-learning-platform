@@ -244,6 +244,7 @@ def drafts_for_dashboard(c):
     out={}
     for r in c.execute('SELECT * FROM mining_drafts'):
         try:
+            if not isinstance(r['evidence'],str) or len(r['evidence'])>200000 or not isinstance(r['payload'],str) or len(r['payload'])>200000:continue
             ev=json.loads(r['evidence']);card=json.loads(r['payload'])
         except (ValueError,TypeError,KeyError,RecursionError):continue
         # Drafts may carry blank teacher-to-author fields, so only the

@@ -76,7 +76,9 @@ class OpenAIGateway:
         def call():
             r=self.transport('/v1/responses',payload)
             if not isinstance(r,dict) or r.get('status')!='completed':raise GatewayError('Tutor response incomplete')
-            text=''.join(p['text'] for item in r.get('output',[]) if item.get('type')=='message' and item.get('role')=='assistant' for p in item.get('content',[]) if p.get('type')=='output_text' and isinstance(p.get('text'),str))
+            output=r.get('output')
+            if not isinstance(output,list):raise GatewayError('Invalid provider response')
+            text=''.join(p['text'] for item in output if isinstance(item,dict) and item.get('type')=='message' and item.get('role')=='assistant' for p in (item.get('content') if isinstance(item.get('content'),list) else []) if isinstance(p,dict) and p.get('type')=='output_text' and isinstance(p.get('text'),str))
             if not text.strip():raise GatewayError('No tutor text returned')
             return text[:4000],r.get('usage')
         return self.runtime.run('text',scope,payload_units(payload,'text'),call)

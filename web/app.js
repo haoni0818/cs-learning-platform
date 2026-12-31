@@ -68,6 +68,7 @@ function bindDraft(q,ed,help,saved,activity,status){
    status.textContent='Saving…';
    try{
     const res=await api('/api/drafts/save',{question_id:q.id,activity_id:activity?.id??null,payload:JSON.parse(raw),revision});
+    if(!res||!Number.isInteger(res.revision)||res.revision<0)throw Error('Save not confirmed');
     revision=res.revision;last=raw;failed='';retries=0;clean=status.textContent='Saved on server';
     if(JSON.stringify(snapshot())!==last)status.textContent='Unsaved changes';
    }catch(e){failed=status.textContent='Not saved: '+e.message;
@@ -163,7 +164,7 @@ function questionCard(q,data,activity=null){
  if(activity?.questions.find(x=>x.question_id===q.id)?.attempt_id){p.append(el('p','Submitted. Feedback is available after finishing the activity.','success'));return p;}
  const saveStatus=el('small','','muted');saveStatus.setAttribute('role','status');const controller=bindDraft(q,ed,help,data.drafts?.[q.id],activity,saveStatus);
  add(p,ed.node,helpLabel,saveStatus,action('Save draft now',()=>controller.flush(),'secondary'));
- if(!activity)p.append(action('Submit answer',async()=>{if(!ed.valid())throw Error('Complete the answer first.');ed.node.inert=true;help.disabled=true;try{await controller.flush();const result=await api('/api/submit',{question_id:q.id,answer:a.value,structured:ed.payload(),help_report:help.value,activity_id:null,draft_revision:controller.revision});notice('Submitted.');controller.reset(result.draft_revision);await refreshHistory();}finally{ed.node.inert=false;help.disabled=false;}}));
+ if(!activity)p.append(action('Submit answer',async()=>{if(!ed.valid())throw Error('Complete the answer first.');ed.node.inert=true;help.disabled=true;try{await controller.flush();const result=await api('/api/submit',{question_id:q.id,answer:a.value,structured:ed.payload(),help_report:help.value,activity_id:null,draft_revision:controller.revision});notice('Submitted.');if(Number.isInteger(result?.draft_revision)&&result.draft_revision>=0)controller.reset(result.draft_revision);await refreshHistory();}finally{ed.node.inert=false;help.disabled=false;}}));
 
  if(last)p.append(el('small',`Most recent: ${status(last)}`));
  if(!activity||activity.tutor_allowed){p.append(questionTutorPanel(q,ed,data.live_available));p.addEventListener('focusin',()=>selectQuestion(q.id));p.addEventListener('pointerdown',()=>selectQuestion(q.id));}return p;

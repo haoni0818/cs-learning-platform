@@ -46,7 +46,9 @@ test('progress nested malformed fields degrade', () => {
 
 test('homework draft requires a valid version on read and save', () => {
   const src = ui('homework-editor.js');
-  assert.equal((src.match(/Number\.isInteger\(copy\.version\)/g) || []).length, 2);
+  // Server version is a 64-hex token (homework_drafts.VERSION), not an int;
+  // the 08:55 patrol fixed this regression from the int check.
+  assert.equal((src.match(/\^\[0-9a-f\]\{64\}\$/g) || []).length, 2);
 });
 
 test('plan/study panels normalize types and steps', () => {
