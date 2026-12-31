@@ -92,8 +92,12 @@ def _check_grading_images(payload, content):
             or len(payload["input"]) != 1 or not 2 <= len(content) <= 17):
         raise ProviderError("invalid_request")
     first, *figures = content
+    try:
+        text_bytes = len(first["text"].encode()) if isinstance(first, dict) and isinstance(first.get("text"),str) else None
+    except UnicodeError:
+        raise ProviderError("invalid_request") from None
     if (not isinstance(first, dict) or set(first) != {"type","text"} or first["type"] != "input_text"
-            or not isinstance(first["text"],str) or len(first["text"].encode()) > REQUEST_BYTES):
+            or text_bytes is None or text_bytes > REQUEST_BYTES):
         raise ProviderError("invalid_request")
     for figure in figures:
         if not isinstance(figure, dict) or set(figure) != {"type","image_url"} or figure["type"] != "input_image":

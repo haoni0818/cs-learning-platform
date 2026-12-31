@@ -148,7 +148,7 @@ def dashboard(path):
         mined=drafts_for_dashboard(c)
         mining_history={}
         for entry in c.execute('SELECT * FROM mining_publications ORDER BY version DESC'):
-            try:evidence=json.loads(entry['evidence'])
+            try:evidence=json.loads(entry['evidence']) if isinstance(entry['evidence'],str) and len(entry['evidence'])<=200000 else []
             except (ValueError,TypeError,RecursionError):evidence=[]
             if not isinstance(evidence,list):evidence=[]
             mining_history.setdefault(entry['type_id'],[]).append({'version':entry['version'],'method':entry['method'],'actor':entry['actor'],'evidence':evidence})
@@ -163,6 +163,7 @@ def dashboard(path):
             published=None
             if r:
                 try:
+                    if not isinstance(r['payload'],str) or len(r['payload'])>200000:raise ValueError('oversized payload')
                     parsed=json.loads(r['payload'])
                     published=validate(parsed)
                 except (ValueError,TypeError,KeyError,RecursionError):published=None

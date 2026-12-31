@@ -27,18 +27,21 @@ def _tip(code):
 
 
 def _released(raw, maximum):
-    if not raw:
+    if not raw or (isinstance(raw,str) and len(raw)>200000):
         return None
     try:
         obj = json.loads(raw) if isinstance(raw,str) else raw
         score = obj['score']
         feedback = obj['feedback']
-        if type(score) is not int or not 0 <= score <= maximum or not isinstance(feedback,str):
+        if (type(score) is not int or not 0 <= score <= maximum or
+                not isinstance(feedback,str) or len(feedback)>10000 or
+                not isinstance(obj['points'],list) or len(obj['points'])>64):
             return None
         detail = []
         for p in obj['points']:
             if (type(p['awarded']) is not int or not 0 <= p['awarded'] <= maximum or
-                    not isinstance(p['part'],str) or not isinstance(p['feedback'],str)):
+                    not isinstance(p['part'],str) or len(p['part'])>200 or
+                    not isinstance(p['feedback'],str) or len(p['feedback'])>10000):
                 return None
             detail.append({key:p[key] for key in ('part','awarded','feedback')})
         if sum(p['awarded'] for p in detail) != score:
