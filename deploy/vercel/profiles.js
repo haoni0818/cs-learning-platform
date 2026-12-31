@@ -129,7 +129,7 @@ window.LocalProfiles=(()=>{
         else b.onclick=()=>switchTo(id);
         list.append(b);
       }
-      panel.showModal();
+      if(!panel.open)panel.showModal();
     }catch{alert('Could not open your profiles. Check browser storage.');}
   };
   panel.querySelector('.create-profile').onclick=()=>switchTo(null);

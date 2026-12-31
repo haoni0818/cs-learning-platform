@@ -251,7 +251,7 @@ window.StudentLogin = (() => {
     launch.setAttribute('aria-label', 'Student account ' + ctx.code);
     launch.setAttribute('aria-controls', panel.id);
     launch.disabled = false;
-    launch.onclick = () => panel.showModal();
+    launch.onclick = () => { if (!panel.open) panel.showModal(); };
 
     const banner = document.createElement('div');
     banner.className = 'student-sync-warning';

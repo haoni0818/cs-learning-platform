@@ -64,7 +64,7 @@
     const buttons={},items={};
     function select(key){
       if(header.inert||$('navigator').inert||links.hidden||leaving)return;
-      if(key==='more'){sheet.showModal();sheet.scrollTop=0;return;}
+      if(key==='more'){if(!sheet.open)sheet.showModal();sheet.scrollTop=0;return;}
       sheet.close();
       if(key==='cards'){window.StudyPlan.navigate('flashcards');return;}
       if(key==='timed'){window.TimedPaper.open();return;}
