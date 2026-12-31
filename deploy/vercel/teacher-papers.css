@@ -30,6 +30,14 @@
 .paper-response{position:sticky;top:12px;padding:16px;border-radius:12px;background:#f2f8f4}
 .paper-response p{white-space:pre-wrap;tab-size:4;color:#183b32;line-height:1.6;margin:0}
 .paper-response:has(#paper-marking:not(:empty)) #paper-answer{max-height:35vh;overflow:auto}
+.paper-mark-workspace{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}
+.paper-reference-column{min-width:0;position:sticky;top:12px}
+.paper-reference-column .ps-guide{margin-top:0}
+.paper-reference-column .ps-pages{max-height:56dvh}
+.paper-original-reference{margin:10px 0 0;padding:0 12px;border:1px solid #d9e5dc;border-radius:12px}
+.paper-original-reference>summary{padding:12px 0;color:#096854;cursor:pointer;font-weight:650}
+.paper-original-reference #paper-image{padding-bottom:12px}
+.paper-mark-workspace .paper-response{position:static}
 #paper-marking:not(:empty){display:grid;gap:12px;border-top:1px solid #cddfd5;padding-top:14px;margin-top:16px}
 #paper-marking label{display:grid;gap:5px;min-width:0;flex:1 1 8.5rem;font-size:.88rem;font-weight:600}
 #paper-marking select,#paper-comment{min-width:0;width:100%;font:inherit;font-size:1rem;color:#183b32}
@@ -79,6 +87,8 @@
 @media(max-width:740px){
   .paper-tools,.paper-compare{grid-template-columns:minmax(0,1fr);gap:12px}
   .paper-response{position:static}
+  .paper-reference-column{position:static}
+  .paper-reference-column .ps-pages{max-height:38dvh}
 }
 @media(max-width:620px){
   #paper-insights>summary{display:grid;grid-template-columns:1fr 12px;column-gap:8px;font-size:.88rem;padding:12px}

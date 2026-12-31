@@ -262,7 +262,7 @@ function createPaperMarking({cloud,add,load,expired,changed,committed,versionsFo
       }
     };
   }
-  function open(host,code,v,pack,id,next){
+  function open(host,code,v,pack,id,next,referenceHost){
     host.replaceChildren();
     const sheet=sheetFor(code,v,pack,id);
     if(!sheet){
@@ -308,7 +308,7 @@ function createPaperMarking({cloud,add,load,expired,changed,committed,versionsFo
       update(s);select.focus({preventScroll:true});
     });
     remove.id='paper-remove-copies';
-    const reference=window.PaperScheme&&add(host,'div');
+    const reference=window.PaperScheme&&add(referenceHost||host,'div');
     if(reference)reference.className='ps-reference';
     let scheme;
     const bar=add(host,'div');bar.className='mark-row';
