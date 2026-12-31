@@ -250,12 +250,48 @@ window.StudyDesk=(()=>{
     }
     modes.onchange=draw;draw();
   }
+  function draftCopies(prefix){
+    const rows=[];
+    try{
+      for(let i=0;i<localStorage.length;i++){
+        const key=localStorage.key(i);
+        if(!key?.startsWith(prefix))continue;
+        const match=/^(\d{4}-w\d{1,2}):(10|[1-9])(?::[0-9a-f-]{36})?$/.exec(key.slice(prefix.length));
+        if(!match)continue;
+        const raw=localStorage.getItem(key);
+        try{
+          const data=JSON.parse(raw);
+          if(!Array.isArray(data?.answers)||!data.answers.length||data.answers.length>8||
+              data.answers.some(a=>typeof a!=='string'||a.length>4000))continue;
+          rows.push({key,raw,sheet:match[1],version:Number(match[2]),data});
+        }catch{}
+      }
+    }catch{}
+    return rows.sort((a,b)=>(Number(b.data.at)||0)-(Number(a.data.at)||0));
+  }
+  function removeDraft(row){
+    try{if(localStorage.getItem(row.key)===row.raw)localStorage.removeItem(row.key);}catch{}
+  }
   function recovery(key){
+    // Each editor writes a different key, including in a duplicated tab.
+    // Keeping the key in this closure lets it survive a failed network
+    // request while preventing another editor from acknowledging this copy.
+    const owner=window.crypto.randomUUID();
+    const slot=key+':'+owner;
     return {
-      read:()=>JSON.parse(localStorage.getItem(key)),
-      save:data=>localStorage.setItem(key,data),
-      clear:data=>{if(localStorage.getItem(key)===data)localStorage.removeItem(key);}
+      save(data){localStorage.setItem(slot,data);return {key:slot,raw:data};},
+      clear:removeDraft
     };
   }
-  return {notes,watch,cutoff,closed,paper,weekly,analyse,plain,code,recovery};
+  function mergeDraft(base,local,account){
+    const changed=[],conflicts=[];
+    const values=account.map((answer,i)=>{
+      if(local[i]===answer||base?.[i]===local[i])return answer;
+      if(base?.[i]===answer){changed.push(i);return local[i];}
+      conflicts.push(i);
+      return answer;
+    });
+    return {values,changed,conflicts};
+  }
+  return {notes,watch,cutoff,closed,paper,weekly,analyse,plain,code,recovery,draftCopies,removeDraft,mergeDraft};
 })();

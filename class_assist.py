@@ -73,7 +73,9 @@ def library_guides(path):
             raw = handle.read(1_000_001)
         if len(raw) > 1_000_000:
             raise AssistError("materials")
-        text = raw.decode("utf-8-sig")
+        # The pinned digest uses text-file line endings from the original
+        # reviewed loader. Preserve those semantics with the bounded read.
+        text = raw.decode("utf-8-sig").replace("\r\n", "\n").replace("\r", "\n")
         if sha256(text.encode()).hexdigest() == LIBRARY_DIGEST:
             sections = text.split("\n## ")
             general = next(p for p in sections[0].split("\n\n") if p.startswith("Award each point"))
