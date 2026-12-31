@@ -214,7 +214,7 @@ test('the lossless reader admits one bounded VP8L chunk with no extension or tra
   assert.throws(()=>parse(Buffer.alloc(310000)));
 });
 
-test('the marking scheme is read afresh from the exact item and version, never from a class list',async()=>{
+test('students reauthorise each scheme and teachers reuse only their current sign-in copy',async()=>{
   const {cloud,login,enqueue,calls}=fixture();
   const path=pack+'/schemes/10/items/'+first;
   const parts=[{part:'(a)',max:7,answer:'Example',criteria:''},{part:'(b)(iii)',max:2,answer:'',criteria:'Example'}];
@@ -234,6 +234,16 @@ test('the marking scheme is read afresh from the exact item and version, never f
     await assert.rejects(cloud.paperScheme('another',1));
     assert.equal(calls.length,0);
     enqueue(doc);
+    if(role==='teacher'){
+      const results=await Promise.all([cloud.paperScheme(first,10),cloud.paperScheme(first,'10')]);
+      assert.deepEqual(plain(results),[{parts,images},{parts,images}]);
+      assert.deepEqual(plain(await cloud.paperScheme(first,10)),{parts,images});
+      assert.deepEqual(calls.map(c=>[c.method,c.path]),[['GET',path]]);
+      await login('teacher');
+      enqueue({},403);
+      await assert.rejects(cloud.paperScheme(first,10),{status:403});
+      continue;
+    }
     assert.deepEqual(plain(await cloud.paperScheme(first,10)),{parts,images});
     enqueue({...doc,fields:{...fields,images:{arrayValue:{}}}});
     assert.deepEqual(plain(await cloud.paperScheme(first,'10')),{parts,images:[]});
@@ -646,35 +656,45 @@ test('teacher writes atomically verify the untouched record without a privileged
   const {cloud,login,roster,enqueue,calls}=fixture();
   await login('teacher');await roster();calls.length=0;
   const save=(rows,opts)=>cloud.savePaperMarks(profile,1,rows,opts);
-  const read={method:'POST',path:':batchGet',body:{documents:[draft,feedback]}};
   const write=(isDraft,pre)=>({update:{name:isDraft?draft:feedback,fields:marks(isDraft).fields},
     currentDocument:pre,updateTransforms:[{fieldPath:'received',setToServerValue:'REQUEST_TIME'}]});
   const commit=writes=>({method:'POST',path:':commit',body:{writes}});
-  enqueue([{missing:feedback},{missing:draft}]);
-  enqueue({writeResults:[{updateTime:stamp}]});
+  enqueue({writeResults:[{updateTime:stamp},{}]});
   assert.deepEqual(plain(await save(partial,{...options,publish:false})),{draft:{version:1,items:partial,stamp},feedback:null});
-  assert.deepEqual(calls.splice(0),[read,commit([write(true,{exists:false}),{verify:feedback,currentDocument:{exists:false}}])]);
-  enqueue([{found:marks(true)},{missing:feedback}]);
+  assert.deepEqual(calls.splice(0),[commit([write(true,{exists:false}),{verify:feedback,currentDocument:{exists:false}}])]);
   enqueue({writeResults:[{updateTime:later},{}]});
   assert.deepEqual(plain(await save(items,{...options,draftStamp:stamp})),{draft:null,feedback:{version:1,items,stamp:later}});
-  assert.deepEqual(calls.splice(0),[read,commit([write(false,{exists:false}),{delete:draft,currentDocument:{updateTime:stamp}}])]);
-  enqueue([{found:marks()},{missing:draft}]);
+  assert.deepEqual(calls.splice(0),[commit([write(false,{exists:false}),{delete:draft,currentDocument:{updateTime:stamp}}])]);
   enqueue({writeResults:[{updateTime:later}]});
   await save(items,{...options,feedbackStamp:stamp});
-  assert.deepEqual(calls,[read,commit([write(false,{updateTime:stamp}),{verify:draft,currentDocument:{exists:false}}])]);
+  assert.deepEqual(calls.splice(0),[commit([write(false,{updateTime:stamp}),{verify:draft,currentDocument:{exists:false}}])]);
+  const feedbackSnapshot={version:1,items,stamp:later};
+  enqueue({writeResults:[{updateTime:stamp},{}]});
+  assert.deepEqual(plain(await save(partial,{...options,publish:false,feedbackStamp:later,feedbackSnapshot})),
+    {draft:{version:1,items:partial,stamp},feedback:feedbackSnapshot});
+  assert.deepEqual(calls,[commit([write(true,{exists:false}),{verify:feedback,currentDocument:{updateTime:later}}])]);
 });
 
 test('stale drafts, stale feedback and aborted commits cannot overwrite another tab',async()=>{
   const {cloud,login,roster,enqueue,calls}=fixture();
   await login('teacher');await roster();calls.length=0;
   for(const change of [{draftStamp:later},{feedbackStamp:later},{draftStamp:null},{}]){
-    const abort=!Object.keys(change).length;
-    enqueue([{found:marks(true)},{found:marks()}]);
-    if(abort)enqueue({error:{status:'ABORTED'}},409);
+    enqueue({error:{status:'ABORTED'}},409);
     await assert.rejects(cloud.savePaperMarks(profile,1,items,{publish:true,draftStamp:stamp,feedbackStamp:stamp,...change}),
       e=>e.code==='conflict');
-    assert.deepEqual(calls.splice(0).map(c=>c.path),abort?[':batchGet',':commit']:[':batchGet']);
+    assert.deepEqual(calls.splice(0).map(c=>c.path),[':commit']);
   }
+});
+
+test('bulk return checks that a newer submission has not appeared in the same atomic request',async()=>{
+  const {cloud,login,roster,enqueue,calls}=fixture();
+  await login('teacher');await roster();calls.length=0;
+  enqueue({error:{status:'FAILED_PRECONDITION'}},400);
+  await assert.rejects(cloud.savePaperMarks(profile,1,items,{...options,latestOnly:true}),{code:'conflict'});
+  assert.equal(calls.length,1);
+  assert.equal(calls[0].path,':commit');
+  assert.deepEqual(calls[0].body.writes.at(-1),
+    {verify:root+key('handins',2),currentDocument:{exists:false}});
 });
 
 test('copied marks are bound to a specific earlier return for this learner',async()=>{
@@ -684,16 +704,14 @@ test('copied marks are bound to a specific earlier return for this learner',asyn
   for(const version of [0,2,3,'1'])await assert.rejects(save({version,stamp}),/earlier/);
   assert.equal(calls.length,0);
   const target=root+key('feedback',2),scratch=root+key('markDrafts',2);
-  const baseline=[{missing:target},{missing:scratch}];
-  enqueue([...baseline,{found:marks()}]);
+  enqueue({error:{status:'FAILED_PRECONDITION'}},400);
   await assert.rejects(save({version:1,stamp:later}),e=>e.code==='conflict');
-  assert.deepEqual(calls.map(c=>c.path),[':batchGet']);
-  assert.deepEqual(calls[0].body.documents,[scratch,target,feedback]);
+  assert.deepEqual(calls.map(c=>c.path),[':commit']);
+  assert.deepEqual(calls[0].body.writes[2].currentDocument,{updateTime:later});
   calls.length=0;
-  enqueue([{found:marks()},...baseline]);
-  enqueue({writeResults:[{updateTime:later}]});
+  enqueue({writeResults:[{updateTime:later},{},{}]});
   const fresh=await save({version:1,stamp});
   assert.equal(fresh.feedback.version,2);
-  assert.deepEqual(calls[1].body.writes.map(w=>w.update?.name||w.verify),[target,scratch,feedback]);
-  assert.deepEqual(calls[1].body.writes[2].currentDocument,{updateTime:stamp});
+  assert.deepEqual(calls[0].body.writes.map(w=>w.update?.name||w.verify),[target,scratch,feedback]);
+  assert.deepEqual(calls[0].body.writes[2].currentDocument,{updateTime:stamp});
 });

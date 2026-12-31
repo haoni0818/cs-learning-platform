@@ -80,7 +80,7 @@ async function mount(){
 }
 
 test('individual marking keeps the original scheme in its own column for the selected question',async()=>{
-  const {get,change,window}=await mount();
+  const {get,change,window,open,cloud}=await mount();
   const compare=get('paper-view').children.at(-1);
   assert.match(compare.className,/paper-mark-workspace/);
   assert.equal(compare.children[0].children[0],get('paper-scheme-reference'));
@@ -90,6 +90,46 @@ test('individual marking keeps the original scheme in its own column for the sel
   change('question',items[1].id);
   assert.equal(previous.active(),false);
   assert.equal(window.scheme.options.id,items[1].id);
+  let finishImages;
+  cloud.paperQuestions=()=>new Promise(resolve=>{finishImages=resolve;});
+  await open(1);
+  const early=window.scheme.options;
+  assert.equal(early.id,items[0].id);
+  assert.equal(early.active(),true);
+  assert.match(get('paper-image').textContent,/Loading original question/);
+  finishImages(pack);
+  await tick();
+  assert.equal(window.scheme.options,early);
+  assert.equal(early.active(),true);
+});
+
+test('batch return confirms only complete saved latest drafts and leaves failures retryable',async()=>{
+  const {data,get,window,cloud,calls,events,confirmations}=await mount();
+  const complete=Object.fromEntries(items.map(q=>[q.id,{mark:q.marks,comment:''}]));
+  for(const row of data.homework)row.versions.at(-1).draft={version:2,items:complete,stamp:iso(1)};
+  data.homework[0].versions[0].draft={version:1,items:complete,stamp:iso(1)};
+  await events.refresh();
+  const batch=get('paper-return-ready');
+  assert.equal(batch.textContent,'Return ready marks (2)');
+  await batch.onclick();
+  assert.equal(calls.length,0);
+  assert.match(confirmations.at(-1),/Return marks for 2 saved submissions/);
+  const save=cloud.savePaperMarks;
+  cloud.savePaperMarks=(...args)=>args[0]===roster[1]?Promise.reject(Object.assign(Error(),{code:'conflict'})):save(...args);
+  window.approve=true;
+  await batch.onclick();
+  assert.equal(calls.length,1);
+  assert.equal(calls[0].n,2);
+  assert.equal(calls[0].options.latestOnly,true);
+  assert.ok(data.homework[0].versions[0].draft);
+  assert.ok(data.homework[0].versions[1].feedback);
+  assert.ok(data.homework[1].versions[1].draft);
+  assert.match(get('paper-status').textContent,/Returned 1 of 2/);
+  cloud.savePaperMarks=save;
+  await batch.onclick();
+  assert.equal(calls.length,2);
+  assert.equal(calls[1].code,roster[1]);
+  assert.equal(batch.hidden,true);
 });
 
 test('question view keeps draft identities, flags exact disagreements and retries only failed saves',async()=>{

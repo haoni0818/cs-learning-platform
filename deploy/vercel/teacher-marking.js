@@ -151,7 +151,7 @@ function createPaperMarking({cloud,add,load,expired,changed,committed,versionsFo
     if(active?.sheet===s)active.draw();
     changed();
   }
-  async function save(s,publish){
+  async function save(s,publish,batch=false){
     const {score,count}=total(s);
     const k=key(s.code,s);
     const v=versionsFor(s.code)?.[s.version-1];
@@ -165,7 +165,7 @@ function createPaperMarking({cloud,add,load,expired,changed,committed,versionsFo
       if(outgoing[q.id].skill===undefined)outgoing[q.id]=withFocus(q,outgoing[q.id]);
     }
     const suggested=new Set(Object.values(outgoing).map(row=>row.skill).filter(known)).size;
-    if(publish && !window.confirm((s.base.feedback?'Replace the returned marks for ':'Return all 8 marks and comments to ')+
+    if(publish && !batch && !window.confirm((s.base.feedback?'Replace the returned marks for ':'Return all 8 marks and comments to ')+
         s.code+' · Version '+s.version+' · '+score+'/52?'+
         '\n'+s.questions.map((q,i)=>'Q'+(i+1)+' '+s.items[q.id].mark+'/'+q.marks).join(' · ')+
         (s.copied?'\nCopied from version '+s.copied.version+' for '+s.copied.ids.size+
@@ -176,6 +176,8 @@ function createPaperMarking({cloud,add,load,expired,changed,committed,versionsFo
     try{
       const result=await cloud.savePaperMarks(s.code,s.version,outgoing,{
         publish,draftStamp:stamp(s.base.draft),feedbackStamp:stamp(s.base.feedback),
+        ...(batch?{latestOnly:true}:{}),
+        ...(!publish&&s.base.feedback?{feedbackSnapshot:s.base.feedback}:{}),
         ...(s.copied?{previous:{version:s.copied.version,stamp:s.copied.stamp}}:{})
       });
       if(sheets.get(k)!==s)return;
@@ -192,6 +194,20 @@ function createPaperMarking({cloud,add,load,expired,changed,committed,versionsFo
     }
     update(s);
     return !s.error && !s.conflict;
+  }
+  function readyToReturn(code){
+    const v=versionsFor(code)?.at(-1);
+    if(!v?.draft||v.feedback||completion(code,v)?.count!==8||pending(code,v))return null;
+    const maxima=Object.entries(cloud.paperMaxima||{}).map(([id,marks])=>({id,marks}));
+    const sheet=sheetFor(code,v,maxima,maxima[0]?.id)?.s;
+    if(!sheet||sheet.copied||sheet.base.draft?.stamp!==v.draft.stamp||
+       differs(sheet,v.draft))return null;
+    return {code,version:v.version,stamp:v.draft.stamp,total:total(sheet).score,sheet};
+  }
+  async function returnReady(receipt){
+    const ready=readyToReturn(receipt.code);
+    if(!ready||ready.version!==receipt.version||ready.stamp!==receipt.stamp)return false;
+    return save(ready.sheet,true,true);
   }
   // Both views must operate on the same private draft, including pending
   // edits, assistant results and the provenance of copied marks.
@@ -478,5 +494,6 @@ function createPaperMarking({cloud,add,load,expired,changed,committed,versionsFo
       e.preventDefault();e.returnValue=true;
     }
   });
-  return {open,groupEntry,sync,detach,pending,unsaved,label,firstChange,completion,reset(){detach();sheets.clear();}};
+  return {open,groupEntry,sync,detach,pending,unsaved,label,firstChange,completion,readyToReturn,returnReady,
+    reset(){detach();sheets.clear();}};
 }
