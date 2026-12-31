@@ -39,6 +39,13 @@ def _valid_snapshot(data):
     # the disabled home view instead of expanding without limit.
     if sum(len(r['items']) for r in records if isinstance(r,dict) and isinstance(r.get('items'),list))>5000:
         return False
+    # topics/materials are rendered as-is; bound their encoded size too
+    # (deep nesting or a multi-MB string degrades to the disabled view).
+    try:
+        if len(json.dumps([data['topics'],data['materials']],ensure_ascii=False,allow_nan=False))>1000000:
+            return False
+    except (ValueError,TypeError,RecursionError):
+        return False
     return all(isinstance(r,dict) and isinstance(r.get('items'),list) and
                all(isinstance(x,dict) and isinstance(x.get('id'),str) for x in r['items'])
                for r in records)
@@ -85,7 +92,14 @@ async def profile(pool,who):
     if not raw or (isinstance(raw,str) and len(raw)>4000000):return None
     try:data=json.loads(raw) if isinstance(raw,str) else raw
     except (ValueError,TypeError,RecursionError):return None
-    return data if isinstance(data,dict) else None
+    if not isinstance(data,dict):return None
+    if not isinstance(raw,str):
+        # jsonb comes back as a dict; apply the same size bound as text.
+        try:
+            if len(json.dumps(data,ensure_ascii=False,allow_nan=False))>4000000:return None
+        except (ValueError,TypeError,RecursionError):
+            return None
+    return data
 
 
 async def progress(pool,who):

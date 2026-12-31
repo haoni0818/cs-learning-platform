@@ -147,9 +147,22 @@ class Practice:
                 if not row:
                     return None, None
                 try:
-                    return None, json.loads(row[1])
+                    cached = json.loads(row[1])
                 except (ValueError, TypeError, RecursionError):
-                    pass  # Corrupt cached feedback: treat as a miss.
+                    cached = None
+                # Corrupt cached feedback (unparseable or wrong shape,
+                # e.g. an old-version row) is a miss, never a result:
+                # hint must be text, mark a parts/score/max/advice dict.
+                def _num(v):
+                    return type(v) in (int, float) and v == v and abs(v) != float('inf')
+                valid = isinstance(cached, str) if kind == 'hint' else (
+                    isinstance(cached, dict) and isinstance(cached.get('parts'), list)
+                    and _num(cached.get('score')) and _num(cached.get('max'))
+                    and isinstance(cached.get('advice'), str))
+                if valid:
+                    return None, cached
+                if action == 'last':
+                    return None, None
             if db.execute('SELECT 1 FROM ledger WHERE owner=? AND until>?', (owner,now)).fetchone():
                 raise AssistError('busy')
             if db.execute('SELECT COUNT(*) FROM ledger WHERE until>?', (now,)).fetchone()[0] >= 5:

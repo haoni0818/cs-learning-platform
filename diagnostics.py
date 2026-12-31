@@ -175,7 +175,11 @@ async def _report(db, tenant, state):
         if key not in records:
             records[key] = dict(view=views[row["learner_id"]], points=[], provisional=row["provisional"])
             _question(history, row)["rows"].append(records[key])
-        records[key]["points"].append(point)
+        # An imported record repeating the same part/score must not
+        # inflate the point list; cap points per record as well.
+        points = records[key]["points"]
+        if point not in points and len(points) < 100:
+            points.append(point)
 
     for row in await db.fetch(TRACKING, tenant, ids):
         if not _safe_topic(row["topic"]):

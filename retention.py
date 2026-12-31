@@ -25,7 +25,7 @@ def schedule(events, now):
     def valid(e):
         return isinstance(e,dict) and type(e.get('created')) in (int,float) \
             and type(e.get('ratio')) in (int,float) \
-            and math.isfinite(e['created']) and e['ratio']!=math.inf \
+            and math.isfinite(e['created']) and math.isfinite(e['ratio']) and 0<=e['ratio']<=1 \
             and type(e.get('variant_id')) in (str,int)
     def order(e):
         aid=e.get('attempt_id')
@@ -63,7 +63,7 @@ def daily_progress(events,now,goal=2):
         # unhashable type/variant) are skipped, matching schedule, instead
         # of crashing or counting as a verified success.
         if isinstance(e,dict) and e.get('independent') \
-                and type(e.get('ratio')) in (int,float) and math.isfinite(e['ratio']) and e['ratio']>=.8 \
+                and type(e.get('ratio')) in (int,float) and math.isfinite(e['ratio']) and .8<=e['ratio']<=1 \
                 and type(e.get('created')) in (int,float) \
                 and math.isfinite(e['created']) and abs(e['created'])<253402300800 \
                 and type(e.get('type_id')) in (str,int) and type(e.get('variant_id')) in (str,int):

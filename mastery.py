@@ -90,7 +90,7 @@ def build_map(topics, types, questions, attempts):
     for a in sorted(usable,key=lambda a:(a['created'],str(a.get('id'))),reverse=True):
         q=question_by_id.get(a.get('question_id')) if isinstance(a.get('question_id'),str) else None
         if q is None or not isinstance(q.get('type_id'),str) or not isinstance(q.get('variant_id'),str):continue
-        if not isinstance(a.get('id'),(str,int)) or not num(a.get('score')) or not num(q.get('max_marks')) or q['max_marks']<=0:continue
+        if not isinstance(a.get('id'),(str,int)) or not num(a.get('score')) or not num(q.get('max_marks')) or q['max_marks']<=0 or not 0<=a['score']<=q['max_marks']:continue
         key=(q['type_id'],q['variant_id'])
         ratio=a['score']/q['max_marks']
         if not math.isfinite(ratio):continue

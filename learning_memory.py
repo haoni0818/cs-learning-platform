@@ -112,7 +112,7 @@ def plan(path,learner,*,connection=None,now=None,include_context=False):
             pending.add(k);continue
         # Corrupt rows (text/NaN score, marks or timestamp) degrade to no
         # evidence instead of crashing the whole plan for the learner.
-        if not (_finite(a['score']) and _finite(q['max_marks']) and q['max_marks']>0 and _finite(a['created'])):continue
+        if not (_finite(a['score']) and _finite(q['max_marks']) and q['max_marks']>0 and 0<=a['score']<=q['max_marks'] and _finite(a['created'])):continue
         ratio=a['score']/q['max_marks']
         if ratio!=ratio or ratio in (float('inf'),float('-inf')):continue
         e={'attempt_id':a['id'],'question_id':q['question_id'],'variant_id':q['variant_id'],'ratio':ratio,'created':a['created']}
