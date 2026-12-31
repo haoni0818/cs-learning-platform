@@ -98,9 +98,33 @@ window.WeeklyStudent=(()=>{
   function mount(app,back,initialKey,initialCheck,locate,{pythonProgress}={}){
     stop();
     const api=cloud.weekly(course());
+    const student=cloud.code;
     const panel=add(app,'section','wk wk-student');
     let page=0,busy=false,dirty=false,editor;
-    const active=token=>panel.isConnected&&token===page;
+    const active=token=>panel.isConnected&&token===page&&student===cloud.code;
+    const desk=window.StudyDesk;
+    const prefix=student?'cs-resume:'+student+':'+course()+':':null;
+    const copies=key=>prefix?(desk?.draftCopies(prefix)||[]).filter(row=>!key||row.sheet===key):[];
+    function showCopies(host,rows,restore){
+      if(!rows.length)return;
+      const list=add(host,'section','wk-box');
+      add(list,'h2','','Drafts saved on this device');
+      for(const row of rows){
+        const item=add(list,'details','wk-code-info');
+        const date=new Date(row.data.at);
+        const when=Number.isFinite(date.getTime())?' · '+date.toLocaleString():'';
+        add(item,'summary','','Week '+Number(row.sheet.split('-w')[1])+' · V'+row.version+when);
+        row.data.answers.forEach((a,i)=>{
+          add(item,'strong','','Q'+(i+1));
+          add(item,'pre','wk-answer',a||'No answer');
+        });
+        if(restore)action(item,'Compare and restore',()=>restore(row));
+        action(item,'Discard this device copy',()=>{
+          if(!window.confirm('Discard only this device copy?'))return;
+          desk.removeDraft(row);item.remove();
+        });
+      }
+    }
     guard=()=>!busy&&(!dirty||window.confirm('Leave without saving these changes? Saved drafts and submissions will stay in your account.'));
     function warn(event){if(dirty||busy){event.preventDefault();event.returnValue='';}}
     window.addEventListener('beforeunload',warn);
@@ -179,7 +203,10 @@ window.WeeklyStudent=(()=>{
           }
         }
       }catch{
-        if(active(token))note('Could not load weekly assignments. Week 1 is still available on Today.',true);
+        if(active(token)){
+          note('Could not load weekly assignments. Saved device copies are available below.',true);
+          showCopies(panel,copies(initialKey==='wrong-class'?null:initialKey));
+        }
       }
       if(active(token))action(panel,'Refresh weeks',list);
     }
@@ -330,7 +357,8 @@ window.WeeklyStudent=(()=>{
         if(active(token))draw(s,data);
       }catch{
         if(!active(token))return;
-        note('Could not verify your saved work. Reopen the week to check.',true);
+        note('Could not verify your saved work. Device copies remain available below.',true);
+        showCopies(panel,copies(W.key(s)));
         action(panel,'Retry',()=>load(s));
       }
     }
@@ -351,25 +379,28 @@ window.WeeklyStudent=(()=>{
         });
       }
     }
-    function draw(s,data,revise=false){
+    function draw(s,data,revise=false,restore=null){
       const {versions,draft}=data,latest=versions.at(-1),n=versions.length+1;
       const token=header(s),canEdit=!closed(s)&&n<=10;
-      const cache=cloud.code?window.StudyDesk?.recovery('cs-resume:'+cloud.code+':'+course()+':'+W.key(s)+':'+n):null;
-      let local=null;
-      try{if(cache)local=cache.read();}catch{}
-      if(!local||!W.answers(s,local.answers,true))local=null;
+      const cache=prefix?desk?.recovery(prefix+W.key(s)+':'+n):null;
+      const local=copies(W.key(s)).filter(row=>W.answers(s,row.data.answers,true));
+      const recover=row=>{
+        if(!active(token)||busy||!canEdit)return;
+        if(dirty&&!backupBeforeRestore())return;
+        draw(s,data,true,row);
+      };
       const timed=collects(s);
-      const editing=canEdit&&(!latest||draft||revise||local);
+      const editing=canEdit&&(!latest||draft||revise||local.some(row=>row.version===n));
+      // Closing over this callback lets the read-only receipt offer recovery
+      // without reading response fields from the editable view.
+      let backupBeforeRestore=()=>true;
       if(s.open&&closed(s)){
         add(panel,'p','wk-notice','Read only. Refresh to check your receipt if automatic submission is still in progress.');
         if(draft)action(panel,'Refresh receipt',()=>load(s));
       }
       if(!s.open)add(panel,'p','wk-notice','Collection is closed. Your previous work is still available.');
       if(!editing){
-        if(local&&JSON.stringify(local.answers)!==JSON.stringify(draft?.answers)){
-          const box=add(panel,'section','wk-box');add(box,'h2','','Local draft · Not submitted');
-          local.answers.forEach((a,i)=>add(box,'pre','wk-answer','Q'+(i+1)+'  '+a));
-        }
+        showCopies(panel,local,canEdit?recover:null);
         if(latest){
           add(panel,'p','wk-notice','Submitted to your teacher · '+W.receipt(s,latest));
           if(canEdit)action(panel,'Revise for V'+n,()=>draw(s,data,true));
@@ -394,26 +425,38 @@ window.WeeklyStudent=(()=>{
       if(latest)add(intro,'p','','V'+latest.version+(timed?' was submitted. You can resubmit your edits or wait for automatic submission at the deadline.':' is still submitted. Your edits stay private until you submit again.'));
       const source=draft?.answers||latest?.answers||s.questions.map(()=>'');
       let saved=[...source],stamp=draft?.stamp||null;
-      let timer,inFlight,blocked=false,cacheValue;
+      let timer,inFlight,blocked=false,cacheRow;
       let savedHelp=draft?.declarations||source.map(()=>'');
       const liveStatus=add(intro,'p','wk-sub');
       liveStatus.setAttribute('role','status');
-      const recovery=local&&(JSON.stringify(local.answers)!==JSON.stringify(source)||timed&&local.declarations&&JSON.stringify(local.declarations)!==JSON.stringify(savedHelp));
-      const restore=recovery&&confirm('Restore unsynced answers from this device? Cancel to keep your account copy and see the local answers below.');
-      if(recovery&&!restore){
-        const box=add(intro,'details');add(box,'summary','','Unsynced answers on this device');
-        local.answers.forEach((a,i)=>add(box,'pre','wk-answer','Q'+(i+1)+'  '+a));
-      }
+      const recovery=restore?desk.mergeDraft(restore.version===n?restore.data.base:null,restore.data.answers,source):null;
+      const validHelp=value=>Array.isArray(value)&&value.length===s.questions.length&&
+        value.every(v=>v===''||Object.hasOwn(W.uses,v));
+      const recoveredHelp=restore&&validHelp(restore.data.declarations)?
+        desk.mergeDraft(restore.version===n&&validHelp(restore.data.baseHelp)?restore.data.baseHelp:null,
+          restore.data.declarations,savedHelp):null;
+      const unresolved=new Set(recovery?.conflicts.map(i=>'answer'+i));
+      recoveredHelp?.conflicts.forEach(i=>unresolved.add('help'+i));
+      if(restore)add(intro,'p','wk-sub','Review the restored copy. Where both copies differ, choose which answer to keep.');
+      showCopies(intro,local.filter(row=>row.key!==restore?.key),recover);
       function backup(){
-        if(!cache)return;
+        if(!cache||!active(token))return false;
         try{
-          const next=JSON.stringify({answers:copy(),...(timed?{declarations:declaration()}:{})});
-          cache.save(next);cacheValue=next;
-        }catch{liveStatus.textContent='Local backup unavailable. Keep this tab open.';}
+          cacheRow=cache.save(JSON.stringify({answers:copy(),base:saved,declarations:declaration(),
+            baseHelp:savedHelp,at:Date.now()}));
+          return true;
+        }catch{liveStatus.textContent='Local backup unavailable. Keep this tab open.';return false;}
       }
-      function cleaned(){
+      backupBeforeRestore=backup;
+      // Flush only this document's acknowledged copy. A recovered source
+      // can be retired only after all conflicts are resolved and stored.
+      function cleaned(confirmed=false,submitted=false){
         if(!cache)return;
-        try{if(cacheValue)cache.clear(cacheValue);}catch{}
+        if(cacheRow&&(submitted||!declaration().some((v,i)=>!timed&&v!==savedHelp[i]))){
+          cache.clear(cacheRow);cacheRow=null;
+        }
+        if(restore&&confirmed&&!unresolved.size&&
+            (submitted||!declaration().some((v,i)=>!timed&&v!==savedHelp[i])))cache.clear(restore);
       }
       const inputs=[],choices=[],onEdit=[],controls=[],stats=P.collector(s.questions.length);
       let sharing=false,preview;
@@ -442,7 +485,7 @@ window.WeeklyStudent=(()=>{
           add(demo,'pre','wk-answer',task.starter);
           add(demo,'pre','wk-answer',task.example);
         }else if(coding)add(card,'p','wk-sub','Custom Python question. Run your code and check the printed output yourself.');
-        const answer=field(card,coding?'Your Python code':'Your answer','textarea',restore?local.answers[i]:source[i],4000);
+        const answer=field(card,coding?'Your Python code':'Your answer','textarea',recovery?.values[i]??source[i],4000);
         answer.spellcheck=false;answer.rows=5;
         if(!coding)window.StudyDesk?.weekly(card,answer,q);
         card.addEventListener?.('focusin',e=>{
@@ -456,8 +499,8 @@ window.WeeklyStudent=(()=>{
         answer.onfocus=()=>{if(!busy)stats.touch(i);};
         if(coding)onEdit[i]=editor.mount(card,answer,task,signal,{
           key:'weekly-'+W.key(s)+'-'+(i+1),
-          pristine:!latest&&!revise&&!draft&&!local&&!answer.value,
-          firstDraft:!latest&&!revise&&!!draft&&!local&&!!answer.value.trim()
+          pristine:!latest&&!revise&&!draft&&!local.length&&!answer.value,
+          firstDraft:!latest&&!revise&&!!draft&&!local.length&&!!answer.value.trim()
         });
         const review=add(card,'details','wk-code-info');
         add(review,'summary','','Review my answer · optional');
@@ -482,8 +525,33 @@ window.WeeklyStudent=(()=>{
         reflection('Can you explain one step?','ready',P.flow);
         add(review,'p','wk-sub','To show your teacher these choices, share the summary below when you submit.');
         const help=select(card,'AI use for this answer',{'':'Select one',...W.uses},'');
-        if(timed)help.value=(restore?local.declarations?.[i]:savedHelp[i])||'';
+        if(timed||recoveredHelp)help.value=(recoveredHelp?.values[i]??savedHelp[i])||'';
         choices.push(help);
+        function decide(kind,value,apply){
+          if(!unresolved.has(kind+i))return;
+          const choice=add(card,'section','wk-notice');
+          add(choice,'strong','',kind==='answer'?'This answer differs between the copies':'AI use differs between the copies');
+          add(choice,'p','wk-sub','Recovered device copy');
+          add(choice,'pre','wk-answer',kind==='answer'?(value||'No answer'):(W.uses[value]||'Not declared'));
+          const choose=use=>{
+            if(!active(token)||busy)return;
+            if(use)apply();
+            unresolved.delete(kind+i);
+            choice.remove();
+            if(unresolved.size)backup();
+            else if(!changed()){
+              cleaned(true);update();
+            }else schedule();
+          };
+          const use=action(choice,'Use recovered '+(kind==='answer'?'answer':'choice'),()=>choose(true));
+          const keep=action(choice,'Keep current '+(kind==='answer'?'answer':'choice'),()=>choose(false));
+          controls.push(use,keep);
+        }
+        decide('answer',restore?.data.answers[i],()=>{
+          answer.value=restore.data.answers[i];
+          answer.dispatchEvent(new Event('input',{bubbles:true}));
+        });
+        decide('help',restore?.data.declarations?.[i],()=>{help.value=restore.data.declarations[i];});
       });
       const consent=add(panel,'section','wk-plan');
       preview=add(consent,'details');
@@ -514,7 +582,7 @@ window.WeeklyStudent=(()=>{
         for(const el of [...inputs,...choices,...controls,save,submit,...panel.querySelectorAll?.('.sd-inline,.sd-board button')||[]])el.disabled=b;
       }
       function update(){
-        dirty=changed()||!timed&&declaration().some(Boolean);
+        dirty=changed()||!timed&&declaration().some((v,i)=>v!==savedHelp[i]);
         message(changed()?'Unsaved answer changes.':stamp?(timed?'Synced · Will submit at the deadline':'Answers saved privately. AI use choices are sent only on submission.'):
           'Choose how you used AI for each answer before submitting.');
       }
@@ -535,14 +603,18 @@ window.WeeklyStudent=(()=>{
       function schedule(){
         if(!window.StudyDesk)return;
         if(timer)clearTimeout(timer);backup();
-        if(!changed()&&!inFlight){cleaned();liveStatus.textContent='No unsaved changes';return;}
+        if(unresolved.size){
+          liveStatus.textContent='Choose which copy to keep for each highlighted question before syncing.';
+          return;
+        }
+        if(!changed()&&!inFlight){cleaned();liveStatus.textContent='Draft saved on this device.';return;}
         if(!blocked){
           liveStatus.textContent='Saving…';
           timer=setTimeout(auto,timed?Math.max(0,Math.min(450,window.StudyDesk.cutoff(s.due)-Date.now()-2500)):750);
         }
       }
       async function auto(){
-        if(busy||blocked||inFlight||!active(token)||!changed())return;
+        if(busy||blocked||inFlight||unresolved.size||!active(token)||!changed())return;
         if(closed(s))return lock();
         const snapshot=copy(),declared=declaration();
         if(!timed&&!snapshot.some(x=>x.trim())){
@@ -553,8 +625,8 @@ window.WeeklyStudent=(()=>{
         try{
           const stored=await inFlight;
           if(!active(token))return;
-          stamp=stored.stamp;saved=[...stored.answers];savedHelp=declared;
-          if(!changed())cleaned();
+          stamp=stored.stamp;saved=[...stored.answers];if(timed)savedHelp=declared;
+          if(!changed())cleaned(true);else backup();
           if(!busy){
             update();
             if(changed())schedule();
@@ -563,7 +635,7 @@ window.WeeklyStudent=(()=>{
         }catch(e){
           if(!active(token))return;
           blocked=e.code==='conflict'||e.status===403;
-          liveStatus.textContent='Sync unconfirmed. Keep this page open.';
+          liveStatus.textContent=cacheRow?'Sync unconfirmed. Your draft is saved on this device.':'Sync unconfirmed. Keep this page open.';
           message(W.report(e),true);
           if(blocked)await conflict();
         }finally{inFlight=null;if(closed(s))lock();}
@@ -575,14 +647,19 @@ window.WeeklyStudent=(()=>{
       if(restore)schedule();
       if(window.StudyDesk){
         const flush=()=>{if(document.hidden&&active(token)&&!closed(s))auto();};
+        const reconnect=()=>{if(active(token)&&!closed(s))auto();};
         document.addEventListener('visibilitychange',flush);
+        window.addEventListener('online',reconnect);
         const observer=new MutationObserver(()=>{
-          if(!active(token)){observer.disconnect();document.removeEventListener('visibilitychange',flush);}
+          if(!active(token)){
+            observer.disconnect();document.removeEventListener('visibilitychange',flush);
+            window.removeEventListener('online',reconnect);
+          }
         });
         observer.observe(app,{childList:true,subtree:true});
       }
       if(timed)window.StudyDesk.watch(liveStatus,window.StudyDesk.cutoff(s.due),lock);
-      for(const el of choices)el.onchange=()=>{update();if(timed)schedule();};
+      for(const el of choices)el.onchange=()=>{update();if(timed)schedule();else backup();};
       // Restore only after every input and its normal draft-saving handler exist.
       editor?.resume?.();
       update();
@@ -599,12 +676,19 @@ window.WeeklyStudent=(()=>{
           if(answers)answers.forEach((answer,i)=>{
             add(box,'strong','','Q'+(i+1));add(box,'pre','wk-answer',answer||'No answer');
           });
-          add(box,'p','wk-sub','Your edits are still above. Copy anything you need before reopening.');
+          add(box,'p','wk-sub','Your edits are still above and your device draft can be compared with the latest account copy.');
+          action(box,'Compare with latest copy',()=>{
+            if(!active(token)||busy||!backup())return;
+            draw(s,remote,true,{...cacheRow,version:n,data:JSON.parse(cacheRow.raw)});
+          });
         }catch{if(active(token))message('Could not load the account copy. Keep your edits and check your connection.',true);}
       }
       async function send(final){
         if(!active(token)||busy)return;
         if(closed(s))return lock();
+        if(unresolved.size){
+          message('Resolve the highlighted differences before saving or submitting.',true);return;
+        }
         if(blocked)return conflict();
         const answers=copy(),help=declaration();
         const blank=answers.findIndex(x=>!x.trim());
@@ -631,13 +715,14 @@ window.WeeklyStudent=(()=>{
           if(!stamp||changed()){
             const stored=await api.save(s,n,answers,stamp,timed?help:undefined);
             if(!active(token))return;
-            stamp=stored.stamp;saved=stored.answers;savedHelp=help;
+            stamp=stored.stamp;saved=stored.answers;if(timed)savedHelp=help;
           }
-          cleaned();liveStatus.textContent='Saved to your account · Not submitted';
+          cleaned(true);liveStatus.textContent='Answers saved to your account · Not submitted';
           if(!final){update();return;}
           if(closed(s))return lock();
           const result=await api.submit(s,n,answers,stamp,help,summary);
           if(!active(token))return;
+          cleaned(true,true);
           draw(s,{versions:[...versions,result],draft:null});
           panel.scrollIntoView({block:'start'});
         }catch(e){
