@@ -92,7 +92,8 @@ test('weekly and library suggestions fill only empty draft fields after explicit
     assert.equal(draft[questions[0].id].mark,null);
     assert.equal(select('ai-use').length,2);
     draft[questions[1].id].comment='Teacher correction';
-    await click('apply');
+    select('ai-use')[0].onclick();
+    select('ai-use')[1].onclick();
     assert.deepEqual(draft[questions[0].id],{mark:1,comment:valid.comment});
     assert.deepEqual(draft[questions[1].id],{mark:null,comment:'Teacher correction'});
     assert.equal(draft.q6.mark,0);assert.equal(draft.q7.comment,'Teacher comment');
@@ -139,7 +140,7 @@ test('group review skips ineligible work, matches reversed slots and applies ind
   ]}]);
   confirm();await click('submit');
   assert.deepEqual(actions.slice(2),[
-    ['grade',{ticket:'one2-1',confirmed:true}],['grade',{ticket:'one2-7',confirmed:true}]
+    ['grade',{ticket:'one2-1',confirmed:true,triage:true}],['grade',{ticket:'one2-7',confirmed:true,triage:true}]
   ]);
   assert.deepEqual(applied,[]);
   assert.equal(get('paper-ai-apply'),undefined);
@@ -230,11 +231,32 @@ test('only unmarked answers are screened, changed text requires a new check and 
   assert.deepEqual(actions[1],['preview',{rows:[{id:'one',answer:'edited'},{id:'two',answer:'example'}]}]);
   await click('submit');assert.equal(actions.length,2);
   confirm();await click('submit');
-  assert.deepEqual(actions.slice(2),[['grade',{ticket:'one2',confirmed:true}],['grade',{ticket:'two2',confirmed:true}]]);
+  assert.deepEqual(actions.slice(2),[['grade',{ticket:'one2',confirmed:true,triage:true}],['grade',{ticket:'two2',confirmed:true,triage:true}]]);
   assert.equal(applied.length,0);
   items.two.comment='Manual change';
-  await click('apply');await click('apply');
+  select('ai-use')[0].onclick();select('ai-use')[1].onclick();
   assert.deepEqual(applied,[['one',1,'Show the steps.']]);
+});
+test('a verified fixed answer goes to the draft while an unverified answer needs a teacher mark',async()=>{
+  const manual={mark:null,comment:'',points:[
+    {part:'a',awarded:1,max:1,feedback:'Exact match.'},{part:'b',awarded:null,max:1,feedback:''}
+  ],review:{a:{status:'verified',choices:[1]},b:{status:'needs_review',choices:[0,1]}}};
+  const fixed={...valid,review:{a:{status:'verified',choices:[1]},b:{status:'verified',choices:[0]}}};
+  const f=fixture({preview:rows=>rows.map(r=>({...r,fixed:r.id==='one'})),
+    grade:async({ticket})=>ticket.startsWith('one')?fixed:manual});
+  await f.click('all');
+  f.confirm();await f.click('submit');
+  assert.deepEqual(f.applied,[['one',1,'Show the steps.']]);
+  assert.equal(f.select('ai-card')[0].hidden,true);
+  assert.equal(f.select('ai-use')[1].hidden,true);
+  const form=f.select('ai-card')[1].children.find(n=>n.tag==='details'&&
+    n.children[0].textContent==='Choose a mark or write feedback');
+  const fields=f.nodes(form);
+  const picks=fields.filter(n=>n.tag==='select');
+  picks[1].value='1';picks[1].onchange();
+  fields.find(n=>n.tag==='textarea').value='The explanation earns the second point.';
+  f.select('ai-manual-save')[0].onclick();
+  assert.deepEqual(f.applied.at(-1),['two',2,'The explanation earns the second point.']);
 });
 test('mismatched evidence cannot be applied',async()=>{
   const {click,confirm,select,applied}=fixture({grade:async()=>({...valid,mark:2})});

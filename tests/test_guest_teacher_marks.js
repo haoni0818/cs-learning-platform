@@ -53,6 +53,7 @@ async function mount(){
   const window={ClassCloud:cloud,confirm:msg=>{confirmations.push(msg);return window.approve;},
     matchMedia:()=>({matches:true}),
     PaperAssist:{mount(host,context){window.assist=context;},mountGroup(host,group){window.group=group;}},
+    PaperScheme:{mount(host,options){window.scheme={host,options};return {update(){}};}},
     addEventListener:(key,fn)=>events[key]=fn};
   const context=vm.createContext({Reader:{time:x=>x},window,document:{getElementById:get,createElement}});
   vm.runInContext(source.slice(0,-1).join('\n'),context);
@@ -77,6 +78,19 @@ async function mount(){
   const entry=(q=0,i=0)=>marking.groupEntry(roster[i],versionsFor(roster[i]).at(-1),items,items[q].id);
   return {cloud,get,open,change,click,events,data,calls,window,warned,confirmations,marking,versionsFor,entry};
 }
+
+test('individual marking keeps the original scheme in its own column for the selected question',async()=>{
+  const {get,change,window}=await mount();
+  const compare=get('paper-view').children.at(-1);
+  assert.match(compare.className,/paper-mark-workspace/);
+  assert.equal(compare.children[0].children[0],get('paper-scheme-reference'));
+  assert.equal(compare.children[1].children[1],get('paper-answer'));
+  assert.equal(window.scheme.host,get('paper-scheme-reference').firstChild);
+  const previous=window.scheme.options;
+  change('question',items[1].id);
+  assert.equal(previous.active(),false);
+  assert.equal(window.scheme.options.id,items[1].id);
+});
 
 test('question view keeps draft identities, flags exact disagreements and retries only failed saves',async()=>{
   const {get,click,cloud,window,calls,change,events,entry}=await mount();
