@@ -17,7 +17,7 @@ const returned=()=>({version:1,stamp:'2026-12-15T12:00:00.123456Z',items:{
   [ids[0]]:{mark:4,comment:''},[ids[1]]:{mark:2,comment:'<img> Check your units.'},
 }});
 
-async function mount(data,options={},store=new Map(),adapter){
+async function mount(data,options={},store=new Map(),adapter,tab){
   const events={};
   const localStorage={get length(){return store.size;},key:i=>[...store.keys()][i],
     getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
@@ -29,7 +29,7 @@ async function mount(data,options={},store=new Map(),adapter){
     constructor(tag,cls='',text=''){this.tag=tag;this.classes=cls.split(' ');this.textContent=text;}
     focus(){} setAttribute(){} scrollIntoView(){} getBoundingClientRect(){return {top:0};}
     click(){if(this.tag==='a')downloads.push({name:this.download,file:this.href});}
-    remove(){}
+    remove(){} before(){}
     replaceChildren(){this.children=[];}
     querySelectorAll(s){
       return this.children.flatMap(n=>[...(s===n.tag||n.classes.includes(s.slice(1))&&s.startsWith('.')?[n]:[]),...n.querySelectorAll(s)]);
@@ -42,14 +42,72 @@ async function mount(data,options={},store=new Map(),adapter){
   const createImageBitmap=async()=>({width:1,height:1,close(){}});
   vm.runInNewContext(focusSource,{window});
   vm.runInNewContext(receiptSource,{window});
+  if(tab){
+    Object.assign(window,tab);
+    vm.runInNewContext(readFileSync(path.join(__dirname,'../deploy/vercel/paper-parts.js'),'utf8'),{window,TextEncoder});
+  }
   vm.runInNewContext(source,{window,localStorage,Blob,atob,btoa,createImageBitmap,
-    document:{body:new Element('body')},URL:{createObjectURL:file=>file,revokeObjectURL(){}},setTimeout(){},
+    document:{body:new Element('body')},URL:{createObjectURL:file=>file,revokeObjectURL(){}},setTimeout(){},clearTimeout(){},
     ResizeObserver:Observer,MutationObserver:Observer,devicePixelRatio:1});
   const cloud={load:async()=>structuredClone(data),submit:async row=>{data.versions.push(row);}};
   window.PaperPack.render(host,{add,button,cloud,profile:'CS-AAAAAAAA',storageKey:'test',...options});
   await tick();
   return {get:s=>host.querySelector(s),click:s=>host.querySelector(s).onclick(),events,store,window,localStorage,downloads};
 }
+
+for(const base of [0,1])test('Week 1 can compare a reset with the loaded private copy without syncing, version '+base,async()=>{
+  const answers={[ids[0]]:'earlier private answer',[ids[1]]:base?'second v1':''};
+  const data={pack,versions:base?[version(1)]:[],accountDraft:{base,current:ids[0],answers,stamp:'2026-12-21T12:01:00Z'}};
+  const store=new Map(),calls=[];
+  const cloud={load:async()=>{calls.push('read');return structuredClone(data);},
+    saveDraft(){calls.push('save');},removeDraft(){calls.push('remove');},submit(){calls.push('submit');}};
+  let comparison;
+  const tab={PaperCompare:{render:(_,params)=>{comparison=params;}}};
+  const ui=await mount(data,{cloud},store,null,tab);
+  assert.equal(ui.get('.pp-compare-account').hidden,true);
+  const area=ui.get('.pp-answer'),baseline=base?'first':'';
+  assert.equal(area.value,answers[ids[0]]);
+  area.value=baseline;area.oninput();
+  const saved=new Map(store);
+  assert.equal(ui.get('.pp-transfer').hidden,false);
+  assert.equal(ui.get('.pp-compare-account').hidden,false);
+  ui.click('.pp-compare-account');
+  assert.equal(comparison.reset,true);
+  assert.equal(comparison.local.answers[ids[0]],baseline);
+  assert.equal(comparison.remote.answers[ids[0]],answers[ids[0]]);
+  ui.click('.pp-cancel-compare');
+  assert.equal(ui.get('.pp-answer').value,baseline);
+  assert.deepEqual(store,saved);
+  const reopened=await mount(data,{cloud},store,null,tab);
+  if(base)assert.equal(reopened.get('.pp-heading').textContent,'Submitted · Version 1');
+  reopened.click('.pp-compare-account');
+  assert.deepEqual(store,saved);
+  comparison.onApply(comparison.remote);
+  assert.equal(reopened.get('.pp-answer').value,answers[ids[0]]);
+  assert.equal(reopened.get('.pp-compare-account').hidden,true);
+  assert.deepEqual(calls,['read','read']);
+  assert.deepEqual(data.versions,base?[version(1)]:[]);
+});
+
+test('a timed paper still removes the reset draft from deadline submission',async()=>{
+  const stamp='2026-12-21T12:01:00Z',answers={[ids[0]]:'earlier private answer',[ids[1]]:''};
+  const calls=[],data={pack,versions:[],accountDraft:{base:0,current:ids[0],answers,stamp}};
+  const cloud={load:async()=>structuredClone(data),saveDraft(){calls.push('save');},
+    removeDraft:s=>calls.push(s),submit(){calls.push('submit');}};
+  const tab={PaperCompare:{render(){}},StudyDesk:{closed:()=>false,notes(){},watch(){},paper(){},cutoff:()=>Date.now()+60000}};
+  const ui=await mount(data,{cloud,due:'2099-01-01'},new Map(),null,tab);
+  const area=ui.get('.pp-answer');
+  area.value='';area.oninput();
+  assert.equal(ui.get('.pp-compare-account'),undefined);
+  const beforeSync=new Map(ui.store);
+  assert.equal(ui.window.PaperPack.prepareLeave(),false);
+  await tick();
+  assert.deepEqual(calls,[stamp]);
+  assert.equal(ui.get('.pp-transfer').hidden,true);
+  // If removal never reached the server, reopening must show the queued draft.
+  const interrupted=await mount(data,{cloud,due:'2099-01-01'},beforeSync,null,tab);
+  assert.equal(interrupted.get('.pp-answer').value,answers[ids[0]]);
+});
 
 async function interrupted(checkReceipt,error='timeout'){
   const sent=[],data={pack,versions:[]};
@@ -248,6 +306,88 @@ test('returned work opens at the first missed mark and a revision keeps the orig
   assert.equal(get('.pp-revise-question'),undefined);
   events.pagehide();
   assert.equal(get('.pp-teacher-note'),undefined);
+});
+
+function homeworkTab(){
+  const history={state:{homeworkChapter:2,fromMistakes:false},
+    replaceState(entry){this.state=structuredClone(entry);}};
+  const crypto={subtle:{digest:async(_,bytes)=>require('node:crypto').createHash('sha256').update(bytes).digest()}};
+  return {history,crypto,location:{hash:'#homework'}};
+}
+
+test('reload remembers the exact first-draft question without changing another saved answer',async()=>{
+  const tab=homeworkTab(),data={pack,versions:[]},store=new Map();
+  const first=await mount(data,{},store,null,tab);
+  const field=first.get('.pp-answer');
+  field.value='private Q1';field.oninput();
+  const before=new Map(store);
+  const second=await mount(data,{initialQuestion:ids[1]},store,null,tab);
+  assert.match(second.get('.pp-heading').textContent,/Question 2 of 2/);
+  const reload=await mount(data,{},store,null,tab);
+  assert.match(reload.get('.pp-heading').textContent,/Question 2 of 2/);
+  assert.equal(reload.get('.pp-answer').value,'');
+  assert.deepEqual(store,before);
+  assert.equal(tab.history.state.homeworkChapter,2);
+  assert.doesNotMatch(JSON.stringify(tab.history.state),/private|9618_|CS-|Week 1/);
+  const unrelated=await mount(data,{profile:'CS-TESTUSER'},store,null,tab);
+  assert.match(unrelated.get('.pp-heading').textContent,/Question 1 of 2/);
+});
+
+test('returned revisions survive a reload but opening Versions and submitting both stop editing',async()=>{
+  const tab=homeworkTab(),data={pack,versions:[version(1)],feedback:[returned()]},store=new Map();
+  const open=options=>mount(data,options,store,null,tab);
+  const one=await open({initialQuestion:ids[1]});
+  assert.equal(one.get('.pp-question-select').value,'1');
+  const feedback=await open();
+  assert.equal(feedback.get('.pp-submitted-answer').textContent,'second v1');
+  feedback.click('.pp-revise-question');
+  const field=feedback.get('.pp-answer');
+  field.value='private revision';field.oninput();
+  const editing=structuredClone(tab.history.state);
+  assert.doesNotMatch(JSON.stringify(editing),/private|9618_|CS-|Check your units/);
+  const reload=await open();
+  assert.equal(reload.get('.pp-answer').value,'private revision');
+  assert.equal(reload.get('.pp-previous-answer').querySelector('pre').textContent,'second v1');
+  assert.equal(data.versions.length,1);
+  reload.get('.pp-actions').querySelector('button').onclick();
+  reload.get('.pp-feedback-nav').querySelector('button').onclick();
+  const versions=await open();
+  assert.ok(versions.get('.pp-history'));
+  assert.equal(versions.get('.pp-answer'),undefined);
+  tab.history.state=editing;
+  const active=await open();
+  active.click('.primary');
+  await active.click('.primary');
+  assert.equal(data.versions[1].answers[ids[1]],'private revision');
+  tab.history.state=editing;
+  const submitted=await open();
+  assert.match(submitted.get('.pp-heading').textContent,/Submitted · Version 2/);
+  assert.equal(submitted.get('.pp-answer'),undefined);
+});
+
+test('explicit navigation, changed papers, conflicting drafts and blocked history take precedence',async()=>{
+  const tab=homeworkTab(),data={pack,versions:[version(1)],feedback:[returned()]},store=new Map();
+  const one=await mount(data,{initialQuestion:ids[1]},store,null,tab);
+  one.click('.pp-revise-question');
+  const editing=structuredClone(tab.history.state);
+  const field=one.get('.pp-answer');
+  field.value='device edit';field.oninput();
+  const remote={base:1,current:ids[0],answers:{[ids[0]]:'elsewhere',[ids[1]]:'second v1'},stamp:'2026-12-16T00:00:00Z'};
+  const conflict=await mount({...data,accountDraft:remote},{},store,null,{...tab,PaperCompare:{render(){}}});
+  assert.equal(conflict.get('.pp-heading').textContent,'Compare drafts');
+  assert.equal(conflict.get('.pp-answer'),undefined);
+  const other=await mount(data,{initialQuestion:ids[0]},store,null,tab);
+  assert.equal(other.get('.pp-question-select').value,'0');
+  tab.history.state=editing;
+  const rearranged=await mount({...data,pack:{...pack,items:[...pack.items].reverse()}},{},store,null,tab);
+  assert.ok(rearranged.get('.pp-history'));
+  tab.history.state=editing;
+  const malformed=await mount(data,{initialQuestion:'9618_w24_13_q5'},store,null,tab);
+  assert.ok(malformed.get('.pp-history'));
+  tab.history.replaceState=()=>{throw Error('blocked');};
+  const blocked=await mount(data,{initialQuestion:ids[1]},store,null,tab);
+  blocked.click('.pp-revise-question');
+  assert.equal(blocked.get('.pp-answer').value,'device edit');
 });
 
 test('revision handoff resumes the next gap privately and finishing a draft does not send it',async()=>{
