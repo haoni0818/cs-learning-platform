@@ -133,6 +133,7 @@ PAGE = """<!doctype html>
       <h2 id="paper-heading">G11 · Week 1 · Original papers</h2>
       <strong id="paper-count" class="badge"></strong>
       <button type="button" id="paper-preview" aria-controls="paper-review" aria-pressed="false">Preview questions</button>
+      <button type="button" id="paper-return-ready" hidden>Return ready marks</button>
     </div>
     <p id="paper-status" role="status"></p>
     <p id="paper-waiting"></p>

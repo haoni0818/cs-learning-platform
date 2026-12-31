@@ -875,7 +875,10 @@ window.ClassCloud=(()=>{
     let result;
     try{result=await request(rest+path,method,body,bearer,keepalive);}
     catch(error){
-      if(error.status===401||error.status===403)paperImages.delete(a);
+      if(error.status===401||error.status===403){
+        paperImages.delete(a);
+        paperSchemes.delete(a);
+      }
       // A 401 is a definite rejection. Never replay uncertain writes or
       // treat a normal Rules denial (e.g. a stale draft) as a bad token.
       if(error.status===401&&!rejected&&a===account&&a.refresh)
@@ -1426,13 +1429,33 @@ window.ClassCloud=(()=>{
     }
     throw invalid();
   }
-  // Always re-authorise the exact item online. A teacher's working copy
-  // and a grade from another submission are never an unlock signal.
+  const paperSchemes=new WeakMap();
+  // Students always re-authorise the exact returned item online.
+  // A teacher can reuse a recently checked reference in the same sign-in.
   async function paperScheme(questionId,version){
     const a=classMember(),invalid=()=>Error('Invalid marking scheme.');
     if((a.role==='student'&&a.course!=='g11')||!paperIds.includes(questionId)||
       (typeof version!=='string'&&!Number.isInteger(version))||!/^([1-9]|10)$/.test(version))throw invalid();
     const path=paperPath+'/schemes/'+version+'/items/'+questionId;
+    if(a.role!=='teacher')return readScheme(a,path,questionId);
+    const cache=paperSchemes.get(a)||new Map();
+    paperSchemes.set(a,cache);
+    let entry=cache.get(path);
+    if(!entry||Date.now()>=entry.expires){
+      entry={expires:Infinity,value:readScheme(a,path,questionId)};
+      cache.set(path,entry);
+      if(cache.size>12)cache.delete(cache.keys().next().value);
+      const pending=entry;
+      pending.value.then(()=>{pending.expires=Date.now()+120000;},()=>{
+        if(cache.get(path)===pending)cache.delete(path);
+      });
+    }
+    const result=await entry.value;
+    if(account!==a)throw Error('Signed out');
+    return result;
+  }
+  async function readScheme(a,path,questionId){
+    const invalid=()=>Error('Invalid marking scheme.');
     const doc=await classRequest(a,path,'GET'),f=doc.fields;
     const raw=f?.parts?.stringValue,list=f?.images?.arrayValue;
     if(doc.name!==documents+path||f?.id?.stringValue!==questionId||Object.keys(f).length!==3||
@@ -1799,7 +1822,7 @@ window.ClassCloud=(()=>{
     paperRoster.set(a,new Map([...roster].map(([uid,profile])=>[profile,uid])));
     return {roster:[...roster.values()].sort(),homework};
   }
-  async function savePaperMarks(profile,version,items,{publish,draftStamp,feedbackStamp,previous=null}){
+  async function savePaperMarks(profile,version,items,{publish,draftStamp,feedbackStamp,feedbackSnapshot,previous=null,latestOnly=false}){
     const a=classMember('teacher'),uid=paperRoster.get(a)?.get(profile);
     if(!uid||!Number.isInteger(version)||version<1||version>10||typeof publish!=='boolean')
       throw Error('Select a submitted version.');
@@ -1807,6 +1830,10 @@ window.ClassCloud=(()=>{
        typeof previous.stamp!=='string'||!Number.isFinite(Date.parse(previous.stamp))))
       throw Error('Select an earlier marked version.');
     checkMarkItems(items,!publish);
+    for(const stamp of [draftStamp,feedbackStamp]){
+      if(stamp!==null&&(typeof stamp!=='string'||!Number.isFinite(Date.parse(stamp))))
+        throw Error('Reload to verify the marking version.');
+    }
     const fields={uid:str(uid),version:num(version),items:{mapValue:{fields:Object.fromEntries(paperIds.map(k=>{
       const {mark,comment,skill}=items[k];
       return [k,{mapValue:{fields:{mark:mark===null?{nullValue:null}:num(mark),comment:str(comment),
@@ -1815,36 +1842,36 @@ window.ClassCloud=(()=>{
     const name=(kind,v=version)=>documents+paperPath+'/'+kind+'/'+uid+'_'+v;
     const draft=name('markDrafts'),feedback=name('feedback');
     const source=previous&&name('feedback',previous.version);
-    // Use the Web SDK's optimistic pattern. A teacher ID token can read
-    // snapshots and commit preconditions, but cannot begin a server lock.
     const conflict=()=>Object.assign(Error('The marking has changed. Reload to compare.'),{code:'conflict'});
     try{
-      const rows=await classRequest(a,':batchGet','POST',{
-        documents:source?[draft,feedback,source]:[draft,feedback]
-      });
-      const records=new Map(rows.map(row=>[row.found?.name||row.missing,row.found]));
-      if(!records.has(draft)||!records.has(feedback))throw Error('Cannot verify marks.');
-      // Carrying a mark is a teacher choice. Check the version it came
-      // from in the same transaction so a correction cannot race this save.
-      if(source&&records.get(source)?.updateTime!==previous.stamp)throw conflict();
-      const current=paperMarks(records.get(feedback),uid,version);
-      if((records.get(draft)?.updateTime??null)!==draftStamp||(current?.stamp??null)!==feedbackStamp)
-        throw conflict();
+      let current=null;
+      if(!publish&&feedbackStamp!==null){
+        if(feedbackSnapshot?.version===version&&feedbackSnapshot.stamp===feedbackStamp){
+          checkMarkItems(feedbackSnapshot.items,false);
+          current=feedbackSnapshot;
+        }else{
+          const doc=await classRequest(a,feedback.slice(documents.length),'GET');
+          current=paperMarks(doc,uid,version);
+          if(current?.stamp!==feedbackStamp)throw conflict();
+        }
+      }
       const stamp=publish?feedbackStamp:draftStamp;
       const target=publish?feedback:draft;
       const writes=[{update:{name:target,fields},currentDocument:stamp?{updateTime:stamp}:{exists:false},
         updateTransforms:transform}];
       if(publish&&draftStamp)writes.push({delete:draft,currentDocument:{updateTime:draftStamp}});
-      // Bind every read, including absence, to this single atomic commit.
-      // The update and optional delete already guard their own documents.
+      // The commit checks the exact versions or absence from the review.
+      // Another tab's changes reject every write without an extra read.
       else if(publish)writes.push({verify:draft,currentDocument:{exists:false}});
       else writes.push({verify:feedback,currentDocument:feedbackStamp?{updateTime:feedbackStamp}:{exists:false}});
       if(source)writes.push({verify:source,currentDocument:{updateTime:previous.stamp}});
+      if(publish&&latestOnly&&version<10)
+        writes.push({verify:name('handins',version+1),currentDocument:{exists:false}});
       const result=await classRequest(a,':commit','POST',{writes});
       const saved=paperMarks({name:target,fields,updateTime:result.writeResults[0].updateTime},uid,version,!publish);
       return publish?{draft:null,feedback:saved}:{draft:saved,feedback:current};
     }catch(e){
-      if(e.status===409||['ABORTED','FAILED_PRECONDITION','ALREADY_EXISTS'].includes(e.reason))throw conflict();
+      if(e.status===404||e.status===409||['ABORTED','FAILED_PRECONDITION','ALREADY_EXISTS'].includes(e.reason))throw conflict();
       throw e;
     }
   }
