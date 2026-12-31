@@ -18,7 +18,7 @@ def overview(path, roster=DEMO_ROSTER):
         raise ValueError('An explicit unique roster is required')
     try:roster=list(roster)
     except TypeError:raise ValueError('An explicit unique roster is required') from None
-    if not roster or len(set(roster))!=len(roster) or any(not isinstance(x,str) or not x for x in roster):
+    if not roster or any(not isinstance(x,str) or not x for x in roster) or len(set(roster))!=len(roster):
         raise ValueError('An explicit unique roster is required')
     # One read transaction: teacher review and class cells represent the same snapshot.
     with db(path) as c:

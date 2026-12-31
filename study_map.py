@@ -5,7 +5,7 @@ A single whole question can be linked to multiple topics,
 so counts of questions are based on unique families, never sums of topic rows.
 """
 from collections import defaultdict
-from datetime import timedelta
+from datetime import date, datetime, timedelta
 
 import learning_links
 from learning_progress import PASS_PERCENT
@@ -43,7 +43,13 @@ RELATED = {
 }
 
 def family(qid):
-    return learning_links.FAMILY.get(qid, qid)
+    if isinstance(qid, str):
+        return learning_links.FAMILY.get(qid, qid)
+    try:
+        hash(qid)
+    except TypeError:
+        return None
+    return qid
 
 
 def schedule(events, today):
@@ -53,16 +59,36 @@ def schedule(events, today):
     date restarts the cadence. Early passes do not push back a scheduled date.
     Events are (day, timestamp, UUID, passed, any_miss, question_id).
     """
+    if isinstance(today, datetime):
+        today = today.date()
+    if not isinstance(today, date):
+        return None
     by_day = {}
     missed = set()
+    if isinstance(events, (str, bytes, dict)):
+        return None
+    try:
+        events = list(events)
+    except TypeError:
+        return None
     for event in events:
-        day = event[0]
-        if day > today:
+        if not isinstance(event, (list, tuple)) or len(event) < 6:
             continue
+        day = event[0].date() if isinstance(event[0], datetime) else event[0]
+        if not isinstance(day, date) or day > today:
+            continue
+        event = (day, *event[1:])
         if event[4]:
             missed.add(day)
-        if day not in by_day or event[1:3] > by_day[day][1:3]:
+        if day not in by_day:
             by_day[day] = event
+        else:
+            try:
+                later = event[1:3] > by_day[day][1:3]
+            except TypeError:
+                later = False
+            if later:
+                by_day[day] = event
     due = anchor = origin = None
     step = -1
     for day, event in sorted(by_day.items()):
@@ -72,7 +98,10 @@ def schedule(events, today):
         if event[3] and (due is None or day >= due):
             step = min(step + 1, len(INTERVALS) - 1)
             anchor, origin = day, event[5]
-            due = day + timedelta(days=INTERVALS[step])
+            try:
+                due = day + timedelta(days=INTERVALS[step])
+            except OverflowError:
+                due = date.max
     if due is None:
         return None
     return dict(due_on=due,anchor_on=anchor,prior_question_id=origin,interval=INTERVALS[step])
@@ -89,7 +118,15 @@ class Plan:
         for qid in attempts:
             if qid in bank:
                 self._seen[family(qid)].append(qid)
-        tracked = {row["topic"].strip():row["status"] for row in tracking}
+        tracked = {}
+        if isinstance(tracking, (list, tuple)):
+            for row in tracking:
+                try:
+                    topic, status = row["topic"], row["status"]
+                except (TypeError, KeyError, IndexError):
+                    continue
+                if isinstance(topic, str):
+                    tracked[topic.strip()] = status
         for topic, catalog in learning_links.LINKS.items():
             chapter = learning_links.CHAPTERS.get(topic)
             if not chapter:

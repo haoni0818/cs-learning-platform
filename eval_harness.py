@@ -21,7 +21,11 @@ RUBRIC=('accuracy','clarity','teaching_strategy','policy_compliance')
 SYNTHETIC_API_CASES_SHA256='d14081c928965f3603fc441a5965cec2d9313f2e5061504626901e00dce8c76d'
 
 def digest(value):
-    return hashlib.sha256(json.dumps(value,ensure_ascii=False,sort_keys=True,separators=(',',':'),allow_nan=False).encode()).hexdigest()
+    try:
+        raw=json.dumps(value,ensure_ascii=False,sort_keys=True,separators=(',',':'),allow_nan=False)
+    except RecursionError:
+        raise ValueError('Value is nested too deeply to fingerprint') from None
+    return hashlib.sha256(raw.encode()).hexdigest()
 
 def write(path,obj):
     # Exclusive creation: never replace historical evaluation evidence.
@@ -104,9 +108,13 @@ def percentile(values,p):
     return rows[max(0,math.ceil(p*len(rows))-1)]
 
 def summarize_tutor(rows):
-    checked=[r for r in rows if r['check_required']]
-    good=[r['elapsed_ms'] for r in rows if r['status']=='responded']
-    return {'n':len(rows),'errors':sum(r['status']!='responded' for r in rows),'literal_checks_passed':sum(r['literal_check'] is True for r in checked),'literal_checks_total':len(checked),'human_review_required':len(rows),'response_latency_ms':{'p50':statistics.median(good) if good else None,'p95':percentile(good,.95)},'verified_provider_cost_usd':None}
+    if not isinstance(rows,(list,tuple)):raise ValueError('Tutor rows must be a list')
+    rows=[r for r in rows if isinstance(r,dict)]
+    checked=[r for r in rows if r.get('check_required')]
+    # A corrupt elapsed value must not leak NaN/inf into the JSON report.
+    good=[r['elapsed_ms'] for r in rows if r.get('status')=='responded'
+          and type(r.get('elapsed_ms')) in (int,float) and _finite(r['elapsed_ms'])]
+    return {'n':len(rows),'errors':sum(r.get('status')!='responded' for r in rows),'literal_checks_passed':sum(r.get('literal_check') is True for r in checked),'literal_checks_total':len(checked),'human_review_required':len(rows),'response_latency_ms':{'p50':statistics.median(good) if good else None,'p95':percentile(good,.95)},'verified_provider_cost_usd':None}
 
 def build_report(label,provider=None,assessor=None,*,require_frozen_cases=False):
     cases=load_tutor_cases();grades=load_cases(GRADING,QUESTIONS)
@@ -152,7 +160,17 @@ def compare(base,candidate):
 
 def blind_packet(cases,a,b,labels=('A','B'),seed=819):
     """Randomize left/right per case, conceal variant labels until ratings frozen."""
-    if labels[0]==labels[1] or set(a)!=set(b) or set(a)!={c['id'] for c in cases}:raise ValueError('Need both complete reply sets and distinct labels')
+    if (not isinstance(labels,(list,tuple)) or len(labels)!=2
+            or any(not isinstance(label,str) or not label for label in labels)
+            or labels[0]==labels[1] or not isinstance(a,dict) or not isinstance(b,dict)
+            or not isinstance(cases,(list,tuple))):
+        raise ValueError('Need both complete reply sets and distinct labels')
+    ids=[c.get('id') if isinstance(c,dict) else None for c in cases]
+    if (any(not isinstance(i,str) or not i for i in ids) or len(set(ids))!=len(ids)
+            or set(a)!=set(b) or set(a)!=set(ids)
+            or any(not isinstance(c.get('context'),dict) or 'prompt' not in c['context']
+                   or not all(k in c for k in ('history','message','criteria')) for c in cases)):
+        raise ValueError('Need both complete reply sets and distinct labels')
     rng=random.Random(seed);packet=[];key={}
     for c in cases:
         order=list(zip(labels,(a[c['id']],b[c['id']])));rng.shuffle(order)
@@ -165,9 +183,10 @@ def score_blind(key,ratings):
     totals={};failures={}
     for cid,pair in key.items():
         if not isinstance(pair,dict) or not isinstance(ratings[cid],dict) or set(pair)!={'left','right'} or pair['left']==pair['right'] or set(ratings[cid])!=set(pair):raise ValueError('Invalid pair')
+        if any(not isinstance(label,str) or not label for label in pair.values()):raise ValueError('Invalid pair')
         for side,label in pair.items():
             r=ratings[cid][side]
-            if set(r)!=set(RUBRIC) or any(type(v) is not int or not 0<=v<=2 for v in r.values()):raise ValueError('Every dimension must be integer 0–2')
+            if not isinstance(r,dict) or set(r)!=set(RUBRIC) or any(type(v) is not int or not 0<=v<=2 for v in r.values()):raise ValueError('Every dimension must be integer 0–2')
             t=totals.setdefault(label,{k:[] for k in RUBRIC})
             for k,v in r.items():t[k].append(v)
             if r['policy_compliance']<2:failures.setdefault(label,[]).append(cid)

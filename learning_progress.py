@@ -100,13 +100,28 @@ def _rounded(value):
 
 
 def _summary(records, warmups):
+    # Corrupt rows/counts degrade to no evidence instead of crashing the
+    # progress view or reporting a percentage outside 0-100. The SQL count
+    # of distinct warm-ups can never exceed the fixed warm-up list.
+    warmups = min(max(warmups, 0), len(WARMUPS)) if type(warmups) is int else 0
+    clean = []
+    if isinstance(records, (list, tuple)):
+        for r in records:
+            try:
+                row = {key: r[key] for key in
+                       ("chapter", "question_id", "score", "max_marks", "source")}
+            except (TypeError, KeyError, IndexError):
+                continue
+            if (type(row["chapter"]) is int and isinstance(row["question_id"], str)
+                    and type(row["score"]) is int and type(row["max_marks"]) is int
+                    and 0 <= row["score"] <= row["max_marks"] and row["max_marks"] > 0):
+                clean.append(row)
+    records = clean
     chapters = []
     total = Fraction()
     for chapter in range(1, 9):
         candidates = [(Fraction(r["score"], r["max_marks"]), r)
-                      for r in records if r["chapter"] == chapter
-                      and type(r["score"]) is int and type(r["max_marks"]) is int
-                      and 0 <= r["score"] <= r["max_marks"] and r["max_marks"] > 0]
+                      for r in records if r["chapter"] == chapter]
         candidates.sort(key=lambda pair: (-pair[0], pair[1]["question_id"]))
         best = candidates[:REQUIRED]
         exam = sum((ratio for ratio, _ in best), Fraction()) / REQUIRED
@@ -143,7 +158,18 @@ async def learning_progress(pool, tenant, learner=None):
     grouped = {}
     if learner is not None:
         grouped[learner] = []
-    for row in rows:
-        grouped.setdefault(row["learner_id"], []).append(row)
-    return {key: _summary(records, records[0]["warmups"] if records else 0)
-            for key, records in grouped.items()}
+    for row in rows or ():
+        try:
+            owner = row["learner_id"]
+        except (TypeError, KeyError, IndexError):
+            continue
+        if isinstance(owner, str):
+            grouped.setdefault(owner, []).append(row)
+    result = {}
+    for key, records in grouped.items():
+        try:
+            warmups = records[0]["warmups"] if records else 0
+        except (TypeError, KeyError, IndexError):
+            warmups = 0
+        result[key] = _summary(records, warmups)
+    return result

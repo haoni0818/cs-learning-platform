@@ -157,14 +157,18 @@ def identify(item,raw):
     Reuse the exact checker for alternate keyboard forms, grouped numbers,
     hex prefixes and case-sensitive ASCII. Never guess from the nearest value.
     """
-    if not item._mistakes:
+    mistakes = getattr(item, "_mistakes", None)
+    if not isinstance(mistakes, (list, tuple)) or not mistakes:
         return None
     try:
         if daily_items.check(item,raw):
             return None
-        matches={code for code,value in item._mistakes
-                 if daily_items.check(replace(item,answer=value),raw)}
-    except ValueError:
+        matches={code for entry in mistakes
+                 if isinstance(entry, (list, tuple)) and len(entry) == 2
+                 for code, value in (entry,)
+                 if isinstance(code, str)
+                 and daily_items.check(replace(item,answer=value),raw)}
+    except (ValueError, AttributeError, TypeError):
         return None
     if len(matches)==1:
         code=matches.pop()
@@ -173,7 +177,7 @@ def identify(item,raw):
 
 
 def public(code,brief=False):
-    if code not in _RULES:
+    if not isinstance(code, str) or code not in _RULES:
         return {}
     group,title,tip=_RULES[code]
     base=dict(code=code,title=title,tip=tip)

@@ -88,7 +88,7 @@ _PLACEHOLDER = re.compile(r"(?i)^(?:\[(?:blank|illegible|unreadable|no answer)\]
 
 def sections(answer, limits):
     """Only infer boundaries from a complete, unique set of explicit subpart headings."""
-    if not limits:
+    if not isinstance(answer, str) or not isinstance(limits, dict) or not limits:
         return {}
     headings = list(_LABEL.finditer(answer))
     labels = [re.sub(r"\s+", "", m[1].lower()) for m in headings]

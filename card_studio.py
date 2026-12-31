@@ -48,34 +48,63 @@ class Idea:
     reason:str
 
 
+def _field(row,key):
+    try:
+        return row[key]
+    except (TypeError,KeyError,IndexError):
+        return None
+
+
+def _rows(value):
+    if isinstance(value,(str,bytes,dict)):
+        return []
+    try:
+        return list(value)
+    except TypeError:
+        return []
+
+
 def suggest(topics,progress,misses):
-    """Rank a few unstarted topics. Never turn an unresolved submission into a claim."""
-    order={t["topic"]:i for i,t in enumerate(topics) if t["state"]=="new"}
-    waiting={p["topic"] for p in progress if p["stage"]=="pending"}
+    """Rank a few unstarted topics. Never turn an unresolved submission into a claim.
+
+    Corrupt progress/miss rows (missing latest/history, non-date days,
+    non-text topics) degrade to no suggestion from that row instead of
+    failing the whole card studio page.
+    """
+    topics,progress,misses=_rows(topics),_rows(progress),_rows(misses)
+    order={_field(t,"topic"):i for i,t in enumerate(topics)
+           if _field(t,"state")=="new" and isinstance(_field(t,"topic"),str)}
+    waiting={_field(p,"topic") for p in progress
+             if _field(p,"stage")=="pending" and isinstance(_field(p,"topic"),str)}
     choices={}
 
     def offer(topic,rank,reason,day=None):
-        if topic in order and topic not in waiting:
-            opt=Idea(rank,-(day or date.min).toordinal(),order[topic],topic,reason)
+        if isinstance(topic,str) and topic in order and topic not in waiting:
+            when=day if isinstance(day,date) else date.min
+            opt=Idea(rank,-when.toordinal(),order[topic],topic,reason)
             if topic not in choices or opt<choices[topic]:
                 choices[topic]=opt
 
     for p in progress:
-        topic=p["topic"]
-        stage=p["stage"]
+        topic=_field(p,"topic")
+        stage=_field(p,"stage")
+        latest_day=_field(_field(p,"latest"),"day")
         if stage=="retry":
-            offer(topic,0,"Note the step you missed last time.",p["latest"]["day"])
-        elif stage=="history" and p["history"]["weak"]:
+            offer(topic,0,"Note the step you missed last time.",latest_day)
+        elif stage=="history" and _field(_field(p,"history"),"weak"):
             offer(topic,3,"Explain why you lost a mark here.")
         elif stage in ("building","verified","retained"):
-            offer(topic,4,"Teach the class with a different example.",p["latest"]["day"])
+            offer(topic,4,"Teach the class with a different example.",latest_day)
     for m in misses:
-        if m["source"]=="card":
-            offer(STARTER.get(m["card_id"],m["topic"]),1,"Try asking the card you missed in another way.",m["day"])
+        if _field(m,"source")=="card":
+            card_id=_field(m,"card_id")
+            topic=STARTER.get(card_id) if isinstance(card_id,str) else None
+            offer(topic if topic is not None else _field(m,"topic"),
+                  1,"Try asking the card you missed in another way.",_field(m,"day"))
         else:
-            offer(m["topic"],2,"Write yourself a reminder for the daily challenge.",m["day"])
+            offer(_field(m,"topic"),2,"Write yourself a reminder for the daily challenge.",_field(m,"day"))
     for t in topics:
-        offer(t["topic"],5,"Explain this topic with one small example.")
+        offer(_field(t,"topic"),5,"Explain this topic with one small example.")
     return [dict(topic=i.topic,reason=i.reason) for i in sorted(choices.values())[:3]]
 
 
