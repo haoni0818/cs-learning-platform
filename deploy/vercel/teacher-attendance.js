@@ -115,8 +115,8 @@ window.TeacherAttendance=(()=>{
       const tr=add(body,'tr');
       const name=add(tr,'th','ta-name');
       name.scope='row';
-      if(code)add(name,'strong','',r.code);
-      else button(name,'student-link',r.code,()=>choose(r.code));
+      const label=code?add(name,'strong','',r.code):button(name,'student-link',r.code,()=>choose(r.code));
+      window.TeacherAliases?.mark(label,r.code);
       add(name,'small','',r.onTime+' on time');
       for(const d of r.dates)calendarCell(tr,d,today);
       const goal=add(tr,'td','ta-goal');

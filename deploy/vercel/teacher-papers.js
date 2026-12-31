@@ -11,6 +11,7 @@
   const preview=el('paper-preview');
   const batch=el('paper-return-ready');
   const status=el('paper-status'),waiting=el('paper-waiting'),count=el('paper-count');
+  const buttonProfiles=new WeakMap();
   let epoch=0,request=0,markRevision=0,pack=null,selected=null,rows=new Map();
   const insights=cloud.paperMaxima && typeof createPaperInsights==='function'?
     createPaperInsights({host:el('paper-insights'),cloud,add,preview:previewResult}):null;
@@ -168,7 +169,10 @@
       const b=add(accounts,'button');
       b.type='button';b.setAttribute('aria-controls',review.id);
       b.setAttribute('aria-pressed',String(selected?.code===code));
-      add(b,'strong',code);add(b,'span','v'+latest.version);
+      buttonProfiles.set(b,code);
+      const label=add(b,'strong',code);
+      window.TeacherAliases?.mark(label,code);
+      add(b,'span','v'+latest.version);
       add(b,'small','Received '+Reader.time(latest.received));
       if(marking)add(b,'small').className='paper-ready';
       b.onclick=()=>open(code,b);
@@ -229,7 +233,7 @@
     }
     group?.refresh();
     for(const b of accounts.children){
-      const code=b.firstChild.textContent,versions=rows.get(code),latest=versions.at(-1);
+      const code=buttonProfiles.get(b),versions=rows.get(code),latest=versions.at(-1);
       b.children[1].textContent='v'+latest.version+(marking.label(code,latest)||' · To mark');
       const work=marking.completion(code,latest);
       b.children[3].textContent=!work?'':work.count===8?'Ready for review · '+work.total+'/52':work.count+' of 8 marked';
@@ -355,7 +359,7 @@
       group=createPaperGroup({add,marking,pack,id,rows,order:session.order,maxima:cloud.paperMaxima,
         active:()=>selected===session&&current===rows&&token===request&&!dashboard.hidden&&review.open,
         goToPaper:code=>{
-          const button=[...accounts.children].find(b=>b.firstChild.textContent===code);
+          const button=[...accounts.children].find(b=>buttonProfiles.get(b)===code);
           if(button)open(code,button,{code,index:rows.get(code).length-1,question:id});
         }});
     }
@@ -428,7 +432,7 @@
     if(!review.open && selected){
       const prior=selected.receipt;
       if(prior && rows.get(prior.code)?.[prior.index]){
-        const button=[...accounts.children].find(b=>b.firstChild.textContent===prior.code);
+        const button=[...accounts.children].find(b=>buttonProfiles.get(b)===prior.code);
         if(button)return open(prior.code,button,prior);
       }
       const active=selected.group?el('paper-by-question'):selected.code?accounts.querySelector('[aria-pressed=true]'):

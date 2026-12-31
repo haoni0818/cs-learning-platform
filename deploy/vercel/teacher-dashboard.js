@@ -472,7 +472,9 @@ window.TeacherDashboard=(()=>{
   }
   function pupil(tr,code){
     const cell=add(tr,'th');cell.scope='row';
-    const b=button(cell,'student-link',code,()=>go('students',code));
+    const b=button(cell,'student-link','',()=>go('students',code));
+    const label=add(b,'span','',code);
+    window.TeacherAliases?.mark(label,code);
     icon(b,'arrow');
   }
   function classProfiles(){
