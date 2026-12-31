@@ -2,7 +2,7 @@
 // The API ranks exact skills. Preserve a teacher's selection across updates,
 // never a roster, example or question in browser storage.
 window.DailyBrief=(()=>{
-  const states={unresolved:'Unresolved',corrected:'Corrected',first:'First try'};
+  const states={unresolved:'Unresolved',replacement:'Replacement passed',corrected:'Corrected',first:'First try'};
   const en=s=>window.CSEnglish.text(s);
   const day=s=>{const d=typeof s==='string'?new Date(s+'T00:00:00Z'):new Date(NaN);
     return Number.isNaN(d.getTime())||d.toISOString().slice(0,10)!==s?'—':d.toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'});};
@@ -68,12 +68,14 @@ window.DailyBrief=(()=>{
     return terms.every(t=>search.includes(t));
   }
   function breakdown(host,s){
-    const total=count(s.unresolved)+count(s.corrected)+count(s.first);
+    const replacements=count(s.replacement);
+    const total=count(s.unresolved)+replacements+count(s.corrected)+count(s.first);
     const section=box(host,'dbf-results');
     add(section,'strong','',total+(total===1?' student':' students')+' tried this skill');
     const band=box(section,'dbf-band');band.setAttribute('aria-hidden','true');
-    const totals=box(section,'dbf-counts');
+    const totals=box(section,replacements?'dbf-counts dbf-four':'dbf-counts');
     for(const [state,name] of Object.entries(states)){
+      if(state==='replacement'&&!replacements)continue;
       if(count(s[state]))add(band,'span','dbf-'+state).style.flex=String(count(s[state]));
       const item=box(totals,'dbf-'+state);
       add(item,'b','',count(s[state]));add(item,'span','',name);
@@ -104,7 +106,10 @@ window.DailyBrief=(()=>{
     }
     if(observed){
       add(content,'strong','','How to read the counts');
-      add(content,'p','','Use each student’s most recent day on this skill. First try means the first answer to a step was right. A pass on a retry or replacement counts as corrected for the skill that passed. Earlier mistakes on a different skill stay unresolved.');
+      add(content,'p','','Use each student’s most recent day on this skill. First try means the first answer to a step was right. '+
+        (s.replacement==null?'This report groups retries and replacements under Corrected. ':
+          'Corrected means the student fixed the original question. Replacement passed means they solved a different question after seeing the solution. ')+
+        'Earlier mistakes on a different skill stay unresolved.');
     }
   }
   function students(card,s,members,scroll){
