@@ -431,7 +431,7 @@ window.WeeklyStudent=(()=>{
       liveStatus.setAttribute('role','status');
       const recovery=restore?desk.mergeDraft(restore.version===n?restore.data.base:null,restore.data.answers,source):null;
       const validHelp=value=>Array.isArray(value)&&value.length===s.questions.length&&
-        value.every(v=>v===''||Object.hasOwn(W.uses,v));
+        value.every(v=>typeof v==='string'&&(v===''||Object.hasOwn(W.uses,v)));
       const recoveredHelp=restore&&validHelp(restore.data.declarations)?
         desk.mergeDraft(restore.version===n&&validHelp(restore.data.baseHelp)?restore.data.baseHelp:null,
           restore.data.declarations,savedHelp):null;
@@ -487,7 +487,12 @@ window.WeeklyStudent=(()=>{
         }else if(coding)add(card,'p','wk-sub','Custom Python question. Run your code and check the printed output yourself.');
         const answer=field(card,coding?'Your Python code':'Your answer','textarea',recovery?.values[i]??source[i],4000);
         answer.spellcheck=false;answer.rows=5;
-        if(!coding)window.StudyDesk?.weekly(card,answer,q);
+        if(!coding){
+          // The structured widgets initialise from one answer. Keep the
+          // editable text visible while a conflicting copy is being chosen.
+          if(unresolved.has('answer'+i))desk?.plain(answer);
+          else desk?.weekly(card,answer,q);
+        }
         card.addEventListener?.('focusin',e=>{
           if(!busy&&e.target.matches('.sd-inline,.sd-port'))stats.touch(i);
         });
