@@ -397,19 +397,31 @@
   const nextDate=due=>due===day()+1?'tomorrow':when(due);
   // Previous releases stored only ratings. Offer an unresolved "Again"
   // for revision without inventing a date for it or for old successes.
-  function cardPlan(today){
-    const rows=window.GuestCards.queue(state,today).filter(r=>currentCard(r.id));
+  function cardPlan(today,optional=false){
+    // Only the optional Today and Your week round can cross chapters.
+    // The deck toolbar and undated Again ratings stay in the selected chapter.
+    if(optional&&(!state.days.includes(today)||!concept(state.goalCards?.[today])||
+        (reviewCourse()==='g12')!==(state.chapter===3)))return {ready:[],paused:null,apply:null};
+    const rows=window.GuestCards.queue(state,today);
     const due=rows.filter(r=>r.status==='due').map(r=>r.id);
+    const eligible=id=>currentCard(id)||optional&&
+      networks.inChapter({chapter:3},Math.floor(id/10))===(state.chapter===3)&&!!window.GuestCards.entry(state,id);
     const earlier=Object.keys(state.cards).map(Number).filter(id=>Number.isInteger(id)&&id>=0&&concept(id)&&
       state.cards[id]===false&&!window.GuestCards.entry(state,id));
-    const ready=due.concat(earlier.filter(currentCard));
-    const paused=window.GoalCard.resume(state,today,topics,ready);
+    const ready=due.filter(eligible).concat(earlier.filter(currentCard));
+    const paused=window.GoalCard.resume(state,today,topics,ready,eligible);
+    // There is only one saved review slot. An unfinished round outside this
+    // view still owns it, unless all its cards have been rated elsewhere.
+    const blocked=!paused&&!!window.GoalCard.resume(state,today,topics,due.concat(earlier),()=>true);
     const apply=window.GoalCard.application(state,topics);
-    return {ready,paused,apply,next:rows.find(r=>r.status==='waiting')?.due};
+    const otherApply=!optional&&!apply&&window.GoalCard.application(state,topics,{acrossChapters:true});
+    return {ready:optional&&blocked?[]:ready,paused,apply,otherApply,blocked,
+      next:rows.find(r=>r.status==='waiting'&&currentCard(r.id))?.due};
   }
   function reviewCards(){
     if(day()!==renderedDay)return home();
-    const {ready,paused}=cardPlan(renderedDay);
+    const {ready,paused,blocked}=cardPlan(renderedDay,fromGoalReview);
+    if(blocked)return home();
     if(paused){
       state.sessions.cardReview=paused;
       return start('cardReview');
@@ -610,11 +622,23 @@
     cases.render(app,{state,mode:kind,id:number,source,exit,launch,marks:marks(),terms,day,persistent,restore,showResult,
       save:()=>!persistent||save()});
   }
+  function resumeApplication(host,run){
+    const id=run.ids[0],chapter=networks.notesChapter(null,Math.floor(id/4));
+    const action=run.results.length?'View feedback':'Resume question';
+    button(host,'deck-resume',action+' · Ch. '+chapter+' · '+skillFor(id).name,()=>{
+      if(state.sessions.apply===run)return start('apply');
+    });
+  }
   function cardToolbar(plan){
-    const {paused,apply}=plan;
-    const ids=plan.ready.slice(0,4);
+    const {paused,apply,otherApply}=plan;
+    const ids=plan.blocked?[]:plan.ready.slice(0,4);
     const remaining=paused?paused.ids.length-paused.pos:ids.length;
     const strip=add(app,'div','deck-bar');
+    if(plan.blocked){
+      add(strip,'p','','A card review is paused in another chapter. You can still open any deck.');
+      if(!apply&&!otherApply)return;
+    }
+    if(otherApply&&!remaining)return resumeApplication(strip,otherApply);
     if(!remaining&&!apply){
       add(strip,'p','',plan.next?'Next review '+nextDate(plan.next)+'. You can revisit any deck now.':
         'Recall the idea, flip the card, then rate your memory.');
@@ -625,10 +649,17 @@
       add(hint,'strong','',paused?'Resume '+trackName(Math.floor(paused.ids[0]/10)*4)+' review':plan.ready.length+(plan.ready.length===1?' card ready':' cards ready'));
       add(hint,'small','',paused?remaining+(remaining===1?' card left':' cards left'):'One short round · '+ids.length+(ids.length===1?' card':' cards'));
       button(strip,'small-btn',paused?'Continue':'Review cards',reviewCards);
+    }
+    if(otherApply)return resumeApplication(strip,otherApply);
+    if(!apply)return;
+    const skill=skillFor(apply.ids[0]).name,marked=apply.results.length>0;
+    const resume=()=>start('apply');
+    if(remaining){
+      button(strip,'deck-resume',(marked?'View feedback':'Resume question')+' · '+skill,resume);
     }else{
-      add(hint,'strong','','Finish your '+trackName(apply.ids[0])+' question');
-      add(hint,'small','',skillFor(apply.ids[0]).name);
-      button(strip,'small-btn','Resume',()=>start('apply'));
+      add(hint,'strong','',marked?'Question feedback':'Finish your '+trackName(apply.ids[0])+' question');
+      add(hint,'small','',skill);
+      button(strip,'small-btn',marked?'View feedback':'Resume',resume);
     }
   }
   // Display programming as a separate strand without changing chapter
@@ -678,10 +709,42 @@
     const notes=document.querySelector('[data-core-recall]');
     if(notes)notes.hash='#ch'+networks.notesChapter(state.chapter,topic);
   }
+  // Keep either face and any written attempt only in this document.
+  // Replacing a round releases its controls. Saved, Mistakes and make-ups
+  // are one-off visits, so they never carry a private answer back in.
+  const goalFaces=new WeakMap();
   function flashcard(panel,id){
     const card=concept(id);
     linkNotes(Math.floor(id/10));
+    const round=session,key=slot,pos=round.pos,owner=profileKey(),opened=day();
+    const daily=key==='cardGoal'||key==='cardReview';
+    const resumable=daily||key.startsWith('cards-');
+    const prior=state.cardReviews?.[id];
+    function live(today){
+      if(session!==round||slot!==key||round.pos!==pos||round.ids[pos]!==id)return false;
+      // A deck may span days. Its current face must still be fresh today.
+      if(opened===today&&(!daily||round.day===today)&&(!resumable||state.sessions[key]===round)&&
+          prior===state.cardReviews?.[id]&&owner===profileKey()&&
+          (!profiles.cloud||profiles.id===window.ClassCloud?.code))return true;
+      goalFaces.delete(round);
+      home();return false;
+    }
+    if(!live(opened))return;
+    const saved=resumable&&goalFaces.get(round);
+    if(saved&&saved.id===id&&saved.pos===pos&&saved.key===key&&saved.owner===owner&&
+        saved.opened===opened&&saved.prior===prior){
+      const view=saved.article;
+      panel.append(view);
+      // Saved may have changed on another screen while this card was open.
+      view.querySelector('.save-mark')?.remove();
+      marks().mount(view.querySelector('.memory-top'),{kind:'card',id},{compact:true});
+      const active=view.querySelector('.memory-back p,textarea,.confidence-row button');
+      active?.focus({preventScroll:true});
+      view.querySelector('.rate-prompt + .pair')?.scrollIntoView({block:'nearest'});
+      return;
+    }
     const article=add(panel,'article','memory');
+    if(resumable)goalFaces.set(round,{id,pos,key,owner,opened,prior,article});
     article.dataset.colour=Math.floor(id/10)%3;
     const top=add(article,'div','memory-top');
     const subject=add(top,'div','memory-subject');
@@ -701,6 +764,7 @@
       choice.setAttribute('aria-describedby','recall-front recall-first recall-confidence');
     }
     function reveal(){
+      if(!turn.isConnected||!live(day()))return;
       turn.replaceChildren();article.classList.add('turned');
       const back=add(turn,'div','memory-back');
       const answer=add(back,'p');
@@ -711,11 +775,14 @@
       for(const [known,text] of [[false,'Again'],[true,'Got it']]){
         button(row,known?'primary':'secondary',text,()=>{
           if(!row.isConnected)return;
-          if(session.catchUp&&session.day!==day())return home();
-          if(!rateCard(id,known,confidence)){
+          const today=day();
+          if(!live(today))return;
+          if(session.catchUp&&session.day!==today)return home();
+          if(!rateCard(id,known,confidence,today)){
             row.replaceChildren();add(row,'p','error','Check the date on this device before rating.');
             return;
           }
+          goalFaces.delete(round);
           session.results.push(known);
           if(slot==='saved'){save();return backToSaved();}
           advance();
@@ -728,10 +795,11 @@
     help.id='recall-first';
     choices.children[0].focus({preventScroll:true});
   }
-  function rateCard(id,known,confidence){
-    const today=day(),missedBefore=state.cards[id]===false;
+  function rateCard(id,known,confidence,today=day()){
+    const missedBefore=state.cards[id]===false;
     const prior=sceneProgress();
     if(!window.GuestCards.record(state,id,today,known))return false;
+    goalFaces.delete(state.sessions.cardGoal);
     if(confidence)window.GuestCards.recordConfidence(state,confidence,known);
     state.goalCards=window.GuestCards.calendar(state,today);
     rememberScenes(prior);
@@ -760,7 +828,10 @@
     add(end,'p','',recalled+' of '+ids.length+' recalled'+whenNext);
     const candidates=ids.filter(id=>transfer.has(id)).map(id=>transfer.get(id));
     const pending=window.GoalCard.application(state,topics)?.ids[0];
-    const active=candidates.filter(id=>!mastered(id));
+    // An application has one chapter-specific slot. Keep a paused question
+    // from another chapter and avoid starting one the current deck can't resume.
+    const active=state.sessions.apply?[]:candidates.filter(id=>!mastered(id)&&(slot!=='cardReview'||currentSkill(id))&&
+      window.GoalCard.applicationIndex(state,id,day(),topics[Math.floor(id/4)]?.skills[id%4]?.items)!==null);
     const target=pending??active.find(id=>!state.passed[id])??active[0];
     let action=false;
     if(missed.length){
@@ -1343,6 +1414,10 @@
       }
     }
     if(cards.length){
+      // Several remembered cards can lead to one skill. Keep a single
+      // continuation visible even when the recalled cards are folded.
+      const apply=window.GoalCard.application(state,topics,{acrossChapters:true});
+      if(apply&&cards.some(id=>transfer.get(id)===apply.ids[0]))resumeApplication(wrap,apply);
       const group=add(wrap,'details','book-group');
       group.open=learned<cards.length&&!work.some(r=>!r.correct);
       add(group,'summary','','Flashcards · '+(cards.length-learned)+' to recall'+(learned?' · '+learned+' recalled':''));
@@ -1381,7 +1456,14 @@
     return {...pick,done:false};
   }
   function startGoalCard(){
-    rebuildSession('cardGoal',[todayCard(day()).id],'One flashcard',[],true);
+    const today=day();
+    if(renderedDay!==today)return home();
+    const {id,done}=todayCard(today);
+    if(done)return home();
+    const paused=state.sessions.cardGoal;
+    if(paused?.day===today&&paused.cards&&paused.ids.length===1&&paused.ids[0]===id&&
+        paused.pos===0&&!paused.results.length)return start('cardGoal');
+    rebuildSession('cardGoal',[id],'One flashcard',[],true);
   }
   function backToToday(){
     try{history.replaceState(null,'','#today');}catch{}
@@ -1389,7 +1471,7 @@
   }
   function reviewChoice(today){
     const {due:skills}=dueSet(personalDue(today),3);
-    return window.NextReview.pick({state,today,current:currentSkill,skills,deck:cardPlan(today),course:reviewCourse(),
+    return window.NextReview.pick({state,today,current:currentSkill,skills,deck:cardPlan(today,true),course:reviewCourse(),
       skillName:id=>skillFor(id).name,cardName:id=>cardTopic(id).name});
   }
   // Both launchers use the same validated item, even when the weekly
@@ -1404,7 +1486,9 @@
     function refresh(){
       if(!link.isConnected||today!==day())return;
       choice=reviewChoice(today);
-      link.hidden=!choice;
+      // Today's task list already opens this exact set. Keep the shortcut
+      // available to the weekly summary without showing a second button.
+      link.hidden=!choice||!!window.TodayTask&&choice.type==='cards';
       if(!choice){
         delete link.dataset.review;
         link.removeAttribute('aria-haspopup');
@@ -1661,26 +1745,35 @@
       const scope=plannedDay(today)?.scope||state;
       const missedLeft=rows&&!paused&&!rows.some(row=>!inCourse(scope,row.id))?
         rows.filter(row=>!row.correct&&!corrected(row)).length:0;
+      const goalCard=todayCard(today);
       const daily=window.TodayTask.dailyState({done,
         sessionSize:paused?.ids.length||0,sessionAnswered:paused?.results.length||0,
         planSize:planToday?.ids?.length||0,missedLeft,
-        cardDone:todayCard(today).done});
-      if(daily.candidate)list.push({...daily.candidate,open:()=>
-        daily.candidate.id==='retry'?openDay(today,'fix'):
-        daily.candidate.id==='goal-card'?startGoalCard():start('daily')});
-      // Flashcard goal queues behind the main card (or is the card when
-      // Daily is settled); due-card review only when the goal is done,
-      // so flashcards never appear twice.
-      const goalCard=todayCard(today);
-      if(!goalCard.done&&daily.candidate?.id!=='goal-card')
+        cardDone:goalCard.done});
+      if(daily.candidate&&daily.candidate.id!=='goal-card')list.push({...daily.candidate,open:()=>
+        daily.candidate.id==='retry'?openDay(today,'fix'):start('daily')});
+      // Keep optional card reviews behind both required goals.
+      if(!goalCard.done){
+        const resume=goalCard.reason==='Continue';
+        const topic=cardTopic(goalCard.id).name;
         list.push({kind:'cards',id:'goal-card',title:'One flashcard',
-          cta:'Review one card',
-          reason:(goalCard.reason==='From a missed question'?'Review':goalCard.reason)+
-            ' · '+cardTopic(goalCard.id).name,
-          open:()=>startGoalCard()});
-      const dueCards=cardPlan(today).ready.length;
-      if(dueCards&&goalCard.done)list.push({kind:'cards',id:'cards',
-        title:dueCards+' flashcards due',open:()=>reviewCards()});
+          cta:resume?'Continue card':'Review one card',
+          reason:resume?'Pick up where you left off · '+topic:done?'Finish today’s goals · '+topic:
+            (goalCard.reason==='From a missed question'?'Review':goalCard.reason)+' · '+topic,
+          open:startGoalCard});
+      }else if(done){
+        const deck=cardPlan(today,true),remaining=deck.paused?
+          deck.paused.ids.length-deck.paused.pos:Math.min(deck.ready.length,4);
+        const course=remaining&&reviewCourse();
+        if(remaining)list.push({kind:'cards',id:'cards',
+          title:remaining+' flashcard'+(remaining===1?'':'s')+' to review',
+          reason:deck.paused?'Continue your review.':'Optional review · Your daily card is complete.',
+          cta:deck.paused?'Continue review':'Review cards',
+          open:()=>{
+            if(today!==day()||course!==reviewCourse())return home();
+            fromGoalReview=true;reviewCards();
+          }});
+      }
       const lastDay=state.days.length?Math.max(...state.days):null;
       if(!done&&!daily.candidate)list.push({kind:'explore',id:'choose-topic',
         title:'Choose a topic',cta:'Choose a topic',
@@ -2302,6 +2395,15 @@
     if(results.length===pos&&(slot==='single'||slot==='scheduled')&&session.scheduled?.includes(id)&&!scheduled){
       delete state.sessions[slot];save();returnToBook(id);return;
     }
+    if(slot==='apply'&&results.length===pos){
+      const index=window.GoalCard.applicationIndex(state,id,day(),skill.items,session.item??session.variants?.[id]);
+      if(index===null){
+        add(panel,'p','sub','This question is part of an unfinished check. Finish that check before practising it here.');
+        button(panel,'primary','Back to today',backToToday);
+        return;
+      }
+      if(session.item===undefined){session.item=index;save();}
+    }
     const question=add(panel,'article',peer?'question challenge-question':'question');
     const kicker=add(question,'div','question-kicker');
     const subject=Number.isInteger(id)&&id>=24?info(id).name:skill.name;
@@ -2462,7 +2564,9 @@
         state.recent[id]=index;
         state.tries[id]=(state.tries[id]||0)+1;
         window.GuestRecall.remember(state,id,index,correct,peer?8:slot==='daily'?1:session.optional?4:2,code);
-        if(!session.optional){
+        // Keep a new miss in the book, but never restart a waiting or due
+        // schedule from optional flashcard practice.
+        if(!session.optional&&!(slot==='apply'&&reviewFor(id,index)?.due!=null)){
           const priorDay=scheduled?reviewFor(id)?.day:undefined;
           const recorded=window.GuestRecall.record(state,id,index,today,correct,!!scheduled,session.hintUsed);
           if(scheduled&&recorded&&Number.isInteger(priorDay))
