@@ -33,7 +33,7 @@ class LocalApprovalTests(unittest.TestCase):
         self.desk.process('t', 'grade', data)
         with self.assertRaisesRegex(helper.AssistError, 'expired'):
             self.desk.process('t', 'grade', data)
-        self.send.assert_called_once_with('q', 'filtered', ('Fictional Learner',))
+        self.send.assert_called_once_with('q', 'filtered', ('Fictional Learner',), allow_fixed=False)
 
     def test_expired_edited_and_blocked_previews(self):
         first = self.prepare()
@@ -76,7 +76,7 @@ class LocalApprovalTests(unittest.TestCase):
         self.desk.process('t', 'grade', approval)
         with self.assertRaisesRegex(helper.AssistError, 'expired'):
             self.desk.process('t', 'grade', approval)
-        self.send.assert_called_once_with('q', 'E', ('Fictional Learner',))
+        self.send.assert_called_once_with('q', 'E', ('Fictional Learner',), allow_fixed=False)
         self.prepare()
         with self.assertRaisesRegex(helper.AssistError, 'expired'):
             self.desk.process('t', 'grade', dict(approval, ticket=checked[0]['ticket']))
