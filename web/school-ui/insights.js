@@ -260,7 +260,10 @@ window.Insights=(()=>{
       // Malformed payload: keep the last good view / error state instead
       // of storing junk that crashes every redraw.
       if(!next||typeof next!=='object'||!Array.isArray(next.topics)||
-         !next.topics.every(t=>t&&typeof t==='object'&&Array.isArray(t.rows)))
+         !next.topics.every(t=>t&&typeof t==='object'&&Array.isArray(t.rows)&&
+           t.rows.every(r=>r&&typeof r==='object'&&
+             (r.next_on==null||typeof r.next_on==='string')&&
+             (!r.due||!['building','verified'].includes(r.stage)||Array.isArray(r.options)))))
         throw Error('Malformed transfer report');
       transferData=next;transferError=false;
     }catch{
@@ -313,7 +316,7 @@ window.Insights=(()=>{
     }
     for(const group of groups){
       group.students=[...group.students.values()]
-        .sort((a,b)=>a.name.localeCompare(b.name,'en-GB'));
+        .sort((a,b)=>String(a.name??'').localeCompare(String(b.name??''),'en-GB'));
       for(const student of group.students)
         student.items.sort((a,b)=>(a.due_on||'9999').localeCompare(b.due_on||'9999')||
           String(a.label).localeCompare(String(b.label),'en-GB'));
@@ -490,7 +493,7 @@ window.Insights=(()=>{
     for(const entry of transferData.topics){
       const rows=entry.rows.filter(r=>members.has(r.view)&&Object.hasOwn(transferStages,r.stage))
         .map(r=>({...r,name:members.get(r.view),available:eligibleQuestions(r,assignments)}))
-        .sort((a,b)=>(a.next_on||'9999').localeCompare(b.next_on||'9999')||a.name.localeCompare(b.name,'en-GB'));
+        .sort((a,b)=>(a.next_on||'9999').localeCompare(b.next_on||'9999')||String(a.name??'').localeCompare(String(b.name??''),'en-GB'));
       if(!rows.length)continue;
       groups.push({...entry,rows,title:window.StudyPlan.topicName(entry.topic)});
     }
@@ -818,7 +821,7 @@ window.Insights=(()=>{
     const row=box(dialog,'ix-line');
     node(row,'h2','',caption).id='ix-title';
     btn(row,'',()=>dialog.close(),'ix-close','x').setAttribute('aria-label','Close');
-    dialog.showModal();dialog.scrollTop=0;
+    if(!dialog.open)dialog.showModal();dialog.scrollTop=0;
   }
   async function send(url,method,payload,err,check=null){
     const fields=[...dialog.querySelectorAll('button,input,select')].filter(n=>!n.disabled);

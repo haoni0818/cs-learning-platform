@@ -860,10 +860,10 @@ window.Community=(()=>{
     for(const item of items){
       const p=node(grid,'article','co-post');p.dataset.post=item.id;
       const meta=box(p,'co-meta');
-      const tag=node(meta,'span','co-tag '+item.kind,view==='feed'&&item.kind==='flashcard'?'Study tip':kinds[item.kind]);
-      if(!staff)tag.prepend(icon(tag,{flashcard:'stack-2',solution:'bulb',pitfall:'messages'}[item.kind]));
+      const tag=node(meta,'span','co-tag '+(Object.hasOwn(kinds,item.kind)?item.kind:'flashcard'),view==='feed'&&item.kind==='flashcard'?'Study tip':(Object.hasOwn(kinds,item.kind)?kinds[item.kind]:'Post'));
+      if(!staff)tag.prepend(icon(tag,Object.hasOwn(kinds,item.kind)?{flashcard:'stack-2',solution:'bulb',pitfall:'messages'}[item.kind]:'messages'));
       if(item.featured)node(meta,'span','co-choice','✦ Teacher pick');
-      if(item.mine||staff)node(meta,'span','co-status',item.has_revision?'Updated version':item.report_count?'Reported':statuses[item.status]);
+      if(item.mine||staff)node(meta,'span','co-status',item.has_revision?'Updated version':item.report_count?'Reported':(Object.hasOwn(statuses,item.status)?statuses[item.status]:'Pending'));
       if(item.previous)node(meta,'span','rv-tag','Revised');
       if(!discussion)node(meta,'small','',item.question_id?describe(item.question_id):en(window.CardStudio.label(item.topic,true)));
       if(item.reply_to){
@@ -1040,7 +1040,7 @@ window.Community=(()=>{
     const h=box(dialog,'co-line');
     node(h,'h2','',title).id='co-modal-title';
     const b=button(h,'',()=>dialog.close(),'co-close','x');b.setAttribute('aria-label','Close');
-    dialog.showModal();
+    if(!dialog.open)dialog.showModal();
     if(thread)backCloses(dialog);
   }
   function warn(p){

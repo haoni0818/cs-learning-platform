@@ -21,7 +21,7 @@ window.AttemptHistory=(()=>{
       parts:partScores(teacher?row.teacher_points:row.ai_points,value,teacher?row.max_marks:null)};
   }
   function partScores(points,total,maximum){
-    if(!Array.isArray(points)||!points.length)return null;
+    if(!Array.isArray(points)||!points.length||points.length>100)return null;
     const scores=new Map();
     let sum=0,caps=0;
     for(const p of points){

@@ -82,7 +82,7 @@ window.FeedbackCheck=(()=>{
     if(!data||typeof data!=='object'||!data.skill||typeof data.skill!=='object'||
        typeof data.skill.label!=='string'||typeof data.stem!=='string'||
        (data.status!=='passed'&&data.status!=='exhausted'&&data.status!=='unavailable'&&
-        (!Array.isArray(data.options)||!data.options.length||
+        (!Array.isArray(data.options)||!data.options.length||data.options.length>20||
          !data.options.every(o=>typeof o==='string')))){
       box.replaceChildren();box.hidden=true;return;
     }
@@ -91,9 +91,11 @@ window.FeedbackCheck=(()=>{
       box.hidden=true;
       return;
     }
-    const {skill,status,tries}=data;
+    const {skill,status}=data;
+    const tries=Number.isInteger(data.tries)&&data.tries>=0?data.tries:0;
+    data={...data,tries};
     const complete=status==='passed'||status==='exhausted';
-    const label=skill.related?'Related practice':'Part '+skill.part;
+    const label=skill.related||!(typeof skill.part==='string'||Number.isFinite(skill.part))?'Related practice':'Part '+skill.part;
     const title=status==='passed'?(tries===1?'Correct on the first try':'Correct with a hint'):
       status==='exhausted'?'Review the solution':status==='retry'?'Try again':'Try a quick check';
     box.replaceChildren();
@@ -107,8 +109,8 @@ window.FeedbackCheck=(()=>{
     const body=add(box,'div','fc-body');
     add(body,'p','fc-stem',data.stem);
     if(complete){
-      add(body,'strong','fc-solution',data.correct_answer);
-      add(body,'p','fc-why',data.explanation);
+      add(body,'strong','fc-solution',typeof data.correct_answer==='string'?data.correct_answer:'');
+      add(body,'p','fc-why',typeof data.explanation==='string'?data.explanation:'');
       add(body,'small','fc-note','Practice only. Your mark is unchanged.');
     }else{
       choices(s,data,body);

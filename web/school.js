@@ -234,7 +234,7 @@ function scaleImage(factor) {
   const y=(area.scrollTop+area.clientHeight/2)/(img.offsetHeight || 1);
   const original=factor===null;
   img.classList.toggle('original',original);
-  scaleFactor=original ? img.naturalWidth/Math.max(area.clientWidth,1) : Math.min(5,Math.max(1,factor));
+  scaleFactor=original ? (img.naturalWidth>0?img.naturalWidth/Math.max(area.clientWidth,1):1) : Math.min(5,Math.max(1,factor));
   img.style.maxWidth='none';
   img.style.width=original?'auto':scaleFactor*100+'%';
   el('magnification').textContent=Math.round(100*scaleFactor)+'%';

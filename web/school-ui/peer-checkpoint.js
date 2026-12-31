@@ -58,7 +58,7 @@ window.PeerCheck=(()=>{
     chip.busy=true;
     try{
       const data=await api(endpoint);
-      if(current()===chip)paint(chip,(Array.isArray(data.topics)?data.topics:[]).find(t=>t&&t.topic===chip.dataset.topic&&t.question_id===chip.dataset.question));
+      if(current()===chip)paint(chip,(Array.isArray(data?.topics)?data.topics:[]).find(t=>t&&t.topic===chip.dataset.topic&&t.question_id===chip.dataset.question));
     }catch{
       if(current()===chip){chip.dataset.phase='offline';chip.textContent='Exam check · Updating';}
     }finally{
@@ -187,7 +187,7 @@ window.PeerCheck=(()=>{
     add(block,'p','',passed+' / '+assessed+' passed · '+(assessed?passed*100/assessed:0).toFixed(1)+'%');
   }
   function student(p,d){
-    const topics=Array.isArray(d.topics)?d.topics.filter(t=>t&&typeof t==='object'&&typeof t.topic==='string'&&t.topic):[];
+    const topics=Array.isArray(d.topics)?d.topics.filter(t=>t&&typeof t==='object'&&typeof t.topic==='string'&&t.topic).slice(0,100):[];
     if(!topics.length){
       const block=box(p,'pc-empty');
       icon(block,'stack-2');add(block,'h3','','Start with a classmate’s card');
@@ -204,7 +204,7 @@ window.PeerCheck=(()=>{
       if(point){
         const parts=box(row,'pc-parts');
         const percent=Number.isFinite(d.percent)&&d.percent>0&&d.percent<=100?d.percent:80;
-        for(const x of (Array.isArray(point.parts)&&point.parts.length?point.parts:[point]).filter(validMark)){
+        for(const x of (Array.isArray(point.parts)&&point.parts.length?point.parts.slice(0,20):[point]).filter(validMark)){
           add(parts,'span',x.score*100>=x.max_marks*percent?'hit':'miss',
             (typeof x.part==='string'&&x.part?x.part:'Whole question')+' '+x.score+'/'+x.max_marks);
         }

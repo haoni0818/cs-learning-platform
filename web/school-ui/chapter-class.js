@@ -2,6 +2,8 @@
 window.ChapterClass=(()=>{
   const display=value=>window.CSEnglish?.text?.(value)??value;
   const states={first:'First try',retry:'Corrected',pending:'Pending',unseen:'Unseen'};
+  const stateName=state=>Object.hasOwn(states,state)?states[state]:states.unseen;
+  const stateClass=state=>'cc-'+(Object.hasOwn(states,state)?state:'unseen');
   const tabs={plan:'Teaching plan',skills:'Ch. 1 skills',students:'Students'};
   const add=(parent,tag,style,value)=>{
     const el=document.createElement(tag);
@@ -203,7 +205,7 @@ window.ChapterClass=(()=>{
         const after=pending.filter(m=>m.papers.some(p=>p.unit===u&&p.state==='pending'&&p.after_group));
         const b=button(info,'cc-row','',()=>show('students',null,u));
         const text=line(b,'cc-row-text');
-        add(text,'strong','',data.skills[4*(u-1)].topic);
+        add(text,'strong','',data.skills[4*(u-1)]?.topic||'');
         add(text,'small','',learners.length+' attempted'+(after.length?' · '+after.length+' still stuck after completing the lesson':''));
         add(b,'span','cc-brief '+(pending.length?'cc-pending':'cc-first'),
           pending.length?pending.length+' pending':'All attempts passed');
@@ -212,9 +214,11 @@ window.ChapterClass=(()=>{
     }
     const checkNames={pending:'Waiting for answer',passed:'Correct',missed:'Missed'};
     const checkClass={pending:'cc-retry',passed:'cc-first',missed:'cc-pending'};
+    const checkName=status=>Object.hasOwn(checkNames,status)?checkNames[status]:checkNames.pending;
+    const checkStyle=status=>Object.hasOwn(checkClass,status)?checkClass[status]:checkClass.pending;
     const latest=(m,i)=>m.checks?.find(c=>c.index===i);
     const eligible=(m,i)=>m.basics[i]==='retry'&&m.recipient&&
-      !m.checks.some(c=>c.status==='pending')&&latest(m,i)?.status!=='passed';
+      !(Array.isArray(m.checks)?m.checks:[]).some(c=>c.status==='pending')&&latest(m,i)?.status!=='passed';
     function checkSummary(c){
       return [c.passed&&c.passed+' correct',c.missed&&c.missed+' missed',
         c.pending&&c.pending+' waiting'].filter(Boolean).join(' · ');
@@ -237,7 +241,7 @@ window.ChapterClass=(()=>{
         if(!task)continue;
         const row=line(details,'cc-result');
         add(row,'strong').textContent=member.name;
-        add(row,'span',checkClass[task.status],checkNames[task.status]);
+        add(row,'span',checkStyle(task.status),checkName(task.status));
         if(task.can_cancel)button(row,'cc-link cc-withdraw','Withdraw',()=>withdraw(member,task,i));
       }
     }
@@ -461,9 +465,9 @@ window.ChapterClass=(()=>{
         add(counts,'small','','Passed '+items.filter(p=>p.state!=='pending').length+' / '+items.length);
       }else if(filter!==null){
         const state=member.basics[filter];
-        add(counts,'strong','cc-'+state,states[state]);
+        add(counts,'strong',stateClass(state),stateName(state));
         const check=latest(member,filter);
-        if(check)add(counts,'small',checkClass[check.status],'Check · '+checkNames[check.status]);
+        if(check)add(counts,'small',checkStyle(check.status),'Check · '+checkName(check.status));
       }else{
         add(counts,'strong','','Core '+passed(member.basics)+' / 24');
         add(counts,'small','','Challenge '+passed(member.mixed)+' / 6');
@@ -477,8 +481,8 @@ window.ChapterClass=(()=>{
           const r=line(more,'cc-paper-item');
           const ref=navigation.describe({id:p.question_id}).label;
           add(r,'strong','',ref+' '+p.part);
-          add(r,'span','cc-'+p.state,states[p.state]);
-          add(r,'small','',data.skills[(p.unit-1)*4].topic+
+          add(r,'span',stateClass(p.state),stateName(p.state));
+          add(r,'small','',(data.skills[(p.unit-1)*4]?.topic||'')+
             (p.after_group?' · After the lesson':' · Before finishing the lesson'));
         }
       }
@@ -487,8 +491,8 @@ window.ChapterClass=(()=>{
         add(more,'strong','','Follow-up checks');
         for(const c of member.checks){
           const row=line(more,'cc-result');
-          add(row,'span','',data.skills[c.index].label);
-          add(row,'span',checkClass[c.status],checkNames[c.status]);
+          add(row,'span','',data.skills[c.index]?.label||'');
+          add(row,'span',checkStyle(c.status),checkName(c.status));
         }
       }
       const details={};
@@ -505,22 +509,22 @@ window.ChapterClass=(()=>{
         const mixed=line(more,'cc-round');
         member.mixed.forEach((state,i)=>{
           const part=line(mixed);
-          add(part,'span','',data.skills[i*4].topic);
-          add(part,'span','cc-'+state,states[state]);
+          add(part,'span','',data.skills[i*4]?.topic||'');
+          add(part,'span',stateClass(state),stateName(state));
         });
       }else add(more,'p','',details.unseen||details.pending?'Complete all 24 core skills to unlock.':'Unlocked, not started.');
     }
     function students(){
       const lead=line(body,'cc-student-head');
       if(paperUnit){
-        add(lead,'h3','cc-sub',data.skills[(paperUnit-1)*4].topic+' · Past papers');
+        add(lead,'h3','cc-sub',(data.skills[(paperUnit-1)*4]?.topic||'')+' · Past papers');
         button(lead,'cc-link','Back to plan',()=>show('plan'));
         add(body,'p','cc-help','Only students who tried this topic appear here. Expand a name for question numbers, results and timing.');
         const group=line(body,'cc-group');
         data.members.forEach((m,n)=>{if(m.papers?.some(p=>p.unit===paperUnit))person(group,m,n);});
         return;
       }
-      add(lead,'h3','cc-sub',filter===null?'Chapter 1 progress':data.skills[filter].label);
+      add(lead,'h3','cc-sub',filter===null?'Chapter 1 progress':data.skills[filter]?.label||'');
       if(filter===null&&(data.networks?.started||data.networks?.papers))button(lead,'cc-link','Chapter 2',()=>show('networks'));
       if(filter!==null){
         button(lead,'cc-link','Back to skill',()=>show('plan',filter));
@@ -563,14 +567,21 @@ window.ChapterClass=(()=>{
         // Malformed roster: take the poll-failure path (keep the roster
         // on screen) instead of half-rendering over it.
         if(!report||typeof report!=='object'||!Array.isArray(report.members)||
-           !report.members.every(m=>m&&typeof m==='object'&&Array.isArray(m.basics)&&Array.isArray(m.mixed))||
+           !report.members.every(m=>m&&typeof m==='object'&&Array.isArray(m.basics)&&Array.isArray(m.mixed)&&
+             (m.papers==null||(Array.isArray(m.papers)&&m.papers.every(x=>x&&typeof x==='object')))&&
+             (m.checks==null||(Array.isArray(m.checks)&&m.checks.every(x=>x&&typeof x==='object')))&&
+             (m.networks==null||(typeof m.networks==='object'&&Array.isArray(m.networks.needs)&&
+               (m.networks.papers==null||Array.isArray(m.networks.papers.needs)))))||
            !Array.isArray(report.skills)||
            !Array.isArray(report.priorities)||!Array.isArray(report.strengths)||
            !report.skills.every(s=>s&&typeof s==='object')||
            ![...report.priorities,...report.strengths].every(i=>
              Number.isInteger(i)&&i>=0&&i<report.skills.length)||
            (report.networks!=null&&(typeof report.networks!=='object'||
-             (report.networks.focus!=null&&typeof report.networks.focus!=='object'))))
+             (report.networks.focus!=null&&(!Array.isArray(report.networks.focus)||
+               !report.networks.focus.every(x=>x&&typeof x==='object')))||
+             (report.networks.units!=null&&(!Array.isArray(report.networks.units)||
+               !report.networks.units.every(x=>x&&typeof x==='object'))))))
           throw Error('Malformed class report');
         const signature=JSON.stringify(report);
         if(signature===last){status.hidden=!notice;status.textContent=notice||'';return;}

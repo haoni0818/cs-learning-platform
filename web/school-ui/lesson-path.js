@@ -68,11 +68,11 @@ window.LessonPath=(()=>{
     const network=chapter===2,last=network?10:7,limit=network?36:30;
     j=j&&typeof j==='object'?j:{};
     const el=add(p,'article','lp-hero');
-    el.id='sp-hero';el.dataset.kind='lesson';el.dataset.unit=Number.isInteger(j.unit)?j.unit:1;el.dataset.chapter=chapter;
+    el.id='sp-hero';el.dataset.kind='lesson';el.dataset.unit=Number.isInteger(j.unit)&&j.unit>=1&&j.unit<=last?j.unit:1;el.dataset.chapter=chapter;
     const progress=(Array.isArray(j.progress)?j.progress:[]).slice(0,last);
     const total=progress.reduce((a,b,i)=>{
       const cap=network?(i===9?9:3):(i===6?6:4);
-      return a+(Number.isFinite(b)?Math.min(cap,Math.max(0,b)):0);
+      return a+(Number.isFinite(b)?Math.min(cap,Math.max(0,Math.trunc(b))):0);
     },0);
     if(review)reviewCard(el,review,open);
     else{
@@ -85,9 +85,10 @@ window.LessonPath=(()=>{
       const final=j.unit===last;
       add(text,'h2','',str(network?j.title:j.topic)||'Next lesson');
       const step=add(text,'p','lp-next');
-      add(step,'span','','Question '+((Number.isInteger(j.step)&&j.step>=0?j.step:0)+1)+'');
+      add(step,'span','','Question '+((Number.isInteger(j.step)&&j.step>=0&&j.step<100?j.step:0)+1)+'');
       if(str(j.skill))add(step,'strong','',j.skill);
-      const reason=j.completed_today&&!j.resumed?j.completed_today+(j.completed_today===1?' set finished today.':' sets finished today.')+' Keep going when ready.':
+      const doneToday=Number.isInteger(j.completed_today)&&j.completed_today>0?j.completed_today:0;
+      const reason=doneToday&&!j.resumed?doneToday+(doneToday===1?' set finished today.':' sets finished today.')+' Keep going when ready.':
         final&&!j.resumed?'One question per topic.':
         j.resumed?'Pick up where you left off.':
         network?'Three short questions. Work at your own pace.':
@@ -99,7 +100,7 @@ window.LessonPath=(()=>{
       icon(action,'arrow-right');
     }
     const route=btn(el,'lp-overview','',overview);
-    route.setAttribute('aria-label','Chapter '+chapter+' path. Passed '+total+' of '+limit+'. Current set '+(Number.isInteger(j.unit)?j.unit:1)+'');
+    route.setAttribute('aria-label','Chapter '+chapter+' path. Passed '+total+' of '+limit+'. Current set '+(Number.isInteger(j.unit)&&j.unit>=1&&j.unit<=last?j.unit:1)+'');
     const heading=add(route,'span','lp-route-head');
     const headingTitle=str(network?j.title:j.topic);
     add(heading,'strong','',review&&!j.finished&&headingTitle?
@@ -109,7 +110,7 @@ window.LessonPath=(()=>{
     track.setAttribute('aria-hidden','true');
     progress.forEach((raw,i)=>{
       const max=network?(i===9?9:3):(i===6?6:4);
-      const n=Math.min(max,Math.max(0,Number.isFinite(raw)?raw:0));
+      const n=Math.min(max,Math.max(0,Number.isFinite(raw)?Math.trunc(raw):0));
       const state=n===max?'done':i===j.unit-1?'now':n?'partial':'later';
       const tray=add(track,'span','lp-station');
       tray.dataset.state=state;

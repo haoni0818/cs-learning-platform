@@ -26,7 +26,7 @@ window.addEventListener('message', event => {
     question.value = message.question;
     state.textContent = 'Ready. Start a call to enable the microphone.';
   } else if (message?.type === 'school.voice.ticket' && awaitingTicket && awaitingTicket.id === message.requestId) {
-    if (message.value?.protocol === 'cs.voice.v2' && typeof message.value.ticket === 'string') {
+    if (message.value?.protocol === 'cs.voice.v2' && typeof message.value.ticket === 'string' && message.value.ticket) {
       awaitingTicket.resolve(message.value);
     } else {
       awaitingTicket.reject(Error('Practice session ticket unavailable (HTTP ' + (message.status || 503) + ').'));
