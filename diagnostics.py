@@ -102,15 +102,23 @@ def _safe_topic(label):
 
 
 def _point(row):
-    if not _PART.fullmatch(row["part"]):
+    if not isinstance(row, dict):
+        try:
+            row = dict(row)
+        except (TypeError, ValueError):
+            return None
+    part, score, cap = row.get("part"), row.get("score"), row.get("max_marks")
+    if not isinstance(part, str) or not isinstance(score, str) or type(cap) is not int or cap <= 0:
         return None
-    ratio = _FRACTION.fullmatch(row["score"])
+    if not _PART.fullmatch(part):
+        return None
+    ratio = _FRACTION.fullmatch(score)
     if not ratio:
         return None
     earned, possible = ratio.groups()
-    if not 0 < Decimal(possible) <= row["max_marks"] or Decimal(earned) > Decimal(possible):
+    if not 0 < Decimal(possible) <= cap or Decimal(earned) > Decimal(possible):
         return None
-    return dict(part=row["part"], score=f"{earned}/{possible}")
+    return dict(part=part, score=f"{earned}/{possible}")
 
 
 async def _members(db, tenant, state):

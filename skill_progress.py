@@ -170,8 +170,19 @@ def evaluate(day,bank,attempts,marks,archive):
 
 def reserved(rows):
     """Protect one new family per remaining step from automatic practice suggestions."""
-    return {family(q) for r in rows if r["next_on"] and not r["due"]
-            for q in r["options"][:len(GAPS)+1-len(r["chain"])]}
+    held = set()
+    for r in rows if isinstance(rows,(list,tuple)) else ():
+        if not isinstance(r,dict) or not r.get("next_on") or r.get("due"):
+            continue
+        options = r.get("options")
+        chain = r.get("chain")
+        if not isinstance(options,(list,tuple)):
+            continue
+        # An over-long chain leaves no remaining step; a negative slice
+        # would instead reserve almost every option.
+        keep = max(0, len(GAPS) + 1 - (len(chain) if isinstance(chain,(list,tuple)) else 0))
+        held.update(family(q) for q in options[:keep])
+    return held
 
 
 def summary(rows):

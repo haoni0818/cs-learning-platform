@@ -495,7 +495,7 @@ window.StudyPlan=(()=>{
   const title=id=>navigation.describe(catalog?.get(id)||{id}).label;
   function label(item){
     const chapter=/^(?:Chapter\s+|第\s*)(\d+)(?:\s*章)?$/i.exec(item.topic)?.[1];
-    return topics[item.topic]||chapter&&navigation.chapterTitle(Number(chapter))||window.CSEnglish.text(item.topic);
+    return (Object.hasOwn(topics,item.topic)?topics[item.topic]:'')||chapter&&navigation.chapterTitle(Number(chapter))||window.CSEnglish.text(item.topic);
   }
   function warmup(){
     const guide=today.guide[today.completed];
@@ -1154,5 +1154,5 @@ window.StudyPlan=(()=>{
     }
   }
   return {mount,activate,tab,go,navigate,restoreWork,remember,homework,homeworkUnavailable,workContext,lessonKey,checkin,registerLibrary,ready,daily,assigned,changed,clubChanged,links,waiting,refresh,
-    topicName:topic=>window.CSEnglish.text(topics[topic]||topic)};
+    topicName:topic=>window.CSEnglish.text(Object.hasOwn(topics,topic)?topics[topic]:topic)};
 })();

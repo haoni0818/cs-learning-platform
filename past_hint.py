@@ -54,8 +54,14 @@ Return only one allowed step ID. Never solve, grade, run code, quote or rewrite 
 def _excerpt(text, limit):
     # Screen the entire original before reducing cost. Keep the last part
     # of a long answer because that is where the learner may be working.
+    if not isinstance(text, str) or type(limit) is not int or limit <= 0:
+        return ""
     if len(text) <= limit:
         return text
+    if limit < 8:
+        # Too small for head + marker + tail; text[-0:] would leak the
+        # whole draft past the limit, so keep only a bounded head.
+        return text[:limit]
     return text[:limit // 3] + "\n[…]\n" + text[-(limit * 2 // 3):]
 
 

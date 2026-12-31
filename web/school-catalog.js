@@ -164,7 +164,7 @@ window.SchoolCatalog = {
         el('bank-title').textContent = label(q) + ' · ' + q.max_marks + ' marks';
         el('bank-image').alt = 'Original question · '+label(q);
         const review = q.topic_review_state === 'reviewed_exception' ? 'Reviewed exception' : 'Rule-based classification';
-        el('bank-info').textContent = [topic(q), q.task_types.map(t => names[t] || t.replaceAll('_',' ')).join(', '),
+        el('bank-info').textContent = [topic(q), q.task_types.map(t => Object.hasOwn(names,t) ? names[t] : t.replaceAll('_',' ')).join(', '),
           'AI marking available', review].join(' · ');
         const p = q.provenance;
         const file = v => typeof v === 'string' ? v : '';

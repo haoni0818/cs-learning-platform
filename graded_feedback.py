@@ -109,7 +109,19 @@ class StudentAssessor(RubricAssessor):
         private = dict(draft)
         student_note = private.pop("student_feedback", None)
         entries, grouped = [], {}
-        limits = {_part(k):v for k,v in record.get("parts",{}).items() if _part(k) is not None}
+        parts = record.get("parts") or {}
+        if not isinstance(parts, dict):
+            return _reject("invalid_points")
+        limits = {}
+        for key, value in parts.items():
+            part = _part(key)
+            if part is None:
+                continue
+            # "a" and "(a)" normalise to the same part; silently keeping
+            # whichever came last made validation depend on key order.
+            if part in limits or type(value) is not int or value < 0:
+                return _reject("invalid_points")
+            limits[part] = value
         marked = sections(record["answer"], limits) if sum(limits.values()) == record["max_marks"] else {}
         for item in draft["mark_points"]:
             if not isinstance(item,dict):

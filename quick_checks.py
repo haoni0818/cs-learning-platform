@@ -71,6 +71,11 @@ class Answer(BaseModel):
 
 def _task(row):
     unit, step = row["unit"], row["step"]
+    # Negative or over-range indices would wrap onto a different skill's
+    # label; a damaged row must fail loudly instead of mislabelling.
+    if (type(unit) is not int or type(step) is not int
+            or not 1 <= unit <= len(chapter_run.TOPICS) or not 0 <= step < 4):
+        raise ValueError("quick check unit/step out of range")
     return dict(id=row["id"], unit=unit, step=step, topic=chapter_run.TOPICS[unit-1],
                 label=chapter_run.SKILLS[unit-1][step], created_at=row["created_at"],
                 status="pending" if row["correct"] is None else "passed" if row["correct"] else "missed")

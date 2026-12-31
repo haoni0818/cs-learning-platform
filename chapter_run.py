@@ -101,8 +101,10 @@ def _progress(rows):
         count = _count(unit)
         done = sum(bool(rows.get((unit,s)) and rows[unit,s]["correct"]) for s in range(count))
         locked = unit==7 and not all(u["status"]=="complete" for u in units)
-        missed = sum(rows[unit,s]["attempt"]-int(rows[unit,s]["correct"]) for s in range(count)
-                     if (unit,s) in rows)
+        # A damaged attempt count must not drive mistakes below zero.
+        missed = sum(max(0, (rows[unit,s]["attempt"] if type(rows[unit,s].get("attempt")) is int
+                             else 0) - int(bool(rows[unit,s]["correct"])))
+                     for s in range(count) if (unit,s) in rows)
         first=sum(r["correct"] and r["attempt"]==1 for r in rows.values() if r["unit"]==unit)
         units.append(dict(unit=unit,topic="Mixed challenge" if unit==7 else TOPICS[unit-1],first_try=first,
                           completed=done,count=count,mistakes=missed,

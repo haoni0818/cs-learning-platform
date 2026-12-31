@@ -155,7 +155,7 @@ test('homework-editor rejects non-string draft answers', () => {
 test('revision search IME: arrows and filtering wait for composition', () => {
   const src = school('revision.js');
   assert.match(src, /input\.addEventListener\('compositionend',populate\)/);
-  assert.match(src, /if\(ev\.isComposing\)return;/);
+  assert.match(src, /if\(ev\.isComposing\|\|ev\.keyCode===229\)return;/);
 });
 
 test('search surfaces wait for IME composition before filtering', () => {

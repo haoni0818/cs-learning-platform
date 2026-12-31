@@ -13,10 +13,13 @@ window.ReviewProgress = (() => {
 
   function steps(host,entry,when) {
     const bar=node(host,'div','review-steps');
-    const count=entry.stage;
+    entry=entry&&typeof entry==='object'?entry:{};
+    // A damaged stage must not render as "5 / 3" or claim the checks
+    // were kept; only a real 0-3 stage counts.
+    const count=Number.isInteger(entry.stage)&&entry.stage>=0&&entry.stage<=3?entry.stage:0;
     const kept=count===3;
     const verified=entry.independent===3;
-    const date=kept?'':when(entry.due);
+    const date=kept?'':String(when(entry.due)??'');
     const label=kept ? verified?'3 checks without hints':'3 reviews passed' : count+' / 3 · '+(/^\d/.test(date)?'Next ':'')+date;
     const dots=node(bar,'span','review-dots');
     dots.setAttribute('aria-hidden','true');
@@ -27,6 +30,7 @@ window.ReviewProgress = (() => {
   }
 
   function result(host,entry,{right,when,follow,used}) {
+    entry=entry&&typeof entry==='object'?entry:{};
     const note=node(host,'div','review-evidence');
     if(right&&entry.independent===3) {
       note.classList.add('achieved');

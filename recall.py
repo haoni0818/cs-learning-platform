@@ -77,12 +77,17 @@ def _paper(topic, skill):
 
 
 def _label(topic, skill):
-    drill = _paper(topic,skill)
+    if not isinstance(topic, str):
+        return ""
+    drill = _paper(topic,skill) if type(skill) is int else None
     if drill:
         if isinstance(drill,network_papers.Drill):
             return network_papers.label(drill)
         return paper_variants.label(drill.key)
-    return chapter_run.SKILLS[chapter_run.TOPICS.index(topic)][skill] if skill < 4 else topic
+    # A negative or boolean skill would wrap onto another skill's label.
+    if type(skill) is int and 0 <= skill < 4 and topic in chapter_run.TOPICS:
+        return chapter_run.SKILLS[chapter_run.TOPICS.index(topic)][skill]
+    return topic
 
 
 def _due(day, stage):
@@ -377,12 +382,15 @@ def classify(entry, day):
     mistake with no check yet is simply scheduled. During a holiday _entry
     reports waiting, so nothing here can turn overdue inside the break.
     """
-    if entry["last_correct"] is False:
+    if entry.get("last_correct") is False:
         return "failed"
     monday = day - timedelta(days=day.weekday())
-    if entry["status"] == "due":
-        return "overdue" if entry["due_on"] < monday else "due"
-    if entry["status"] == "kept" or entry["last_correct"] is True:
+    if entry.get("status") == "due":
+        due_on = entry.get("due_on")
+        # A missing or damaged due date is due now, never overdue and
+        # never a crash in the teacher queue.
+        return "overdue" if type(due_on) is date and due_on < monday else "due"
+    if entry.get("status") == "kept" or entry.get("last_correct") is True:
         return "passed"
     return "scheduled"
 

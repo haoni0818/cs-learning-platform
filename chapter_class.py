@@ -110,10 +110,26 @@ def _summary(roster, today, checked, results, papers=()):
         for m in members.values():
             m["papers"].sort(key=lambda p:(p["unit"],p["question_id"],p["part"]))
     observations = [Counter() for _ in skills]
-    for result in results:
-        member = members[result["learner_id"]]
-        state = "first" if result["first_try"] else "retry" if result["passed"] else "pending"
-        unit, step = result["unit"], result["step"]
+    seen = set()
+    for row in results:
+        try:
+            result = dict(row)
+        except (TypeError, ValueError):
+            continue
+        learner = result.get("learner_id")
+        unit, step = result.get("unit"), result.get("step")
+        # One observation per learner and step: a duplicated row must not
+        # double-count a skill or drive unseen below zero, and an
+        # out-of-range unit/step must not wrap onto another skill.
+        if (not isinstance(learner, str) or learner not in members
+                or type(unit) is not int or type(step) is not int
+                or not 1 <= unit <= len(chapter_run.TOPICS) + 1
+                or not 0 <= step < (len(chapter_run.TOPICS) if unit == 7 else 4)
+                or (learner, unit, step) in seen):
+            continue
+        seen.add((learner, unit, step))
+        member = members[learner]
+        state = "first" if result.get("first_try") else "retry" if result.get("passed") else "pending"
         if unit == 7:
             # Mixed items target an individual skill selected by prior errors.
             # Never pool them with an independent first answer to the same skill.
@@ -124,7 +140,7 @@ def _summary(roster, today, checked, results, papers=()):
         skill = skills[index]
         skill[state] += 1
         skill["unseen"] -= 1
-        code = result["initial_guide"]
+        code = result.get("initial_guide")
         if code and state != "first":
             observations[index][code] += 1
 

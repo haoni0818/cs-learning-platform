@@ -22,7 +22,7 @@ window.TopicNotes=(()=>{
       // Keep the original position: the reveal endpoint addresses a
       // check by its one-based index in the unfiltered list.
       checks:arr(s.checks).map((c,i)=>c&&typeof c==='object'&&typeof c.question==='string'
-        ?{...c,_index:Number.isInteger(c._index)?c._index:i+1}:null).filter(Boolean),
+        ?{...c,_index:Number.isInteger(c._index)&&c._index>0?c._index:i+1}:null).filter(Boolean),
     });
     const sections=arr(data?.sections).filter(s=>s&&typeof s==='object').map(normalizeSection);
     const chapter=Number.isInteger(data?.chapter)?data.chapter:'';
@@ -131,7 +131,14 @@ window.TopicNotes=(()=>{
       // Attempt first, then reveal: the answer is never in the page
       // payload; the server releases it only with a written attempt
       // (same rule for watch-out cards and retrieval checks).
-      const selfCheck=(question,id,example)=>{
+      // Duplicate card/check ids in a damaged payload must not share one
+      // attempts/visible slot (the first card's Show answer went dead).
+      // Local state gets a unique key; the reveal call keeps the real id.
+      const usedKeys=new Set();
+      const selfCheck=(question,cardId,example)=>{
+        let id=cardId,suffix=1;
+        while(usedKeys.has(id))id=cardId+'#'+(++suffix);
+        usedKeys.add(id);
         const item=add(check,'div','tn-question');
         add(item,'p','',question);
         if(example)add(item,'p','tn-example',example);
@@ -155,7 +162,7 @@ window.TopicNotes=(()=>{
           refresh();
           try{
             const result=await api('/v1/notes/'+chapter+'/reveal','POST',
-              {card_id:id,attempt:input.value.trim()});
+              {card_id:cardId,attempt:input.value.trim()});
             if(!active())return;
             // A reveal supplies the model answer only. Another section visit
             // may already have changed or cleared the learner's attempt.

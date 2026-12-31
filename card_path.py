@@ -50,13 +50,15 @@ def overview(ids,state,today):
 def priorities(rows,misses):
     """Only return reasons that are meaningful to this learner, never a mark or answer."""
     reasons={}
-    for p in rows:
-        if p["stage"]=="retry":
+    for p in rows if isinstance(rows,(list,tuple)) else ():
+        if not isinstance(p,dict) or not isinstance(p.get("topic"),str):
+            continue
+        if p.get("stage")=="retry":
             reasons[p["topic"]]=(0,"Review the key steps before correcting the exam question.")
-        elif p["stage"]=="history" and p["history"]["weak"]:
+        elif p.get("stage")=="history" and isinstance(p.get("history"),dict) and p["history"].get("weak"):
             reasons[p["topic"]]=(2,"Start with a topic that cost you marks.")
-    for r in misses:
-        if r["source"]=="daily":
+    for r in misses if isinstance(misses,(list,tuple)) else ():
+        if isinstance(r,dict) and r.get("source")=="daily" and isinstance(r.get("topic"),str):
             topic=r["topic"]
             reasons[topic]=min(reasons.get(topic,(9,"")),(1,"Try a new example of a daily challenge you missed."))
     return reasons

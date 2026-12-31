@@ -97,7 +97,7 @@ window.Revision=(()=>{
     input.oninput=e=>{if(!e?.isComposing)populate();};
     input.addEventListener('compositionend',populate);
     dialog.onkeydown=ev=>{
-      if(ev.isComposing)return;
+      if(ev.isComposing||ev.keyCode===229)return;
       if (ev.key==='Enter' && ev.target===input){ev.preventDefault();list.firstElementChild?.click();}
       if(!['ArrowDown','ArrowUp'].includes(ev.key))return;
       ev.preventDefault();

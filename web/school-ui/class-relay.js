@@ -64,14 +64,14 @@ window.ClassRelay=(()=>{
     add(line,'strong','',title);add(line,'small','',done?'Earned':'Locked');
     add(copy,'span','',desc);
   }
-  const num=v=>Number.isFinite(v)&&v>0?Math.trunc(v):0;
+  const num=v=>Number.isFinite(v)&&v>0?Math.min(9999,Math.trunc(v)):0;
   function draw(p,d,teacher,actions){
     // A malformed relay payload must degrade to an empty board, not crash
     // the whole Community page.
     d=d&&typeof d==='object'?d:{};
     d={...d,chapter:Number.isInteger(d.chapter)&&d.chapter>=1&&d.chapter<=12?d.chapter:1,
       team:d.team&&typeof d.team==='object'?d.team:{},
-      topics:(Array.isArray(d.topics)?d.topics:[]).filter(x=>x&&typeof x==='object'&&typeof x.topic==='string'),
+      topics:(Array.isArray(d.topics)?d.topics:[]).filter(x=>x&&typeof x==='object'&&typeof x.topic==='string').slice(0,50),
       mine:d.mine&&typeof d.mine==='object'?d.mine:{},
       previous:d.previous&&typeof d.previous==='object'?d.previous:{}};
     const t0=d.team;

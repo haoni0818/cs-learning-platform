@@ -112,7 +112,7 @@ test('lesson-path missing title, label and skill never print undefined', () => {
 });
 
 test('card-trail chapters beyond the title table omit the undefined title', () => {
-  assert.match(ui('navigation.js'), /chapterTitle:number=>chapters\[number\]\|\|''/);
+  assert.match(ui('navigation.js'), /chapterTitle:number=>Number\.isInteger\(number\)&&number>=1&&number<chapters\.length\?chapters\[number\]:''/);
   const src = ui('card-trail.js');
   assert.match(src, /const chapter=n=>\{const title=navigation\.chapterTitle\(n\);/);
   assert.match(src, /return 'Chapter '\+n\+\(title\?' · '\+title:''\);/);

@@ -77,7 +77,7 @@ test('school voice rejects an empty ticket from the opener too', () => {
 test('feedback check bounds options and normalises tries', () => {
   const src = read('web/school-ui/feedback-check.js');
   assert.match(src, /data\.options\.length>20/);
-  assert.match(src, /const tries=Number\.isInteger\(data\.tries\)&&data\.tries>=0\?data\.tries:0;/);
+  assert.match(src, /const tries=Number\.isInteger\(data\.tries\)&&data\.tries>=0\?Math\.min\(3,data\.tries\):0;/);
   assert.match(src, /typeof data\.correct_answer==='string'\?data\.correct_answer:''/);
 });
 

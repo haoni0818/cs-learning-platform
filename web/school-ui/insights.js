@@ -620,7 +620,7 @@ window.Insights=(()=>{
     const r=all[0];
     if(!r)return {state:'none',text:'—',detail:'No record'};
     if(tab==='tracking'){
-      const [state,text]=levels[r.status]||levels['Not Assessed'];
+      const [state,text]=Object.hasOwn(levels,r.status)?levels[r.status]:levels['Not Assessed'];
       return {state,text,detail:text};
     }
     if(tab==='daily'){

@@ -92,8 +92,8 @@ window.FeedbackCheck=(()=>{
       return;
     }
     const {skill,status}=data;
-    const tries=Number.isInteger(data.tries)&&data.tries>=0?data.tries:0;
-    data={...data,tries};
+    const tries=Number.isInteger(data.tries)&&data.tries>=0?Math.min(3,data.tries):0;
+    data={...data,tries,hint:typeof data.hint==='string'?data.hint:''};
     const complete=status==='passed'||status==='exhausted';
     const label=skill.related||!(typeof skill.part==='string'||Number.isFinite(skill.part))?'Related practice':'Part '+skill.part;
     const title=status==='passed'?(tries===1?'Correct on the first try':'Correct with a hint'):
