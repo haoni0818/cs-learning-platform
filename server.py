@@ -13,7 +13,6 @@ from lesson_plan import draft as lesson_draft
 import activity,drafts,study_planner,teacher_knowledge,misconception_mining,adaptive_teaching
 from platform_core import db
 from threading import Lock,RLock
-from collections import defaultdict
 from contextlib import nullcontext
 ROOT=Path(__file__).parent
 ROLES={'student-a','student-b','teacher'}
