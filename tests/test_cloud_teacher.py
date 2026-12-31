@@ -10,7 +10,7 @@ from scripts import build_cloud_teacher, build_week_reader
 
 
 class CloudTeacherTest(unittest.TestCase):
-    def test_locked_page_has_one_adapter_and_no_embedded_class_or_file_upload(self):
+    def test_locked_page_has_one_adapter_and_roster_import_stays_local(self):
         page = build_cloud_teacher.render()
         self.assertIn('<section id="dashboard" hidden', page)
         self.assertIn('<script src="./cloud.js"></script>\n<script>', page)
@@ -19,7 +19,13 @@ class CloudTeacherTest(unittest.TestCase):
         for panel in ('delivery', 'waiting', 'results', 'class-review'):
             self.assertIn('id="' + panel + '"', archive)
         self.assertNotIn('id="feedback"', archive)
-        self.assertNotRegex(page, r'\b(?:localStorage|sessionStorage|fetch|XMLHttpRequest)\b|type="file"|CS-[A-F0-9]{8}')
+        alias_source = (Path(build_week_reader.ROOT) / 'deploy/vercel/teacher-aliases.js').read_text('utf-8')
+        self.assertIn(alias_source, page)
+        self.assertNotRegex(alias_source, r'\b(?:fetch|XMLHttpRequest|sendBeacon|WebSocket)\b|ClassCloud\?*\.(?:read|write|save|assist)')
+        self.assertEqual(re.findall(r'<input[^>]*type="file"[^>]*>', page), [
+            '<input id="teacher-alias-file" type="file" accept=".json,application/json">',
+        ])
+        self.assertNotRegex(page.replace(alias_source, ''), r'\b(?:localStorage|sessionStorage|fetch|XMLHttpRequest)\b|CS-[A-F0-9]{8}')
         [connect] = re.findall(r'connect-src ([^;]+);', page)
         self.assertEqual(set(connect.split()), {
             'https://identitytoolkit.googleapis.com', 'https://firestore.googleapis.com',
