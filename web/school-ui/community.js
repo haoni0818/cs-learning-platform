@@ -1215,7 +1215,7 @@ window.Community=(()=>{
       const fields=[...form.elements].filter(n=>!n.disabled);form.dataset.sending='yes';
       fields.forEach(n=>n.disabled=true);msg.textContent='Submitting…';
       try{
-        await api(saved?'/v1/community/drafts/'+saved.id+'/submit':'/v1/community','POST',request);
+        await api(saved?'/v1/community/drafts/'+encodeURIComponent(saved.id)+'/submit':'/v1/community','POST',request);
         if(!dialog.contains(form)||!dialog.open||leaving)return;
         dialog.close();message('Submitted. Your class can see the post after approval.');
         if(!root.hidden&&view!=='relay'&&!origin?.previous?.reply_to)change('mine');
@@ -1426,7 +1426,7 @@ window.Community=(()=>{
         if(helpful)helpful.disabled=true;
         const buttons=[...actions.children];buttons.forEach(b=>b.disabled=true);
         try{
-          const value=await api('/v1/study-growth/cards/'+card.id,'POST',pending);
+          const value=await api('/v1/study-growth/cards/'+encodeURIComponent(card.id),'POST',pending);
           if(!alive()){
             // If the student closed the card while the save was in flight,
             // the earlier close refresh may predate the receipt.

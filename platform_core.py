@@ -168,7 +168,13 @@ def process_one(path, assessor=None):
         aid=job['attempt_id']
         c.execute("UPDATE jobs SET state='running',tries=tries+1,lease_until=?,token=?,error=NULL WHERE attempt_id=?",(now+120,token,aid))
         # Do not pass learner ID, teacher marks or previous AI output to the assessor.
-        record=dict(c.execute('SELECT a.answer,q.prompt,q.rubric,q.max_marks,q.accepted FROM attempts a JOIN questions q ON a.question_id=q.id WHERE a.id=?',(aid,)).fetchone())
+        row=c.execute('SELECT a.answer,q.prompt,q.rubric,q.max_marks,q.accepted FROM attempts a JOIN questions q ON a.question_id=q.id WHERE a.id=?',(aid,)).fetchone()
+        if row is None:
+            # Orphan job (attempt/question gone): fail it in this transaction
+            # instead of crashing and rolling the claim back forever.
+            c.execute("UPDATE jobs SET state='failed',error='Attempt or question missing',lease_until=NULL WHERE attempt_id=?",(aid,))
+            return True
+        record=dict(row)
         fmt=c.execute('SELECT f.config FROM attempts a JOIN answer_formats f ON f.question_id=a.question_id WHERE a.id=?',(aid,)).fetchone()
     try:
         stored=_stored_json(fmt['config']) if fmt else None

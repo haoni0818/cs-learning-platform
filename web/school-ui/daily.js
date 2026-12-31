@@ -13,7 +13,10 @@ window.Daily=(()=>{
   }
   const validPath=v=>!!v&&typeof v==='object'&&Array.isArray(v.steps)&&
     v.steps.every(step=>step&&typeof step==='object')&&
-    Number.isInteger(v.completed)&&v.completed>=0&&v.completed<=v.steps.length;
+    typeof v.day==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v.day)&&
+    Number.isFinite(Date.parse(v.day+'T00:00:00+08:00'))&&
+    Number.isInteger(v.completed)&&v.completed>=0&&v.completed<=v.steps.length&&
+    (v.finished||v.completed<v.steps.length);
   let home,modal,content,path,busy=false,cursor=0,loadId=0,dayTimer,shortcutRow,refreshSig='';
   function node(p,tag,cls='',str){
     const n=document.createElement(tag);
@@ -46,7 +49,7 @@ window.Daily=(()=>{
     if(!Number.isFinite(next))return;
     dayTimer=setTimeout(()=>{
       if(!leaving&&!document.hidden&&!modal?.open)refresh();
-    },Math.max(next-Date.now()+1000,60000));
+    },Math.min(86400000,Math.max(next-Date.now()+1000,60000)));
   }
   async function refresh(){
     if(leaving||role!=='student'||busy||modal?.open)return;

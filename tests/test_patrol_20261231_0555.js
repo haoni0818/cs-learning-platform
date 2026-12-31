@@ -124,7 +124,7 @@ test('metrics fetch has a timeout so in-flight quota is released', () => {
 
 test('mobile nav restores focus after the inert interlock lifts', () => {
   const src = ui('mobile-nav.js');
-  assert.match(src, /if\(\$\('navigator'\)\.inert&&document\.activeElement===b\)strandedFocus=key;/);
+  assert.match(src, /strandedFocus=\{key,tab:!!buttons\[key\]&&b===buttons\[key\]\}/); // 07:55: remember tab vs sheet
   assert.match(src, /if\(strandedFocus&&!\$\('navigator'\)\.inert\)\{/);
 });
 

@@ -4,6 +4,7 @@ The compact view does not select post bodies, emit peer identifiers, invent
 marks for mixed questions, or maintain any mastery counter of its own.
 """
 import asyncio
+from datetime import date
 
 from as_cards import TOPICS
 import card_path
@@ -26,13 +27,13 @@ def priorities(items, progress, deck):
     for row in progress:
         if row["stage"]=="retry":
             offer(row["topic"],2,"retry")
-    for row in sorted((p for p in progress if p["due"] and p["target"]),key=lambda p:p["next_on"]):
+    for row in sorted((p for p in progress if p["due"] and p["target"]),key=lambda p:p["next_on"] or date.max):
         offer(row["topic"],3,"due")
     for row in progress:
         if row["stage"]=="history" and row["history"]["weak"]:
             offer(row["topic"],4,"history")
     for key in deck.due:
-        offer(deck.names[key],5,"cards")
+        if key in deck.names:offer(deck.names[key],5,"cards")
     for q in items:
         if q["kind"] not in ("assigned","set"):
             offer(q["topic"],6 if q["kind"] in ("history","retry","daily") else 7,q["kind"])

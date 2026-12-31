@@ -12,8 +12,7 @@ from class_dashboard import overview
 from lesson_plan import draft as lesson_draft
 import activity,drafts,study_planner,teacher_knowledge,misconception_mining,adaptive_teaching
 from platform_core import db
-from threading import RLock
-from collections import defaultdict
+from threading import Lock,RLock
 from contextlib import nullcontext
 ROOT=Path(__file__).parent
 ROLES={'student-a','student-b','teacher'}
@@ -53,7 +52,10 @@ def _json_safe(value,_depth=0):
 
 def handler(default_db, port, gateway=None, identity=None):
     if identity is not None and gateway is not None:raise ValueError('External API disabled in authenticated pilot')
-    class_locks=defaultdict(RLock)
+    class_locks={};class_locks_guard=Lock()
+    def class_lock(class_id):
+        with class_locks_guard:
+            return class_locks.setdefault(class_id,RLock())
     demo_locks={role:RLock() for role in ROLES}
     class Handler(BaseHTTPRequestHandler):
         # A stalled client must not pin a thread (and the class/role lock
@@ -73,7 +75,7 @@ def handler(default_db, port, gateway=None, identity=None):
             self.roster=identity.roster(self.principal['class_id']) if self.principal else (() if identity else ('student-a','student-b'))
             self.db_path=identity.class_path(self.principal['class_id']) if self.principal else default_db
             # Serialize class mutations across teacher/student requests; demo preserves per-user locks.
-            self.locks={role:class_locks[self.principal['class_id']] for role in (*self.roster,'teacher')} if self.principal else ({} if identity else demo_locks)
+            self.locks={role:class_lock(self.principal['class_id']) for role in (*self.roster,'teacher')} if self.principal else ({} if identity else demo_locks)
         def role(self):
             if identity:return ('teacher' if self.principal['kind']=='teacher' else self.principal['username']) if self.principal else None
             try:

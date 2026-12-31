@@ -78,14 +78,19 @@ def build_map(topics, types, questions, attempts):
     # Corrupt attempts/questions degrade to no evidence instead of crashing
     # the whole map (unknown question, zero/text max_marks, NaN score,
     # mixed-type created). bool is excluded via type() checks.
-    def num(v):return type(v) in (int,float) and math.isfinite(v)
+    def num(v):
+        if type(v) not in (int,float):return False
+        try:return math.isfinite(v)
+        except OverflowError:return False
     usable=[a for a in attempts if isinstance(a,dict) and num(a.get('created'))]
     for a in sorted(usable,key=lambda a:(a['created'],str(a.get('id'))),reverse=True):
         q=question_by_id.get(a.get('question_id')) if isinstance(a.get('question_id'),str) else None
         if q is None or not isinstance(q.get('type_id'),str) or not isinstance(q.get('variant_id'),str):continue
-        if not num(a.get('score')) or not num(q.get('max_marks')) or q['max_marks']<=0:continue
+        if not isinstance(a.get('id'),(str,int)) or not num(a.get('score')) or not num(q.get('max_marks')) or q['max_marks']<=0:continue
         key=(q['type_id'],q['variant_id'])
-        evidence.setdefault(key,{'question_id':q['id'],'variant_id':q['variant_id'],'created':a['created'],'attempt_id':a['id'],'ratio':a['score']/q['max_marks']})
+        ratio=a['score']/q['max_marks']
+        if not math.isfinite(ratio):continue
+        evidence.setdefault(key,{'question_id':q['id'],'variant_id':q['variant_id'],'created':a['created'],'attempt_id':a['id'],'ratio':ratio})
     for t in topics:
         if not isinstance(t,dict) or not isinstance(t.get('id'),str):continue
         rows=[]
@@ -99,6 +104,6 @@ def build_map(topics, types, questions, attempts):
             elif any(e['ratio']<.8 for e in last_two):state='needs_practice'
             elif len(last_two)<2:state='more_evidence'
             else:state='target_met'
-            rows.append({'id':k['id'],'title':k['title'],'state':state,'question_count':len(qs),'available_variants':len({q['variant_id'] for q in qs if isinstance(q.get('variant_id'),str)}),'reviewed_variants':len(ev),'recent_evidence':[{'variant_id':e['variant_id'],'question_id':e['question_id'],'ratio':e['ratio']} for e in last_two]})
-        out.append({'id':t['id'],'title':t['title'],'total_types':len(rows),'covered_types':sum(r['reviewed_variants']>0 for r in rows),'target_met_types':sum(r['state']=='target_met' for r in rows),'types':rows})
+            rows.append({'id':k['id'],'title':k.get('title') if isinstance(k.get('title'),str) else '','state':state,'question_count':len(qs),'available_variants':len({q['variant_id'] for q in qs if isinstance(q.get('variant_id'),str)}),'reviewed_variants':len(ev),'recent_evidence':[{'variant_id':e['variant_id'],'question_id':e['question_id'],'ratio':e['ratio']} for e in last_two]})
+        out.append({'id':t['id'],'title':t.get('title') if isinstance(t.get('title'),str) else '','total_types':len(rows),'covered_types':sum(r['reviewed_variants']>0 for r in rows),'target_met_types':sum(r['state']=='target_met' for r in rows),'types':rows})
     return out

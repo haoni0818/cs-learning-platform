@@ -67,8 +67,10 @@ window.StudyMap=(()=>{
         throw Error('Malformed study map');
       result={...result,topics:result.topics
         .filter(t=>t&&typeof t==='object'&&typeof t.topic==='string')
-        .map(t=>({...t,questions:Array.isArray(t.questions)?t.questions:[],
-          review:t.review&&typeof t.review==='object'&&typeof t.review.due_on==='string'?t.review:null}))};
+        .map(t=>{const review=t.review&&typeof t.review==='object'&&typeof t.review.due_on==='string'?t.review:null;
+          return {...t,questions:(Array.isArray(t.questions)?t.questions:[])
+            .filter(q=>q&&typeof q==='object'),review,
+            status:t.status==='scheduled'&&!review?'learning':t.status};})};
       const changed=JSON.stringify(result)!==JSON.stringify(data);
       data=result;
       if(!data.topics.length){

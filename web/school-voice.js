@@ -160,7 +160,8 @@ form.addEventListener('submit', async event => {
               Math.max(0, context.currentTime - (context.outputLatency || 0));
             const heard = call.timeline.reduce((sum, segment) =>
               sum + Math.max(0, Math.min(segment.duration, rendered - segment.start)), 0);
-            for (const source of call.playing) source.stop();
+            const playing=[...call.playing];call.playing.clear();
+            for (const source of playing){try{source.stop();}catch{}}
             call.nextOutput = context.currentTime;
             call.timeline = [];
             socket.send(JSON.stringify({type:'played',turn:call.turn,ms:Math.floor(heard*1000)}));
@@ -175,6 +176,7 @@ form.addEventListener('submit', async event => {
         }
         if (call.stopping) return;
         if (!(data instanceof ArrayBuffer)) return;
+        if (data.byteLength>48000*2) return; // >2s at 24kHz: drop before converting
         const pcm = new Int16Array(data.byteLength % 2 ? data.slice(0, data.byteLength - 1) : data);
         // Drop empty/truncated frames instead of letting a zero-length
         // AudioBuffer throw and end the whole call.
