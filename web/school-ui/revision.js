@@ -53,7 +53,7 @@ window.Revision=(()=>{
     return head;
   }
   function quickFind(head){
-    const open=button(head,'Search past papers',()=>{dialog.showModal();input.focus();populate();},'studio-find');
+    const open=button(head,'Search past papers',()=>{if(!dialog.open)dialog.showModal();input.focus();populate();},'studio-find');
     open.prepend(icon(open,'search'));
     node(open,'kbd','Ctrl K');
     open.id='quick-open';

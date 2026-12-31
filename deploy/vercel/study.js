@@ -171,7 +171,7 @@
       profiles.alert('Unable to read this profile. Changes will not overwrite saved work.');
     }
   }
-  reset.onclick=()=>confirm.showModal();
+  reset.onclick=()=>{if(!confirm.open)confirm.showModal();};
   confirm.onclose=()=>{
     if(confirm.returnValue==='reset'){
       earnedNow=null;

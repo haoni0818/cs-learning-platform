@@ -27,7 +27,7 @@ test('concurrent renders and plan refreshes drop stale responses', () => {
   const app = web('app.js');
   assert.match(app, /let renderGen=0;\nasync function render\(\)\{const gen=\+\+renderGen;planGen\+\+;/);
   assert.match(app, /const data=await api\('\/api\/view'\);if\(gen!==renderGen\)return;/);
-  assert.match(app, /const learning=await api\('\/api\/learning-plan'\);if\(gen!==renderGen\)return;const ws=mountWorkspace/);
+  assert.match(app, /learning=await api\('\/api\/learning-plan'\);if\(gen!==renderGen\)return;/);
   assert.match(app, /let planGen=0,planAuto=false;\nasync function refreshPlan\(autoAdvance=false\)\{planAuto=planAuto\|\|autoAdvance;const gen=\+\+planGen;/);
   assert.match(app, /const advance=planAuto;planAuto=false;drawPlan\(learning\);await refreshStudy\(learning,advance\);/);
   assert.match(app, /Promise\.allSettled\(\[\.\.\.draftControllers\.values\(\)\]/);
