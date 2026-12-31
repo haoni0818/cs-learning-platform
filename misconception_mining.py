@@ -54,8 +54,15 @@ def _rows(c,tid):
 
 def _snapshot(c,tid):
     rows,truncated=_rows(c,tid)
-    # BLOB/non-text answer or prompt rows cannot be excerpted or hashed; skip them.
-    rows=[r for r in rows if isinstance(r['answer'],str) and isinstance(r['prompt'],str) and isinstance(r['learner'],str)]
+    # BLOB/non-text rows cannot be excerpted or hashed; skip the whole
+    # row when any field that reaches the packet/fingerprint is the
+    # wrong type, not just answer/prompt/learner.
+    def _num(v):
+        return type(v) in (int,float) and v==v and abs(v)!=float('inf')
+    rows=[r for r in rows if isinstance(r['answer'],str) and isinstance(r['prompt'],str)
+          and isinstance(r['learner'],str) and isinstance(r['id'],str)
+          and isinstance(r['question_id'],str) and _num(r['score']) and _num(r['max_marks'])
+          and (isinstance(r['updated'],str) or _num(r['updated']))]
     active=knowledge._active(c,tid);version=knowledge._latest(c,tid)
     aliases={};items=[]
     # Learner names and DB IDs are not in the model-facing packet. Free text
@@ -66,6 +73,7 @@ def _snapshot(c,tid):
                       'prompt':r['prompt'][:800],'answer':r['answer'][:ANSWER_EXCERPT],
                       'score':r['score'],'max_marks':r['max_marks']})
     title=c.execute('SELECT title FROM taxonomy_types WHERE id=?',(tid,)).fetchone()[0]
+    if not isinstance(title,str):title=''
     try:known=knowledge.validate(json.loads(active['payload'])) if active else knowledge.seeds().get(tid)
     except (ValueError,TypeError,KeyError,RecursionError):known=None
     fingerprint=_hash({'tid':tid,'version':version,'active':active['version'] if active else None,'rows':rows,'truncated':truncated})

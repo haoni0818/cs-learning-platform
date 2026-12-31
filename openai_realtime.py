@@ -215,24 +215,37 @@ async def duplex(ws, peer, lease):
 
     async def speaker():
         while True:
-            event = json.loads(await peer.recv())
+            try:
+                event = json.loads(await peer.recv())
+            except (ValueError, RecursionError):
+                raise VoiceError(1011) from None
             lease.check()
+            if not isinstance(event, dict) or not isinstance(event.get("type"), str):
+                raise VoiceError(1011)
             kind = event["type"]
             if kind == "response.output_audio.delta":
                 await playback.audio(ws,event)
             elif kind == "response.created":
-                playback.generating = event["response"]["id"]
+                response = event.get("response")
+                if not isinstance(response, dict) or not isinstance(response.get("id"), str):
+                    raise VoiceError(1011)
+                playback.generating = response["id"]
             elif kind == "input_audio_buffer.speech_started":
                 await playback.interrupt(ws,peer)
             elif kind == "response.done":
-                response_id = event["response"]["id"]
+                response = event.get("response")
+                if not isinstance(response, dict) or not isinstance(response.get("id"), str) \
+                        or not isinstance(response.get("status"), str):
+                    raise VoiceError(1011)
+                response_id = response["id"]
                 if playback.generating == response_id:
                     playback.generating = None
                 # Late audio cannot follow the provider's terminal response event.
                 playback.ignored.intersection_update({playback.response,playback.generating})
-                await ws.send_json(turn_summary(event["response"]))
+                await ws.send_json(turn_summary(response))
             elif kind == "error":
-                code = event.get("error",{}).get("code")
+                error = event.get("error")
+                code = error.get("code") if isinstance(error, dict) else None
                 raise VoiceError(1013 if code in ("rate_limit_exceeded","server_error") else 1011)
             # session/response/item lifecycle, transcript and usage events carry
             # no playable audio. Only response.done declares a terminal outcome.

@@ -86,8 +86,21 @@ def finish(path,learner,aid):
                 if not d:continue
                 try:p=json.loads(d['payload'])
                 except (ValueError,TypeError,RecursionError):continue
-                text,structured=canonical(c,q['question_id'],p)
-                if text:insert_attempt(c,learner,q['question_id'],text,p['help_report'],structured,aid)
+                try:
+                    text,structured=canonical(c,q['question_id'],p)
+                    help_report=p['help_report']
+                except (ValueError,TypeError,KeyError,RecursionError):
+                    # A draft whose shape no longer matches the stored
+                    # format (config changed/removed, old payload) but
+                    # still carries a plain answer: submit that text
+                    # instead of failing the whole paper. With no
+                    # usable answer text the payload is corrupt and
+                    # finish still rolls back as before.
+                    if not isinstance(p,dict) or not isinstance(p.get('answer'),str) \
+                            or not p['answer'].strip() or len(p['answer'])>12000:raise
+                    text,structured=p['answer'].strip(),None
+                    help_report=p.get('help_report') if p.get('help_report') in ('unknown','none_reported','used_help') else 'unknown'
+                if text:insert_attempt(c,learner,q['question_id'],text,help_report,structured,aid)
             c.execute('UPDATE activities SET ended=? WHERE id=?',(time.time(),aid))
             c.execute('DELETE FROM answer_drafts WHERE learner=? AND scope=?',(learner,aid))
         count=c.execute('SELECT COUNT(attempt_id) FROM activity_questions WHERE activity_id=?',(aid,)).fetchone()[0]

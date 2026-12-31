@@ -331,7 +331,7 @@ window.Revision=(()=>{
       const item=section(parent,'rv-topic');
       node(item,'span','Ch. '+q.chapter);
       node(item,'strong',window.CSEnglish?.text(q.topic)??q.topic);
-      node(item,'span',levels[q.status]||q.status,q.status==='Needs Review'?'rv-risk':'');
+      node(item,'span',Object.hasOwn(levels,q.status)?levels[q.status]:typeof q.status==='string'?q.status:'',q.status==='Needs Review'?'rv-risk':'');
     }
   }
   function renderRecords(){

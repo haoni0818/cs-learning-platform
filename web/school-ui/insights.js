@@ -556,7 +556,7 @@ window.Insights=(()=>{
     node(card,'strong','',label(mark.question_id));
     const info=box(card,'ix-proof-marks');
     if(mark.basis==='parts'&&mark.parts?.length){
-      for(const p of mark.parts)node(info,'span','',p.part+' '+p.score+'/'+p.max_marks);
+      for(const p of mark.parts.filter(p=>p&&typeof p.part==='string'&&Number.isFinite(p.score)&&Number.isFinite(p.max_marks)).slice(0,50))node(info,'span','',p.part+' '+p.score+'/'+p.max_marks);
     }else node(info,'span','','Whole question · '+mark.score+'/'+mark.max_marks);
     const source=mark.source==='teacher'?'Teacher':mark.source==='ai'?'AI practice':'';
     node(card,'small','',[mark.first?'First attempt':'Previous attempt',mark.passed?'Passed':'Below target',source].filter(Boolean).join(' · '));

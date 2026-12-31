@@ -155,6 +155,7 @@ window.GuestHomework = (() => {
       }
       const form = add(panel,'form','hw-question');
       form.autocomplete = 'off';
+      form.onkeydown = e => { if (e.key === 'Enter' && (e.isComposing || e.keyCode === 229)) e.preventDefault(); };
       source(form,q,true,() => {
         if (marked(q)) markInvalid('');
         refreshAction();
@@ -202,7 +203,7 @@ window.GuestHomework = (() => {
         else saveNote.dataset.failed = 'true';
         return ok;
       }
-      input.oninput = change;
+      input.oninput = e => { if (!e?.isComposing) change(); };
       const actions = box(form,'hw-actions');
       if (index > 0 && !fromReview) {
         button(actions,'hw-link hw-prev','Previous',() => {

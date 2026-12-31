@@ -133,6 +133,11 @@ class AttemptUpdates:
                 self.watchers.pop(scope, None)
         if len(self.watchers.get(key, ())) >= 16:
             raise HTTPException(429, 'Too many open live windows for this user or class.')
+        # The shared class-community scope also needs a bound: the
+        # per-user cap alone lets it grow without limit as more
+        # students join, and every community notify walks the set.
+        if len(self.watchers.get('c' + class_key, ())) >= 4096:
+            raise HTTPException(429, 'Too many open live windows for this user or class.')
         authorization=request.headers.get('authorization','')
         digest = hashlib.sha256(authorization[7:].encode()).digest() if authorization else None
 

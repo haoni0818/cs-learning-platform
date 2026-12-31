@@ -384,8 +384,9 @@ window.PaperDrill=(()=>{
       }
     }
     answer.spellcheck=false;answer.autocapitalize='off';answer.autocomplete='off';
-    answer.placeholder=({integer:'Whole number',hex:'Hexadecimal digits',binary:'Enter the required bits',
-      letter:'Letter',word:'Follow the prompt',term:'Short answer',decimal:'Number'})[q.format]||'Your answer';
+    const placeholders={integer:'Whole number',hex:'Hexadecimal digits',binary:'Enter the required bits',
+      letter:'Letter',word:'Follow the prompt',term:'Short answer',decimal:'Number'};
+    answer.placeholder=Object.hasOwn(placeholders,q.format)?placeholders[q.format]:'Your answer';
     answer.setAttribute('aria-describedby','pd-task pd-feedback');
     answer.inputMode=q.format==='decimal'?'decimal':['binary','integer'].includes(q.format)?'numeric':'text';
     answer.enterKeyHint='done';

@@ -432,7 +432,7 @@ function showAIResult(outcome,row) {
     text(outcome,'h4','Breakdown');
     const list=text(outcome,'ul','');
     list.className='ai-points';
-    for (const point of points) {
+    for (const point of points.slice(0,50)) {
       const line=text(list,'li','');
       line.className='ai-point';
       const section=text(line,'div','');
@@ -466,7 +466,7 @@ function updateAttempt(view,row) {
       const scores=text(outcome,'div','');
       scores.className='part-awards';
       scores.setAttribute('aria-label','Teacher breakdown');
-      for(const p of teacherPoints){
+      for(const p of teacherPoints.slice(0,50)){
         text(scores,'span',p.part+'  '+p.awarded+'/'+p.max_marks).className=
           p.awarded===p.max_marks?'part-full':'part-mark';
       }

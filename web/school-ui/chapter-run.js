@@ -218,7 +218,7 @@ window.ChapterRun=(()=>{
     const hint={binary:'Keep all leading zeros',hex:'Two hexadecimal digits',letter:'Check capitalisation',denary:'Whole number only'};
     const line=box(form,'cr-answer-label');
     const label=node(line,'label','','Your answer');label.htmlFor='cr-input';
-    node(line,'small','',hint[q.format]);
+    node(line,'small','',Object.hasOwn(hint,q.format)?hint[q.format]:'');
     const field=box(form,'cr-input');
     const answer=node(field,'input','cr-answer');
     answer.id='cr-input';answer.required=true;answer.maxLength=32;answer.spellcheck=false;answer.autocomplete='off';answer.autocapitalize='off';answer.enterKeyHint='done';
