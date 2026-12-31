@@ -242,6 +242,13 @@
       add(original,'summary','Original question');
       add(original,'div').id='paper-image';
       add(compare,'div').id='paper-group-list';
+    }else if(code&&marking){
+      compare.className+=' paper-mark-workspace';
+      const reference=add(compare,'section');reference.className='paper-reference-column';
+      add(reference,'div').id='paper-scheme-reference';
+      const original=add(reference,'details');original.className='paper-original-reference';
+      add(original,'summary','Original question');
+      add(original,'div').id='paper-image';
     }else add(compare,'div').id='paper-image';
     if(code){
       const response=add(compare,'div');response.className='paper-response';
@@ -261,6 +268,7 @@
       for(const key of ['paper-group-progress','paper-group-actions','paper-group-list'])el(key).replaceChildren();
     }
     marking?.detach();
+    el('paper-scheme-reference')?.replaceChildren();
     if(selected.code){
       const v=rows.get(selected.code)[selected.index];
       el('paper-times').textContent='Received '+Reader.time(v.received)+' · Device '+Reader.time(v.submitted)+' · Shanghai';
@@ -273,7 +281,7 @@
           menu.value=next;menu.onchange();
           review.scrollIntoView({block:'start'});
           el('paper-mark')?.focus({preventScroll:true});
-        });
+        },el('paper-scheme-reference'));
       }
     }
     const host=el('paper-image');

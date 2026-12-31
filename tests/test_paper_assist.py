@@ -13,6 +13,7 @@ import bank_grading
 from openai_responses import ProviderError
 from paper_assist import AssistError, grade, preview, _part_comment
 from question_bank import Catalog, publication_fingerprint
+from scripts.teacher_assist import Desk
 
 
 QID = "9618_w22_13_q9"
@@ -34,6 +35,49 @@ class TargetedComments(unittest.TestCase):
         self.assertNotIn('four-bit', comment("Calculator display converts one digit at a time."))
         self.assertNotIn('Calculator', comment("A bank needs accuracy."))
         self.assertEqual(points[0]["awarded"], 1)
+
+
+class GradingTriage(unittest.TestCase):
+    def setUp(self):
+        self.material = {"prompt": "Synthetic fixed-response worksheet.",
+                         "rubric": "9(a) | 010011 | 1\n9(b) | -18 | 1",
+                         "images": [], "parts": {"(a)": 1, "(b)": 1}, "max_marks": 2}
+        self.enterContext(patch("paper_assist._materials", return_value=self.material))
+        self.post = self.enterContext(patch("openai_responses.post_response", return_value={"status": "incomplete"}))
+
+    @staticmethod
+    def grade_from_preview(desk, answer):
+        row, = desk.process("teacher", "preview", {"rows": [{"id": QID, "answer": answer}]})["rows"]
+        result = desk.process("teacher", "grade", {"ticket": row["ticket"], "confirmed": True, "triage": True})
+        return row, result
+
+    def test_exact_cells_bypass_provider_even_when_request_budget_is_spent(self):
+        desk = Desk((), max_calls=0)
+        row, result = self.grade_from_preview(desk, "(a) 010 011\n(b) −18")
+        self.assertIs(row["fixed"], True)
+        self.assertEqual(result["mark"], 2)
+        self.assertEqual(result["review"], dict.fromkeys(("(a)", "(b)"), {"status": "verified", "choices": [1]}))
+        self.assertNotIn(self.material["rubric"], json.dumps(result))
+        self.assertEqual(desk.calls, 0)
+        self.post.assert_not_called()
+
+    def test_unverified_suggestion_keeps_the_labeled_match_and_leaves_other_mark_undecided(self):
+        desk = Desk(())
+        row, result = self.grade_from_preview(desk, "(a) 010011\n(b) approximately eighteen")
+        self.assertIs(row["fixed"], False)
+        self.assertIsNone(result["mark"])
+        self.assertEqual([p["awarded"] for p in result["points"]], [1, None])
+        self.assertEqual(result["review"]["(b)"], {"status": "needs_review", "choices": [0, 1]})
+        self.assertEqual(desk.calls, 1)
+        self.post.assert_awaited_once()
+
+    def test_unclear_headings_or_redactions_do_not_silently_confirm_marks(self):
+        desk = Desk(("Fictional Learner",))
+        for answer in ("(a) 010011\n(a) -18", "(a) 010011\nName: Fictional Learner\n(b) -18"):
+            with self.subTest(answer=answer):
+                row, result = self.grade_from_preview(desk, answer)
+                self.assertIs(row["fixed"], False)
+                self.assertEqual([p["awarded"] for p in result["points"]], [None, None])
 
 
 def sha(blob):

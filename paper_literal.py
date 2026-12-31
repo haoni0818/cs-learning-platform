@@ -41,6 +41,17 @@ def literals(rubric, limits):
     return keys
 
 
+def confirmed_matches(record):
+    """Award only an exact, explicitly labelled single-mark match."""
+    limits = record["parts"]
+    answers = sections(record["answer"], limits)
+    if not answers:
+        return {}
+    keys = literals(record["rubric"], limits)
+    return {part: 1 for part, expected in keys.items()
+            if _literal(answers[part].lstrip(":：").strip()) == expected}
+
+
 def agrees(record, points):
     limits = record['parts']
     answers = sections(record['answer'], limits)

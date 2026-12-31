@@ -25,7 +25,8 @@ if not __package__:
 import httpx
 import class_assist
 from openai_settings import _windows_secret, api_key
-from paper_assist import AssistError, _model, preview, grade
+from paper_assist import (AssistError, _model, grade, manual_review, preview,
+                          review_choices, review_without_suggestion)
 from scripts.build_class_pages import PROJECT
 from scripts.build_cloud_teacher import render
 
@@ -79,6 +80,8 @@ class Ticket:
     expires: float
     model: str
     task: class_assist.Task | None = None
+    fixed: bool = False
+    redacted: bool = False
 
 
 def _preview_rows(body):
@@ -148,14 +151,18 @@ class Desk:
                     result['slot'] = r['slot']
                 if not checked['blocked']:
                     key = secrets.token_urlsafe(32)
-                    pending[key] = Ticket(uid, qid, checked['answer'], self.now()+TICKET_SECONDS, checked['model'], item)
+                    pending[key] = Ticket(uid, qid, checked['answer'], self.now()+TICKET_SECONDS,
+                                          checked['model'], item, checked.get('fixed') is True,
+                                          checked.get('redacted') is True)
                     result['ticket'] = key
                 answers.append(result)
             with self.lock:
                 # Editing any preview revokes all tickets from the previous batch.
                 self.tickets = pending
             return {'rows': answers}
-        if (action != 'grade' or set(body) != {'ticket', 'confirmed'} or body['confirmed'] is not True or
+        triage = body.get('triage') is True
+        fields = {'ticket', 'confirmed', 'triage'} if triage else {'ticket', 'confirmed'}
+        if (action != 'grade' or set(body) != fields or body['confirmed'] is not True or
                 not isinstance(body['ticket'], str)):
             raise AssistError('invalid')
         with self.lock:
@@ -165,15 +172,30 @@ class Desk:
             if entry.model != _model():
                 del self.tickets[body['ticket']]
                 raise AssistError('expired')
-            if self.calls >= self.max_calls:
+            if not entry.fixed and self.calls >= self.max_calls:
                 raise AssistError('rate_limited')
             # Consume before the model call. A timeout cannot double-charge
             # through an automatic retry, double-click or stale browser tab.
             del self.tickets[body['ticket']]
-            self.calls += 1
-        if entry.task is not None:
-            return class_assist.grade(entry.task, entry.text, self.names)
-        return grade(entry.qid, entry.text, self.names)
+            if not entry.fixed:
+                self.calls += 1
+        try:
+            if entry.task is not None:
+                result = class_assist.grade(entry.task, entry.text, self.names)
+                if triage:
+                    result['review'] = review_choices(dict.fromkeys(entry.task.labels, 1))
+                return result
+            if entry.fixed:
+                return grade(entry.qid, entry.text, self.names, fixed_only=True)
+            if entry.redacted:
+                return grade(entry.qid, entry.text, self.names, allow_fixed=False)
+            return grade(entry.qid, entry.text, self.names)
+        except AssistError as error:
+            if not triage or error.code != 'unverified':
+                raise
+            if entry.task is not None:
+                return manual_review(dict.fromkeys(entry.task.labels, 1), entry.model)
+            return review_without_suggestion(entry.qid, entry.text, allow_fixed=not entry.redacted)
 
 
 def assets(web_config):
