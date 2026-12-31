@@ -117,7 +117,7 @@ class Catalog:
         if task_type is not None:
             if not isinstance(task_type, str):
                 raise ValueError("task_type must be a string")
-            filters.append("EXISTS (SELECT 1 FROM json_each(task_types) WHERE value=?)")
+            filters.append("CASE WHEN json_valid(task_types) THEN EXISTS (SELECT 1 FROM json_each(task_types) WHERE value=?) ELSE 0 END")
             params.append(task_type)
         where = (" WHERE " + " AND ".join(filters)) if filters else ""
         sql = "SELECT id,topic,paper,max_marks,task_type,task_types,practice_ready,provenance FROM questions" + where
@@ -165,9 +165,9 @@ class Catalog:
                 sql += " AND published=1"
         with closing(self._connect()) as db:
             row = db.execute(sql, (question_id,)).fetchone()
-        if row is None:
+        if row is None or not isinstance(row[0], (bytes, bytearray)):
             return None
-        blob = self._question_png(question_id, row[0])
+        blob = self._question_png(question_id, bytes(row[0]))
         if reviewed_sha256 is not None and hashlib.sha256(blob).hexdigest() != reviewed_sha256:
             return None
         return blob
@@ -204,7 +204,7 @@ class Catalog:
             rows = db.execute("""SELECT q.*,i.png FROM questions q LEFT JOIN question_images i
                 ON i.question_id=q.id ORDER BY q.id""")
             for row in rows:
-                if not row["png"]:
+                if not isinstance(row["png"], (bytes, bytearray)) or not row["png"]:
                     raise ValueError("Missing question image: " + row["id"])
                 png = self._question_png(row["id"], row["png"])
                 yield self._publication(row, png), png
@@ -214,8 +214,8 @@ class Catalog:
         with closing(self._connect()) as db:
             row = db.execute("""SELECT q.*,i.png FROM questions q JOIN question_images i
                 ON i.question_id=q.id WHERE q.id=? AND q.practice_ready=0""", (question_id,)).fetchone()
-        if row and row["png"]:
-            png = self._question_png(question_id, row["png"])
+        if row and isinstance(row["png"], (bytes, bytearray)) and row["png"]:
+            png = self._question_png(question_id, bytes(row["png"]))
             if publication_fingerprint(self._publication(row, png)) == fingerprint:
                 return png
         return None

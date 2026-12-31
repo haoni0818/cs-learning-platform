@@ -113,7 +113,9 @@ def plan(path,learner,*,connection=None,now=None,include_context=False):
         # Corrupt rows (text/NaN score, marks or timestamp) degrade to no
         # evidence instead of crashing the whole plan for the learner.
         if not (_finite(a['score']) and _finite(q['max_marks']) and q['max_marks']>0 and _finite(a['created'])):continue
-        e={'attempt_id':a['id'],'question_id':q['question_id'],'variant_id':q['variant_id'],'ratio':a['score']/q['max_marks'],'created':a['created']}
+        ratio=a['score']/q['max_marks']
+        if ratio!=ratio or ratio in (float('inf'),float('-inf')):continue
+        e={'attempt_id':a['id'],'question_id':q['question_id'],'variant_id':q['variant_id'],'ratio':ratio,'created':a['created']}
         is_independent=a['teacher_confirmed']==1 and eligible(a)
         if include_context:
             e['independent']=is_independent

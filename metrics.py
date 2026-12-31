@@ -165,6 +165,20 @@ class Counters:
         """Fold one validated event into counters. Returns nothing stored raw."""
         week = week_key(event["day"])
         kind, fields = event["type"], event["fields"]
+        # Resolve every field before mutating so a malformed event cannot
+        # leave a partial count behind.
+        if kind == "primary_task_click":
+            fields['task_type']
+        elif kind == "first_action":
+            fields['seconds']
+        elif kind == "daily_complete":
+            fields["first_try_correct"]
+        elif kind == "delayed_check_result":
+            fields['lag']; fields['outcome']
+        elif kind == "return_after_gap":
+            fields['gap_bucket']; fields['returned']
+        elif kind == "due_backlog_snapshot":
+            fields["backlog_median"]
         with self._lock:
             self._add(week, f"count:{kind}")
             if kind == "primary_task_click":
@@ -185,13 +199,16 @@ class Counters:
                     self.data[slot] = max(self.data.get(slot, 0), fields["active_students"])
 
     def get(self, week, key, default=0):
-        return self.data.get(f"{week}|{key}", default)
+        with self._lock:
+            return self.data.get(f"{week}|{key}", default)
 
     def weeks(self):
-        return sorted({slot.split("|", 1)[0] for slot in self.data})
+        with self._lock:
+            return sorted({slot.split("|", 1)[0] for slot in self.data})
 
     def to_json(self):
-        return json.dumps({"version": 1, "counters": self.data}, sort_keys=True)
+        with self._lock:
+            return json.dumps({"version": 1, "counters": dict(self.data)}, sort_keys=True)
 
     @classmethod
     def from_json(cls, text):

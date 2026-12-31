@@ -11,6 +11,11 @@ def _text(s,limit):
     except UnicodeEncodeError:return False
     return True
 
+def _encodable(s):
+    try:s.encode('utf-8')
+    except UnicodeEncodeError:return False
+    return True
+
 def config(value):
     if not isinstance(value,dict):raise ValueError('Invalid answer format')
     kind=value.get('kind')
@@ -29,7 +34,7 @@ def normalize(cfg,payload):
     if kind=='working':
         if set(payload)!={'kind','working','result'}:raise ValueError('Invalid calculation')
         w,r=payload['working'],payload['result']
-        if not isinstance(w,str) or not isinstance(r,str) or len(w)>9000 or not 1<=len(r.strip())<=1000:raise ValueError('Enter a final answer and valid working')
+        if not isinstance(w,str) or not isinstance(r,str) or len(w)>9000 or not 1<=len(r.strip())<=1000 or not _encodable(w) or not _encodable(r):raise ValueError('Enter a final answer and valid working')
         return f'Working:\n{w}\nFinal answer:\n{r}'
     if kind=='truth_table':
         n=cfg['inputs'];width=len(cfg['columns'])-n;rows=payload.get('outputs')
@@ -41,7 +46,7 @@ def normalize(cfg,payload):
     for node in nodes:
         if not isinstance(node,dict) or set(node)!={'id','type','label','x','y'}:raise ValueError('Invalid node')
         i,t,l,x,y=(node[k] for k in ('id','type','label','x','y'))
-        if type(i) is not int or not 1<=i<=9999 or i in ids or t not in cfg['node_types'] or not isinstance(l,str) or len(l)>40 or any(type(v) not in (int,float) or not 0<=v<=1 or not math.isfinite(v) for v in (x,y)):raise ValueError('Invalid node')
+        if type(i) is not int or not 1<=i<=9999 or i in ids or t not in cfg['node_types'] or not isinstance(l,str) or len(l)>40 or not _encodable(l) or any(type(v) not in (int,float) or not 0<=v<=1 or not math.isfinite(v) for v in (x,y)):raise ValueError('Invalid node')
         ids.add(i);lines.append(f'Node {i}: {t}, {json.dumps(l,ensure_ascii=False)}, position ({x:.3f}, {y:.3f})')
     seen=set();connector=' -> ' if cfg['directed'] else ' -- '
     for edge in edges:

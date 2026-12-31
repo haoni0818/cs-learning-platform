@@ -88,8 +88,9 @@ def ask(path,learner,attempt_id,message,provider=None):
         _context(c,learner,attempt_id)
         n=c.execute('SELECT COUNT(*) FROM tutor_turns WHERE attempt_id=?',(attempt_id,)).fetchone()[0]
         if n!=total:raise ValueError('Conversation changed; refresh and try again')
-        c.execute('INSERT INTO tutor_turns VALUES(?,?,?,?,?)',(attempt_id,n+1,message.strip(),reply,time.time()))
-    return {'seq':n+1,'question':message.strip(),'reply':reply}
+        seq=c.execute('SELECT COALESCE(MAX(seq),0)+1 FROM tutor_turns WHERE attempt_id=?',(attempt_id,)).fetchone()[0]
+        c.execute('INSERT INTO tutor_turns VALUES(?,?,?,?,?)',(attempt_id,seq,message.strip(),reply,time.time()))
+    return {'seq':seq,'question':message.strip(),'reply':reply}
 
 # Question-scoped conversation, shared by text and voice. Legacy attempt threads remain intact.
 SCHEMA += '''
@@ -191,11 +192,12 @@ def question_ask(path,learner,question_id,message,draft=None,provider=None,*,str
         _question_context(c,learner,question_id)
         n=c.execute('SELECT COUNT(*) FROM question_tutor_turns WHERE learner=? AND question_id=?',(learner,question_id)).fetchone()[0]
         if n!=total:raise ValueError('Conversation changed; refresh and try again')
+        seq=c.execute('SELECT COALESCE(MAX(seq),0)+1 FROM question_tutor_turns WHERE learner=? AND question_id=?',(learner,question_id)).fetchone()[0]
         saved=time.time()
-        c.execute('INSERT INTO question_tutor_turns VALUES(?,?,?,?,?,?)',(learner,question_id,n+1,message.strip(),reply,saved))
-        adaptive_teaching.capture(c,learner,question_id,n+1,decision,saved)
+        c.execute('INSERT INTO question_tutor_turns VALUES(?,?,?,?,?,?)',(learner,question_id,seq,message.strip(),reply,saved))
+        adaptive_teaching.capture(c,learner,question_id,seq,decision,saved)
         transfer=adaptive_teaching.transfer_candidate(c,learner,question_id) if decision['strategy'] in ('direct_explanation','worked_example') else None
-    result={'seq':n+1,'question':message.strip(),'reply':reply}
+    result={'seq':seq,'question':message.strip(),'reply':reply}
     if transfer is not None:result['transfer_practice']=transfer
     if snap is not None:
         result['observations']=multimodal.public_observations(context)

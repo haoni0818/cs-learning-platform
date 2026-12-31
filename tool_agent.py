@@ -59,7 +59,7 @@ class ToolSet:
         n=m.get('next_practice')
         self.next={k:copy.deepcopy(n[k]) for k in ('type_id','title','topic','reason','review_due') if k in n} if isinstance(n,dict) else None
     def execute(self,name,raw):
-        if name not in BASE_NAMES:return {'ok':False,'error':'unknown_tool'}
+        if not isinstance(name,str) or name not in BASE_NAMES:return {'ok':False,'error':'unknown_tool'}
         try:
             if not isinstance(raw,str) or len(raw)>1000:raise ValueError()
             def unique(pairs):
