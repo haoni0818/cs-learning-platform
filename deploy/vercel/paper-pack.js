@@ -140,7 +140,7 @@ window.PaperPack=(()=>{
     return {base:draft.base,question:ids.indexOf(draft.current)+1,answered};
   }
 
-  function archive(pack,{profile,storageKey,cloud},versions=[],accountDraft=null) {
+  function archive(pack,{profile,storageKey,cloud,due,draftUnavailable},versions=[],accountDraft=null) {
     valid(typeof profile==='string' && code.test(profile) && typeof storageKey==='string' && storageKey.length,
       'Select a student or local profile before opening a paper.');
     const ids=pack.items.map(q=>q.id);
@@ -158,7 +158,9 @@ window.PaperPack=(()=>{
       valid(d===null || validDraft(d,ids));
       return state;
     };
-    let previous,work,remote=null,reviewed=false;
+    let previous,work,remote=null,reviewed=false,reset=false;
+    const resetKey=d=>'reset:'+d.base+':';
+    const atBaseline=()=>!work.draft||!work.draft.base&&!ids.some(id=>work.draft.answers[id].trim());
     const validCopy=d=>keys(d,['base','current','answers','stamp'])&&d.base===work.versions.length&&
       d.base<maxVersions&&ids.includes(d.current)&&check(d.answers)&&ids.some(k=>d.answers[k].trim())&&
       typeof d.stamp==='string'&&Number.isFinite(Date.parse(d.stamp));
@@ -181,7 +183,13 @@ window.PaperPack=(()=>{
       valid(!work.draft||work.draft.base<=work.versions.length);
       if(cloud&&accountDraft){
         remote=accountDraft;
-        if(!work.draft||!work.draft.base&&!ids.some(id=>work.draft.answers[id].trim())){
+        const stamp=previous===null?null:localStorage.getItem(origin);
+        if(!due&&atBaseline()&&stamp?.startsWith(resetKey(remote))){
+          // A local reset belongs to the observed account draft only. If
+          // another device has edited it, compare before using either copy.
+          reset=true;
+          reviewed=stamp===resetKey(remote)+remote.stamp;
+        }else if(atBaseline()){
           // Open in memory. A student reading a draft on another device need
           // not leave a second stored copy just by opening Homework.
           work.draft={base:remote.base,current:remote.current,answers:{...remote.answers},
@@ -189,34 +197,44 @@ window.PaperPack=(()=>{
           reviewed=true;
         }else{
           reviewed=work.draft.base===remote.base&&(same(work.draft.answers,remote.answers)||
-            localStorage.getItem(origin)===remote.stamp);
+            stamp===remote.stamp);
         }
       }
     }catch{throw Error('Cannot open saved answers safely. Check access and browser storage before continuing.');}
+    const places=window.PaperParts?.places?.(key,work.draft);
     function unchanged(){
       valid(localStorage.getItem(key)===previous,'Another tab changed this paper. Copy any unsaved text and reopen it.');
     }
-    function save(state){
+    function save(state,replace=false){
       const text=JSON.stringify(inspect(cloud?{versions:[],draft:state.draft}:state));
+      const hadEdits=!atBaseline();
       unchanged();
       localStorage.setItem(key,text);
       previous=text;work=state;
-      rememberOrigin();
+      places?.updated(state.draft,replace);
+      rememberOrigin(hadEdits);
     }
-    // Only the server revision goes in this side key. A missing revision
-    // causes another comparison, never a silent replacement.
-    function rememberOrigin(){
+    // Store version metadata only. Timed papers must still show whatever is
+    // queued for submission if removing a reset draft was interrupted.
+    function rememberOrigin(hadEdits=false){
       if(!cloud)return;
       try{
         unchanged();
-        if(remote&&reviewed&&work.draft)localStorage.setItem(origin,remote.stamp);
+        // Moving between questions also saves the position. A failed account
+        // read must not erase an earlier reset. For a new reset, omit the
+        // unverified stamp so a later account copy always needs comparison.
+        if(draftUnavailable&&!due&&!remote&&atBaseline()){
+          if(hadEdits)localStorage.setItem(origin,resetKey({base:work.versions.length}));
+          return;
+        }
+        if(remote&&reviewed&&(work.draft||!due))localStorage.setItem(origin,(!due&&atBaseline()?resetKey(remote):'')+remote.stamp);
         else localStorage.removeItem(origin);
       }catch{/* The answer archive itself was already saved. */}
     }
-    const compare=()=>!!remote&&!reviewed&&!!work.draft&&!same(work.draft.answers,remote.answers);
+    const compare=()=>!!remote&&!reviewed&&(reset||!!work.draft&&!same(work.draft.answers,remote.answers));
     function applyCopy({current,answers}){
       valid(!pending&&!stale()&&remote&&check(answers)&&ids.includes(current));
-      writeDraft(current,answers);
+      writeDraft(current,answers,!same(work.draft?.answers,answers));
       reviewed=true;
       rememberOrigin();
     }
@@ -255,10 +273,10 @@ window.PaperPack=(()=>{
       }
       return {answers,conflicts};
     }
-    function writeDraft(current,answers){
+    function writeDraft(current,answers,replace=false){
       const draft=same(answers,latest()?.answers)?null:
         {base:work.versions.length,current,updated:new Date().toISOString(),answers:{...answers}};
-      save({versions:work.versions,draft});
+      save({versions:work.versions,draft},replace);
     }
     function rebase(choices={}){
       const plan=merge();
@@ -268,7 +286,7 @@ window.PaperPack=(()=>{
         valid(['draft','latest'].includes(choices[id]),'Choose which answer to keep.');
         if(choices[id]==='draft')plan.answers[id]=work.draft.answers[id];
       }
-      writeDraft(work.draft.current,plan.answers);
+      writeDraft(work.draft.current,plan.answers,true);
       if(remote&&same(work.draft?.answers,remote.answers)){
         reviewed=true;
         rememberOrigin();
@@ -287,6 +305,7 @@ window.PaperPack=(()=>{
     let pending=false,unconfirmed=null;
     function confirmed(row){
       work={versions:[...work.versions,row],draft:null};
+      places?.updated(null);
       remote=unconfirmed=null;
       // Never erase a draft edited in a second tab while awaiting confirmation.
       try{
@@ -344,14 +363,18 @@ window.PaperPack=(()=>{
     }
     return {
       draft,submit,checkReceipt,exportFile,latest,rebase,syncCopy,applyCopy,
+      places,
       get savedHere(){
         try{unchanged();return !!work.draft&&!!previous;}
         catch{return false;}
       },
       get comparison(){
         if(!compare()||stale())return null;
-        return {local:{current:work.draft.current,answers:{...work.draft.answers}},remote,
-          baseline:latest()?.answers??{}};
+        return {local:{current:this.current,answers:this.answers},remote,reset,baseline:latest()?.answers??{}};
+      },
+      get resetComparison(){
+        if(due||!remote||!reviewed||pending||unconfirmed||stale()||!atBaseline()||same(this.answers,remote.answers))return null;
+        return {local:{current:this.current,answers:this.answers},remote,reset:true,baseline:latest()?.answers??{}};
       },
       get copy(){
         const d=work.draft;
@@ -503,6 +526,7 @@ window.PaperPack=(()=>{
     }
     function release(){
       if(timer)clearTimeout(timer);again=false;clear();feedback.clear();received.clear();feedbackUnavailable=false;pack=book=answers=null;
+      paperToken=null;
       dirty=loading=rebased=draftUnavailable=false;
     }
     function close(){
@@ -520,6 +544,41 @@ window.PaperPack=(()=>{
       progress(path?.edited.length?{version:v,resume:path.resume,
         ids:path.indices.map(i=>pack.items[i].id),edited:path.edited.map(i=>pack.items[i].id)}:null);
     }
+    // The position belongs to this history entry only. A new visit from
+    // Today, a different profile or a newer submission gets its own view.
+    let paperToken;
+    function rememberView(view,index){
+      if(!paperToken||!book||!available()||window.location?.hash!=='#homework')return;
+      try{
+        const entry={...window.history.state};
+        if(view)entry.paperView={token:paperToken,version:book.latest()?.version??0,view,index};
+        else delete entry.paperView;
+        window.history.replaceState(entry,'');
+      }catch{/* A blocked history API must not interrupt editing. */}
+    }
+    function restoreView(){
+      if(!paperToken||focus||resume!=null||book.stale||book.comparison)return false;
+      const version=book.latest()?.version??0;
+      let saved;
+      try{saved=window.history.state?.paperView;}catch{return false;}
+      if(initialQuestion==null&&saved?.token===paperToken&&saved.version===version){
+        const {view,index}=saved;
+        if(view==='receipt'&&version){receipt();return true;}
+        if(Number.isInteger(index)&&pack.items[index]){
+          if(view==='view'&&version)initialQuestion=pack.items[index].id;
+          if(version<maxVersions&&['edit','revise','review'].includes(view)){
+            const revision=view==='review'&&version?'review':view==='revise'&&feedback.has(version);
+            edit(index,revision);return true;
+          }
+        }
+      }
+      const index=pack.items.findIndex(q=>q.id===initialQuestion);
+      if(index>=0&&version){
+        if(feedback.has(version)){initialQuestion=null;markedQuestion(version,index);return true;}
+        rememberView('view',index);
+      }
+      return false;
+    }
     async function open(data,versions,anchor,returns,unavailable,times,copy){
       // Decode one at a time, releasing the full-size surface immediately.
       // A corrupt later question must not leave an unusable assignment.
@@ -531,7 +590,7 @@ window.PaperPack=(()=>{
         (await decode(item)).close();
       }
       if(!anchor.isConnected)return;
-      const local=archive(data,{profile,storageKey,cloud},versions,copy);
+      const local=archive(data,{profile,storageKey,cloud,due,draftUnavailable},versions,copy);
       pack=data;book=local;
       current=Math.max(0,pack.items.findIndex(q=>q.id===book.current));
       if(showNotes)notebook?.open(true);
@@ -541,6 +600,12 @@ window.PaperPack=(()=>{
         for(const {version} of versions)if(timestamp(times?.[version]))received.set(version,times[version]);
         feedback=returnedMarks(data,versions,returns);
         feedbackUnavailable=unavailable===true||(returns!=null&&(!Array.isArray(returns)||feedback.size!==returns.length));
+      }
+      if(cloud&&!due&&window.location?.hash==='#homework'&&local.places?.paperToken){
+        const token=await local.places.paperToken();
+        if(!anchor.isConnected||book!==local||window.location.hash!=='#homework')return;
+        paperToken=token;
+        if(restoreView()){reportProgress();return;}
       }
       if(desk&&due){
         const lock=()=>{
@@ -705,7 +770,9 @@ window.PaperPack=(()=>{
         ctx.imageSmoothingEnabled=true;
         ctx.imageSmoothingQuality='high';
         ctx.drawImage(original,0,0,width,canvas.height);
+        const first=!canvas.dataset.ready;
         canvas.dataset.ready='true';
+        if(first)canvas.dispatchEvent?.(new Event('paperpaint'));
       };
       const observer=new ResizeObserver(paint);
       observer.observe(frame);
@@ -795,20 +862,25 @@ window.PaperPack=(()=>{
       add(detail,'pre','pp-submitted-answer',answer.trim()?answer:'No answer submitted.');
       if(marked)teacherNote(detail,{id},v.version);
     }
+    function compareDrafts(comparison,done,cancel){
+      heading('Compare drafts');
+      const panel=add(page,'div');
+      window.PaperCompare.render(panel,{pack,...comparison,onApply:choice=>{
+        if(!panel.isConnected||sending||expired())return;
+        try{book.applyCopy(choice);}
+        catch(e){showError(e);return;}
+        done(choice);
+      }});
+      if(cancel)button(panel,'pp-link pp-cancel-compare','Cancel',cancel);
+    }
     function edit(index,revision=false){
       const begin=()=>{
         const comparison=book.comparison;
         if(comparison){
-          heading('Compare drafts');
-          const panel=add(page,'div');
-          window.PaperCompare.render(panel,{pack,...comparison,onApply:choice=>{
-            if(!panel.isConnected||sending)return;
-            try{book.applyCopy(choice);}
-            catch(e){showError(e);return;}
+          return compareDrafts(comparison,choice=>{
             if(!revision)index=pack.items.findIndex(q=>q.id===choice.current);
             begin();
-          }});
-          return;
+          });
         }
         answers=book.answers;
         reportProgress();
@@ -880,7 +952,7 @@ window.PaperPack=(()=>{
     }
     // Typing always uses the existing local archive. Only an explicit
     // student action writes a private copy, separate from the teacher inbox.
-    function transfer(host,{submit,intro,status}={}){
+    function transfer(host,{submit,intro,status,revision=false}={}){
       if(!cloud?.saveDraft)return;
       if(draftUnavailable){
         reloadCopy(host,'Could not check the account draft. You can keep editing here.');
@@ -893,6 +965,7 @@ window.PaperPack=(()=>{
       const label=add(box,'summary');
       const body=add(box,'div','pp-copy-body');
       const help=add(body,'p','pp-note');
+      const compare=compareAccount(body,revision,submit?()=>showReview():()=>edit(current,revision));
       const store=button(body,'pp-link pp-send-copy','Save private draft',()=>persist(false));
       if(desk&&!due){
         const opt=add(body,'label','sd-private');
@@ -936,6 +1009,7 @@ window.PaperPack=(()=>{
         if(quick&&copy.saved&&!copy.matches)label.textContent='Account options';
         store.hidden=!copy.changed||copy.matches&&here;
         store.textContent=copy.matches?'Save this position':'Save private draft';
+        if(compare)compare.hidden=!book.resetComparison;
         discard.hidden=!copy.saved;
         const question=pack.items.findIndex(q=>q.id===copy.current)+1;
         const saved=copy.saved?'Account copy · Q'+question+' · '+shanghai.format(new Date(copy.stamp))+' Shanghai. ':'';
@@ -990,9 +1064,24 @@ window.PaperPack=(()=>{
       box.refresh=()=>{if(!draftUnavailable)update();};
       return box.refresh;
     }
+    // Timed papers remove a reverted draft from the auto-submission queue.
+    // Only offer the still-loaded private copy for manual-save papers.
+    function compareAccount(host,revision,cancel){
+      if(due||!window.PaperCompare?.render)return;
+      return button(host,'pp-link pp-compare-account','Compare with account',()=>{
+        if(!host.isConnected||dirty||sending||syncing||draftUnavailable||expired())return;
+        const comparison=book.resetComparison;
+        if(!comparison)return;
+        // An opt-in save queued before the reset must not save a later choice.
+        if(again){clearTimeout(timer);again=false;syncLabel.textContent='';}
+        comparison.local.current=pack.items[current].id;
+        compareDrafts(comparison,()=>edit(current,revision),cancel);
+      });
+    }
     const missingParts=q=>window.PaperParts?.missing(q,answers[q.id])||[];
     function question(index,revision=false){
       current=index;
+      rememberView(revision==='review'?'review':revision?'revise':'edit',index);
       const item=pack.items[index],last=index===pack.items.length-1;
       heading('Question '+(index+1)+' of '+pack.items.length+' · '+item.marks+(item.marks===1?' mark':' marks'));
       const workspace=window.HomeworkWorkspace;
@@ -1027,7 +1116,7 @@ window.PaperPack=(()=>{
       area.placeholder='Label each part on a new line. Keep your code indentation.';
       area.value=answers[item.id];area.maxLength=4000;
       const footer=add(response,'div','pp-answer-footer');
-      const refreshCopy=transfer(footer,{status});
+      const refreshCopy=transfer(footer,{status,revision});
       const count=add(footer,'div','pp-count');
       count.textContent=area.value.length+' / 4,000';
       let updateRoute=null;
@@ -1079,7 +1168,9 @@ window.PaperPack=(()=>{
           if(!cloud&&!last)button(tools,'pp-link pp-review-shortcut','Review changes',review);
         }
       }
-      workspace?.paper({panel:page,area,add,button,expandImage,item});
+      const returnedRow=revision===true&&previous&&answers[item.id]===previous.answers[item.id]
+        ?feedback.get(previous.version)?.items[item.id]:null;
+      workspace?.paper({panel:page,area,add,button,expandImage,item,place:book.places?.forQuestion(index,item,returnedRow)});
       function move(next){if(save(next))question(next);}
     }
     function review(){
@@ -1087,6 +1178,7 @@ window.PaperPack=(()=>{
       showReview();
     }
     function showReview(message){
+      rememberView();
       heading('Review answers');
       if(message)add(page,'p','pp-intro',message).setAttribute('role','status');
       const answered=pack.items.filter(q=>attempted(answers[q.id])).length;
@@ -1286,10 +1378,12 @@ window.PaperPack=(()=>{
     function markedQuestion(version,index){
       const result=feedback.get(version);
       if(!result||!pack?.items[index]||!available())return;
+      current=index;
       const item=pack.items[index],{mark,skill}=result.items[item.id];
       const history=book.exportFile().versions;
       const answer=history[version-1].answers[item.id];
       const latest=book.latest().version;
+      rememberView(version===latest?'view':'receipt',index);
       const partial=mark<item.marks;
       const path=plan(pack,book,result);
       const revised=path?.edited.includes(index);
@@ -1436,6 +1530,7 @@ window.PaperPack=(()=>{
     }
     function receipt(){
       const last=book.latest();
+      rememberView('receipt');
       const marked=feedback.get(last.version);
       reportProgress();
       heading((marked?'Teacher feedback':cloud?'Submitted':'Saved locally')+' · Version '+last.version);
@@ -1465,6 +1560,7 @@ window.PaperPack=(()=>{
       button(actions,cloud?'pp-link':'primary',cloud?'Download a copy':'Download submission',download);
       if(!expired()&&last.version<maxVersions)button(actions,cloud&&!marked?'primary':'pp-link',book.editing?'Continue draft':'Revise answers',
         ()=>edit(pack.items.findIndex(q=>q.id===book.current)));
+      if(!draftUnavailable&&!expired()&&book.resetComparison)compareAccount(actions,false,receipt);
       const history=add(page,'div','pp-history');
       if(last.version===maxVersions&&book.editing){
         const draft=add(history,'details'),saved=book.answers;

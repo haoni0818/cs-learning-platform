@@ -15,6 +15,63 @@ const topics = [4,4,3,5,4,4].map(n => ({cards:Array.from({length:n}, () => ({}))
 const ids = topics.flatMap((t,i) => t.cards.map((_,j) => 10*i+j));
 const pick = (state, day, pending) => ({...browser.GoalCard.pick(state, day, topics, pending)});
 
+test('Apply it keeps a paused Daily or Practice question out of the hint and answer path',()=>{
+  const day=20815,id=4,items=Array.from({length:16},(_,i)=>({prompt:'Item '+i}));
+  const state={sessions:{}},choose=pinned=>browser.GoalCard.applicationIndex(state,id,day,items,pinned);
+  assert.ok(GuestRecall.record(state,id,0,day-1,false,false,false));
+  const index=GuestRecall.pick(state,id,day,items.length);
+  assert.notEqual(index,0);
+  assert.equal(choose(),0);
+  for(const slot of ['daily','single','scheduled','skills-1']){
+    state.sessions={[slot]:{day,ids:[id],pos:0,results:[],item:index}};
+    const before=JSON.stringify(state);
+    assert.equal(choose(),0);
+    assert.equal(choose(index),null);
+    assert.equal(choose(3),index===3?null:3);
+    assert.equal(JSON.stringify(state),before);
+    state.sessions[slot].results.push(false);
+    assert.equal(choose(index),index);
+  }
+});
+
+test('two copies of a held prompt leave a tiny bank unavailable until the check finishes',()=>{
+  const day=20815,items=[{prompt:'A   question'},{prompt:'a Question '}];
+  const daily={day,ids:[0,4],pos:0,results:[],variants:{4:1}};
+  const state={sessions:{daily}};
+  const choose=()=>browser.GoalCard.applicationIndex(state,4,day,items);
+  assert.equal(choose(),null);
+  daily.day--;
+  assert.ok(Number.isInteger(choose()));
+  state.sessions={'skills-1':{...daily}};
+  assert.equal(choose(),null);
+});
+
+test('Apply it records first misses without moving waiting or due reviews or awarding a pass',()=>{
+  const source=readFileSync(path.join(__dirname,'../deploy/vercel/study.js'),'utf8');
+  const start=source.indexOf('        window.GuestRecall.remember(state,id,index,correct,peer?');
+  const end=source.indexOf('\n      }',start);
+  assert.ok(start>0&&end>start);
+  const id=4,today=20815;
+  for(const prior of [today-1,today-5,today]){
+    const state={passed:{},recent:{},tries:{}};
+    assert.ok(GuestRecall.record(state,id,0,prior,false,false,false));
+    const before=JSON.stringify(state.reviews);
+    for(const correct of [false,true]){
+      vm.runInNewContext(source.slice(start,end),{window:browser,session:{hintUsed:true},scheduled:false,
+        reviewFor:()=>GuestRecall.queue(state,today)[0],state,id,today,index:1,peer:false,code:undefined,
+        slot:'apply',correct,recall:GuestRecall,assessed:false});
+      assert.equal(JSON.stringify(state.reviews),before);
+      assert.equal(state.passed[id],undefined);
+      assert.equal(state.skillMisses[id][0].corrected,correct);
+    }
+  }
+  const state={passed:{},recent:{},tries:{}};
+  vm.runInNewContext(source.slice(start,end),{window:browser,session:{},scheduled:false,reviewFor:()=>undefined,
+    state,id,today,index:1,peer:false,code:undefined,slot:'apply',correct:false,recall:GuestRecall,assessed:false});
+  assert.equal(state.reviews[id].sourceItem,1);
+  assert.ok(state.reviews[id].due>today);
+});
+
 test('an older Again goes first, including undated legacy ratings, without changing any work', () => {
   const state = {cards:{2:false}, days:[1], passed:{2:true}};
   assert.deepEqual(pick(state, 2), {id:2, reason:'Marked Again'});

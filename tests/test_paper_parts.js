@@ -7,6 +7,79 @@ const vm=require('node:vm');
 const window={};
 vm.runInNewContext(readFileSync(join(__dirname,'../deploy/vercel/paper-parts.js'),'utf8'),{window});
 const {layout,encode,decode,missing}=window.PaperParts;
+
+function positionHarness(){
+  const storage=new Map();
+  const sessionStorage={
+    getItem:key=>storage.get(key)??null,
+    setItem:(key,value)=>storage.set(key,value),
+    removeItem:key=>storage.delete(key)
+  };
+  const tab={crypto:require('node:crypto').webcrypto,sessionStorage};
+  vm.runInNewContext(readFileSync(join(__dirname,'../deploy/vercel/paper-parts.js'),'utf8'),{window:tab,TextEncoder});
+  return {places:tab.PaperParts.places,storage,sessionStorage,tab};
+}
+test('a verified teacher gap opens the printed subpart without replacing an explicit saved blank',async()=>{
+  const {places,storage,tab}=positionHarness();
+  const item={id:'9618_s25_12_q2',width:1429,height:1738,marks:7};
+  const draft={base:1,updated:'2026-04-01T01:00:00Z'};
+  const cursor=places('paper',draft);
+  const row={mark:6,comment:'Q2(b)(ii) 2/2\nQ2(c) 1/2 — Explain how this helps the display.'};
+  const position=cursor.forQuestion(3,item,row);
+  assert.equal(await position.get(),undefined);
+  vm.runInNewContext(readFileSync(join(__dirname,'../deploy/vercel/paper-focus.js'),'utf8'),{window:tab});
+  if(!tab.PaperFocus.feedback){
+    // Older builds have no validated submark parser. Model its contract.
+    tab.PaperFocus={feedback:(id,mark,max,comment)=>comment===row.comment?
+      {lines:[{key:'bii',score:2,max:2},{key:'c',score:1,max:2}]}:undefined};
+  }
+  assert.deepEqual([...await position.get()],[3,0]);
+  assert.equal(await cursor.forQuestion(3,item,{mark:6,comment:'Q2(c) 0/2'}).get(),undefined);
+  assert.equal(await cursor.forQuestion(3,{...item,width:100},row).get(),undefined);
+  assert.equal(storage.size,0);
+  await position.set(2,1);
+  assert.deepEqual([...await places('paper',draft).forQuestion(3,item,row).get()],[2,1]);
+  assert.doesNotMatch([...storage.values()].join(''),/display|9618_|Q2/);
+});
+test('resume a specific blank only on the matching paper, account and saved draft',async()=>{
+  const {places,storage}=positionHarness();
+  const first={base:0,updated:'2026-04-01T01:00:00Z',answers:{q:'private answer'}};
+  const next={...first,updated:'2026-04-01T01:01:00Z'};
+  const scope='profile A / paper A';
+  const cursor=places(scope,first);
+  await cursor.forQuestion(6).set(2,0);
+  await Promise.all([cursor.forQuestion(3).set(2,1),cursor.updated(next)]);
+  const resumed=places(scope,next);
+  assert.deepEqual([...await resumed.forQuestion(6).get()],[2,0]);
+  assert.deepEqual([...await resumed.forQuestion(3).get()],[2,1]);
+  for(const [user,copy] of [[scope,first],[scope,{...next,base:1}],['profile B / paper A',next],['profile A / paper B',next]]){
+    assert.equal(await places(user,copy).forQuestion(6).get(),undefined);
+  }
+  assert.equal(storage.size,1);
+  assert.doesNotMatch(JSON.stringify([...storage]),/profile|paper A|private answer|2026-/);
+  await resumed.updated(null);
+  assert.equal(storage.size,0);
+  assert.equal(await resumed.forQuestion(6).get(),undefined);
+});
+test('a replacement draft cancels pending navigation and corrupt or blocked tab storage is optional',async()=>{
+  const {places,storage,sessionStorage}=positionHarness();
+  const d={base:0,updated:'2026-04-01T01:00:00Z'};
+  const cursor=places('test',d);
+  const writing=cursor.forQuestion(2).set(1,0);
+  await cursor.updated({...d,base:1},true);
+  await writing;
+  assert.equal(storage.size,0);
+  assert.equal(await cursor.forQuestion(2).get(),undefined);
+  await places('test',d).forQuestion(2).set(1,0);
+  const [[key,raw]]=[...storage];
+  storage.set(key,JSON.stringify({...JSON.parse(raw),rows:[[2,-1,0],[2,3,8],[2,'2',1]]}));
+  assert.equal(await places('test',d).forQuestion(2).get(),undefined);
+  sessionStorage.getItem=sessionStorage.setItem=()=>{throw Error('blocked');};
+  const field=places('test',d).forQuestion(3);
+  await field.set(2,1);
+  assert.deepEqual([...await field.get()],[2,1]);
+});
+
 const items=[
   ['9618_s24_13_q1',1429,1756,[4,1,1,1,2]],
   ['9618_w22_13_q9',1325,984,[1,1,2]],

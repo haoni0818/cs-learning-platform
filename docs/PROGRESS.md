@@ -128,8 +128,8 @@ In **Class insights → Daily three**, the teacher sees a suggested discussion q
 
 - The report covers today and the previous six Shanghai dates. Each learner counts at most once under **started** and once under **finished a set**. Completion requires three passes on the same date.
 - The first 24 skills are distinct within their six topics. The remaining 34 topics each have one skill group. For each group, use the learner’s most recent day on that skill. Missing work contributes no failure.
-- **First try** requires a correct first answer in that step. **Corrected** means the learner passed on a retry or a replacement. **Unresolved** means no pass on that skill on the latest day. If a student misses storage units twice, switches to BCD and passes, storage units still need attention. The step counts once towards completion.
-- The suggested question prioritises the most unresolved learners, then the most corrections, then participation. **Topic results** keeps the older, broader view. Later passes there can cover another skill within the same topic.
+- **First try** requires a correct first answer in that step. **Corrected** means the learner fixed the original question. **Replacement passed** means the learner solved a different question after the original solution was revealed. **Unresolved** means no pass on that skill on the latest day. If a student misses storage units twice, switches to BCD and passes, storage units still need attention. The step counts once towards completion.
+- The suggested question prioritises the most unresolved learners, then the most replacement passes, then corrections and participation. **Topic results** keeps the broader view. Later passes there can cover another skill within the same topic.
 
 The private teacher API uses `GET /v1/teacher/daily-review`. The default summary contains teacher view keys, dates and outcomes. `?view=roster` returns the scoped display roster. `?view=library` contains only original questions and worked solutions. All three require a teacher. The public student gateway denies the route.
 

@@ -20,16 +20,16 @@
 
   // The same prompt can be rated from Today, Saved or Mistakes while a
   // scheduled round is paused. Retain the answered prefix for the summary.
-  function resume(state, today, topics, ready) {
+  function resume(state, today, topics, ready, eligible = id => inTrack(state,Math.floor(id/10))) {
     const round = state.sessions?.cardReview;
     if (!round || round.day !== today || round.cards !== true) return null;
     const {ids,pos,results} = round;
-    if (!Array.isArray(ids) || !Number.isInteger(pos) || pos < 0 || pos >= ids.length ||
+    if (!Array.isArray(ids) || ids.length > 4 || !Number.isInteger(pos) || pos < 0 || pos >= ids.length ||
         !Array.isArray(results) || results.length !== pos || !results.every(r => typeof r === 'boolean') ||
         new Set(ids).size !== ids.length || !ids.every(id => {
           if (!Number.isInteger(id) || id < 0) return false;
           const i = Math.floor(id / 10);
-          return inTrack(state,i) && topics[i]?.cards?.[id % 10];
+          return topics[i]?.cards?.[id % 10] && eligible(id);
         })) return null;
     // An explicitly requested second pass on Again cards is allowed today,
     // even though those cards have already been scheduled for tomorrow.
@@ -40,7 +40,9 @@
     return {...round, ids:ids.slice(0,pos).concat(pending), results:results.slice()};
   }
 
-  function application(state, topics) {
+  // Only an explicit resume link can cross chapters. A recommendation after
+  // a deck must still belong to the selected chapter.
+  function application(state, topics, {acrossChapters=false}={}) {
     const round = state.sessions?.apply;
     if (!round || round.cards || round.pos !== 0 || !Array.isArray(round.ids) || round.ids.length !== 1 ||
         !Array.isArray(round.results) || round.results.length > 1 ||
@@ -49,12 +51,43 @@
     if (!Number.isInteger(id) || id < 0) return null;
     const i = Math.floor(id / 4);
     const items = topics[i]?.skills?.[id % 4]?.items;
-    if (!inTrack(state,i) || !items?.length) return null;
+    if (!items?.length || (!acrossChapters && !inTrack(state,i))) return null;
     // A completed response can resume its feedback only on the same prompt.
     if (round.results.length || round.item !== undefined) {
       if (!Number.isInteger(round.item) || !items[round.item]) return null;
     }
     return round;
+  }
+
+  // An unmarked application must not reveal an answer for a pending
+  // independent check. A resumed application keeps its original draft.
+  function applicationIndex(state,id,today,items,pinned){
+    if(!items?.length)return null;
+    const key=i=>items[i]?.prompt?.normalize('NFKC').trim().replace(/\s+/gu,' ').toLowerCase()||i;
+    const held=new Set();
+    const hold=i=>{if(Number.isInteger(i)&&items[i])held.add(key(i));};
+    for(const [slot,run] of Object.entries(state.sessions||{})){
+      if(slot==='apply'||!run||run.cards||!Array.isArray(run.ids))continue;
+      if(['daily','scheduled','single'].includes(slot)&&run.day!==today)continue;
+      const pos=run.ids.indexOf(id);
+      if(pos<0||pos<(run.results?.length??0))continue;
+      if(run.pos===pos)hold(run.item);
+      hold(run.variants?.[id]);
+      if(run.quick?.id===id)hold(run.quick.index);
+    }
+    const row=state.reviews?.[id],recall=root.GuestRecall;
+    for(const r of [row,...(Array.isArray(row?.others)?row.others:[])])if(r?.paused?.day===today)hold(r.paused.index);
+    for(const index of recall.chapterHolds?.(state,id,today)||[])hold(index);
+    const available=i=>Number.isInteger(i)&&items[i]&&!held.has(key(i));
+    if(pinned!==undefined)return available(pinned)?pinned:null;
+    const preferred=recall.pick(state,id,today,items.length);
+    if(!Number.isInteger(preferred))return null;
+    // Rehearse a previous miss instead of spending the next scheduled
+    // question, even if the learner hasn't opened that question yet.
+    const due=row?.due!=null;
+    if(due)hold(preferred);
+    const options=due?[row.sourceItem,row.lastItem]:[preferred];
+    return [...options,...items.keys()].find(i=>available(i)&&recall.sameOperation?.(id,preferred,i)!==false)??null;
   }
 
   function pick(state, today, topics, pendingIds) {
@@ -165,5 +198,5 @@
     return {id:id ?? ids[0], reason:'Recall practice'};
   }
 
-  root.GoalCard = Object.freeze({pick,resume,application,cardsFor:id=>[...(concepts[id]||[])]});
+  root.GoalCard = Object.freeze({pick,resume,application,applicationIndex,cardsFor:id=>[...(concepts[id]||[])]});
 })(window);

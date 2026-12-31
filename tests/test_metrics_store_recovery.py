@@ -79,10 +79,13 @@ class RouterRecovery(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.submit()).status_code, 202)
         before = self.path.read_bytes()
         locking = Mock(side_effect=OSError("lock busy"))
-        windows = SimpleNamespace(LK_LOCK=1, locking=locking)
-        with patch.dict(sys.modules, {"fcntl": None, "msvcrt": windows}):
+        windows = SimpleNamespace(LK_NBLCK=1, locking=locking)
+        clock = SimpleNamespace(monotonic=Mock(side_effect=[0, 6]), sleep=Mock())
+        with patch.dict(sys.modules, {"fcntl": None, "msvcrt": windows}), \
+                patch.object(metrics, "time", clock):
             result = await self.submit()
         locking.assert_called_once()
+        clock.sleep.assert_not_called()
         self.assertEqual(result.status_code, 503)
         self.assertEqual(result.json(), {"detail": "Metrics unavailable"})
         self.assertEqual(self.path.read_bytes(), before)
@@ -101,14 +104,14 @@ class RouterRecovery(unittest.IsolatedAsyncioTestCase):
                 return method(path, *args, **kwargs)
             return call
 
-        with patch.object(Path, "read_text", observe(Path.read_text)), \
+        with patch.object(Path, "open", observe(Path.open)), \
                 patch.object(Path, "write_text", observe(Path.write_text)):
             self.assertEqual((await self.submit()).status_code, 202)
-            self.assertEqual({op for op, _ in activity}, {"read_text", "write_text"})
+            self.assertEqual({op for op, _ in activity}, {"open", "write_text"})
             self.assertTrue(all(thread != loop_thread for _, thread in activity))
             activity.clear()
             await self.report()
-            self.assertEqual({op for op, _ in activity}, {"read_text"})
+            self.assertEqual({op for op, _ in activity}, {"open"})
             self.assertTrue(all(thread != loop_thread for _, thread in activity))
 
     async def test_concurrent_batches_commit_together_in_both_modes(self):

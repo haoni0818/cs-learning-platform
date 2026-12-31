@@ -460,6 +460,197 @@ test('the bank guard distinguishes cards, numeric skills and homework IDs and ig
   assert.equal(needs({days:[],skillMisses:{356:[{index:0,corrected:false}]}}),true);
 });
 
+const shanghaiDay=()=>Math.floor((Date.now()+28800000)/86400000);
+async function bothDevices(seed={}){
+  const d=shanghaiDay(),server={};
+  const first=await open(server);
+  first.account.save({days:[d-1],sessions:{daily:{day:d,ids:[1,2,3],results:[],item:0,pos:0,cards:false}},...seed});
+  await first.account.flush();
+  async function device(slot,storage=new Map()){
+    const reports=[];
+    const tab=await open(server,storage,'student',{api:{
+      async writeGoals(...args){reports.push(['goal',...args]);},
+      async writeSteps(...args){reports.push(['step',...args]);}
+    }});
+    const state=JSON.parse(tab.account.read());
+    tab.account.onOtherGoal(apply=>apply(state,slot));
+    tab.account.onRefresh(()=>false);
+    return {...tab,state,reports};
+  }
+  const daily=await device('daily'),card=await device('cardGoal');
+  function answer(tab=daily,right=true){
+    const run=tab.state.sessions.daily;
+    run.results=[right];run.hintUsed=false;
+    tab.state.tries[1]=1;
+    tab.state.recent[1]=0;
+    tab.account.save(tab.state);
+  }
+  async function rate(tab=card){
+    const state=tab.state;
+    state.cards[0]=false;
+    state.cardReviews[0]={day:d,stage:0,due:d+1};
+    state.goalCards={[d]:0};
+    state.cardMisses={0:true};
+    state.cardConfidence={sure:[1,0]};
+    tab.account.save(state);
+    await tab.account.flush();await settle();
+  }
+  return {server,d,daily,card,device,answer,rate};
+}
+
+test('a live Daily answer and an independently rated card survive a stale revision in either order',async()=>{
+  for(const cardFirst of [false,true]){
+    const {server,d,daily,card,answer,rate}=await bothDevices();
+    const active=daily.state.sessions.daily;
+    if(cardFirst)await rate();
+    answer();await daily.account.flush();
+    if(!cardFirst)await rate();
+    await settle();
+    const final=JSON.parse(server.head.payload),last=cardFirst?daily:card;
+    assert.equal(daily.state.sessions.daily,active);
+    assert.equal(last.state.goalCards[d],0);
+    assert.deepEqual([...last.state.sessions.daily.results],[true]);
+    assert.deepEqual(final.sessions.daily.results,[true]);
+    assert.equal(final.cardMisses[0],true);
+    assert.deepEqual(final.cardConfidence,{sure:[1,0]});
+    assert.deepEqual(daily.reports,[['step',d,1,3]]);
+    assert.deepEqual(card.reports,[['goal',d,false,true]]);
+    assert.equal(last.storage.size,0);
+    assert.equal(last.app.inert,false);
+    assert.equal(server.head.revision,3);
+    assert.equal(server.head.version,0);
+  }
+});
+
+test('a visible lesson keeps its live prompt on a card update without reporting the other device',async()=>{
+  const {server,d,daily,answer,rate}=await bothDevices();
+  const active=daily.state.sessions.daily;
+  await rate();
+  daily.visible();await settle();
+  assert.equal(daily.app.inert,false);
+  assert.equal(daily.state.sessions.daily,active);
+  assert.equal(daily.state.goalCards[d],0);
+  assert.deepEqual(daily.reports,[]);
+  assert.equal(server.head.revision,2);
+  answer();await daily.account.flush();
+  assert.equal(JSON.parse(server.head.payload).goalCards[d],0);
+});
+
+test('seven days of prior study do not turn automatic recap trimming into an edit',async()=>{
+  const d=shanghaiDay(),days=Array.from({length:7},(_,i)=>d-7+i);
+  const logs=Object.fromEntries(days.map(day=>[day,[1,2,3].map(id=>({id,index:0,correct:true,scheduled:false}))]));
+  const {daily,card,server,answer,rate}=await bothDevices({days,logs});
+  for(const tab of [daily,card])delete tab.state.logs[d-7];
+  answer();await daily.account.flush();
+  await rate();
+  assert.equal(card.app.inert,false);
+  const saved=JSON.parse(server.head.payload);
+  assert.deepEqual(saved.days,days);
+  assert.equal(Object.keys(saved.logs).length,6);
+  assert.deepEqual(saved.logs[d-6],logs[d-6]);
+  assert.equal(saved.goalCards[d],0);
+  assert.deepEqual(saved.sessions.daily.results,[true]);
+});
+
+test('a lost acknowledgement followed by an independent save needs no repeat commit, including on reload',async()=>{
+  for(const reload of [false,true]){
+    const {server,d,daily,answer,rate,device}=await bothDevices();
+    const commit=daily.api.commit;
+    let release;
+    const gate=new Promise(done=>{release=done;});
+    daily.api.commit=async(...args)=>{await commit(...args);await gate;throw Error('No response');};
+    answer();await settle();
+    assert.equal(server.head.revision,2);
+    await rate();
+    const tab=reload?await device('daily',daily.storage):daily;
+    if(!reload)release();
+    await tab.account.flush();await settle();
+    assert.equal(server.head.revision,3);
+    assert.equal(tab.state.goalCards[d],0);
+    assert.equal(tab.storage.size,0);
+    assert.equal(tab.app.inert,false);
+    assert.deepEqual(tab.reports,[['step',d,1,3]]);
+  }
+});
+
+test('dismissing a finished card after another device saves a Daily step cannot revive the completed card',async()=>{
+  for(const lost of [false,true]){
+    const {server,d,daily,card,answer}=await bothDevices();
+    const commit=card.api.commit;
+    let release;
+    const gate=new Promise(done=>{release=done;});
+    card.api.commit=async(...args)=>{
+      const row=await commit(...args);
+      if(row.revision===2){await gate;if(lost)throw Error('No response');}
+      return row;
+    };
+    card.state.cards[0]=true;
+    card.state.cardReviews[0]={day:d,stage:1,due:d+1};
+    card.state.goalCards={[d]:0};
+    card.state.sessions.cardGoal={day:d,ids:[0],pos:1,results:[true],cards:true};
+    card.account.save(card.state);
+    delete card.state.sessions.cardGoal;
+    card.account.save(card.state);
+    await settle();
+    assert.equal(server.head.revision,2);
+    answer();await daily.account.flush();
+    assert.equal(server.head.revision,3);
+    release();await card.account.flush();await settle();
+    const final=JSON.parse(server.head.payload);
+    assert.equal(final.sessions.cardGoal,undefined);
+    assert.equal(final.goalCards[d],0);
+    assert.deepEqual(final.sessions.daily.results,[true]);
+    assert.deepEqual(daily.reports,[['step',d,1,3]]);
+    assert.deepEqual(card.reports,[['goal',d,false,true]]);
+    assert.equal(card.app.inert,false);
+    assert.equal(card.storage.size,0);
+  }
+});
+
+test('an offline Daily survives reload after a card rating and reports its own confirmed step once',async()=>{
+  const {server,d,daily,answer,rate,device}=await bothDevices();
+  daily.api.commit=stalled;
+  answer();
+  const key='cs-pending:/:student';
+  const copy=JSON.parse(daily.storage.get(key));
+  assert.equal(copy.pair.slot,'daily');
+  assert.equal(JSON.parse(copy.payload).pair,undefined);
+  assert.deepEqual(daily.reports,[]);
+  await rate();
+  const resumed=await device('daily',daily.storage);
+  await resumed.account.flush();await settle();
+  assert.equal(resumed.state.goalCards[d],0);
+  assert.deepEqual(resumed.state.sessions.daily.results,[true]);
+  assert.deepEqual(resumed.reports,[['step',d,1,3]]);
+  assert.equal(resumed.storage.size,0);
+  assert.equal(server.head.revision,3);
+  assert.equal(JSON.parse(server.head.payload).pair,undefined);
+});
+
+test('a matching goal, divergent settings, task changes and an unfamiliar bank keep both copies protected',async()=>{
+  for(const change of [
+    data=>{data.sessions.daily.item=1;},
+    data=>{data.chapter=2;},
+    data=>{data.sessions.extra={day:shanghaiDay(),ids:[2],results:[],pos:0};},
+    data=>{data.passed[3072]=true;},
+    data=>{data.privateText='never copy';},
+    (data,head)=>{head.version=1;},
+  ]){
+    const {server,daily,answer,rate}=await bothDevices();
+    await rate();
+    const data=JSON.parse(server.head.payload);
+    change(data,server.head);
+    server.head.payload=JSON.stringify(data);
+    const previous={...server.head};
+    answer();
+    await assert.rejects(daily.account.flush());
+    assert.deepEqual(server.head,previous);
+    assert.equal(daily.app.inert,true);
+    assert.ok(daily.storage.has('cs-pending:/:student'));
+    assert.deepEqual(daily.reports,[]);
+  }
+});
+
 test('expired sessions recover pending progress only on the same signed-in account', async () => {
   const server = {};
   const tab = await open(server);
