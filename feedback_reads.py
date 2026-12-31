@@ -15,20 +15,32 @@ class Acknowledgement(BaseModel):
 def _displayed(work):
     """Match the assignment merge in Insights.publishWork before fetching reviews."""
     current = {}
-    for item in work["items"]:
-        if not item["cancelled"] and not item["superseded"]:
+    items = work.get("items") if isinstance(work, dict) else None
+    for item in items if isinstance(items, (list, tuple)) else ():
+        if (isinstance(item, dict) and isinstance(item.get("question_id"), str)
+                and not item.get("cancelled") and not item.get("superseded")):
             current.setdefault(item["question_id"], item)
-    for item in (work.get("practice_set") or {}).get("items", ()):
-        if item["optional"]:
+    practice = work.get("practice_set") if isinstance(work, dict) else None
+    practice_items = practice.get("items") if isinstance(practice, dict) else None
+    for item in practice_items if isinstance(practice_items, (list, tuple)) else ():
+        if (not isinstance(item, dict) or item.get("optional")
+                or not isinstance(item.get("question_id"), str)):
             continue
         question = item["question_id"]
         task = current.get(question)
         # When either required copy is unanswered or awaiting marks, the UI
         # displays that outstanding task. When both are marked it uses the set.
-        if task is None or (task["attempted"] and task["score"] is not None):
+        if task is None or (task.get("attempted") and task.get("score") is not None):
             current[question] = item
-    return [UUID(item["attempt_id"]) for item in current.values()
-            if item["attempted"] and item["score"] is not None and item["attempt_id"]]
+    shown = []
+    for item in current.values():
+        if not item.get("attempted") or item.get("score") is None or not item.get("attempt_id"):
+            continue
+        try:
+            shown.append(UUID(str(item["attempt_id"])))
+        except (ValueError, AttributeError, TypeError):
+            continue
+    return shown
 
 
 async def unread(db, tenant, learner, work):

@@ -35,7 +35,10 @@ def _view(day, bank, attempts, marks, archive, *, evidence=None, only=None):
     used = {family(q) for q in (*archive,*attempts)}
     protected = skill_progress.reserved(evidence)
     rows = []
-    for topic in ([only] if only else sorted(learning_links.LINKS,key=learning_links.CHAPTERS.__getitem__)):
+    topics = ([only] if isinstance(only,str) and only in learning_links.LINKS
+              else [] if only
+              else sorted(learning_links.LINKS,key=learning_links.CHAPTERS.__getitem__))
+    for topic in topics:
         relevant = [q for q in learning_links.LINKS[topic] if q in bank and
                     skill_progress._eligible(topic,q,bank)]
         all_families = {family(q) for q in relevant}

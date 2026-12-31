@@ -115,8 +115,15 @@ def _summary(paper, attempts, available):
         mode = "ai" if a["practice_only"] else "teacher"
         reviewed = a["revision"] is not None and a["score"] is not None
         score = a["score"] if reviewed else a["ai_score"]
+        # A damaged score (NaN, over the maximum, wrong type) is pending,
+        # never a total the student is shown.
+        cap = a["max_marks"]
+        if (type(score) not in (int, float) or type(cap) is not int or cap < 0
+                or not 0 <= score <= cap):
+            score = None
         items.append(dict(question_id=a["question_id"], score=score, max_marks=a["max_marks"],
-                          source="teacher" if reviewed else "ai" if score is not None else None,
+                          source="teacher" if reviewed and score is not None
+                                 else "ai" if score is not None else None,
                           feedback=a["feedback"] if reviewed else a["ai_feedback"],
                           status=a["status_message"], phase=a["phase"],
                           points=a.get("teacher_points", []) if reviewed else a["ai_points"]))
