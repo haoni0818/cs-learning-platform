@@ -40,7 +40,9 @@ window.TeacherGoals = (() => {
     const body = add(table, 'tbody');
     for (const row of rows) {
       const tr = add(body, 'tr');
-      add(tr, 'th', row.code).scope = 'row';
+      const student=add(tr, 'th', row.code);
+      student.scope='row';
+      window.TeacherAliases?.mark(student,row.code);
       for (const [key] of tasks) {
         add(add(tr, 'td'), 'span', row[key] ? 'Done' : 'No report', row[key] ? 'goal-synced' : '');
       }

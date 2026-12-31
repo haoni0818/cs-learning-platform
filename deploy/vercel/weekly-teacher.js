@@ -445,7 +445,10 @@ window.WeeklyTeacher=(()=>{
           submissions.filter(r=>!r.versions.at(-1).feedback).length+' to mark');
         for(const row of students){
           const v=row.versions.at(-1);
-          names.get(row).textContent=row.code+(v?' · V'+v.version+(v.feedback?' · Returned':' · To mark'):' · Waiting');
+          const suffix=v?' · V'+v.version+(v.feedback?' · Returned':' · To mark'):' · Waiting';
+          const label=names.get(row);
+          label.textContent=row.code+suffix;
+          window.TeacherAliases?.mark(label,row.code,suffix);
         }
         const latest=submissions.map(r=>r.versions.at(-1));
         overview.replaceChildren();
@@ -518,7 +521,9 @@ window.WeeklyTeacher=(()=>{
         viewer.replaceChildren();
         for(const [member,btn] of names)btn.setAttribute('aria-pressed',String(member===row));
         const nav=add(viewer,'div','wk-bar');
-        add(nav,'h3','',row.code+' · '+W.receipt(s,v));
+        const receipt=' · '+W.receipt(s,v);
+        const heading=add(nav,'h3','',row.code+receipt);
+        window.TeacherAliases?.mark(heading,row.code,receipt);
         if(fromReview)action(nav,'Back to class review',()=>{
           switchView(true);room.scrollIntoView({block:'start'});
         });
