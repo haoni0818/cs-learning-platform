@@ -97,9 +97,9 @@ def plan(items, today, caps=None, extra=False):
 
 def deferral_copy(count, next_on=None):
     """Student-facing reassurance; never a red badge, never silent."""
-    if not count:
+    if type(count) is not int or count < 1:
         return ""
-    when = f" from {next_on:%d %b}" if next_on else " over the next few days"
+    when = f" from {next_on:%d %b}" if type(next_on) is date else " over the next few days"
     return (f"{count} more {'is' if count == 1 else 'are'} paced{when} "
             "so today stays doable — nothing is overdue-penalised.")
 
@@ -108,7 +108,10 @@ def backlog_median(counts):
     """Teacher guardrail: class median backlog, never a personal ranking."""
     # Compare without converting unbounded Python integers to float. A
     # midpoint computed from the gap also avoids overflowing the sum.
-    values = sorted(c for c in counts if type(c) in (int, float) and 0 <= c <= float_info.max)
+    try:
+        values = sorted(c for c in counts if type(c) in (int, float) and 0 <= c <= float_info.max)
+    except TypeError:
+        return None
     if not values:
         return None
     mid = len(values) // 2

@@ -67,6 +67,10 @@ def build_map(topics, types, questions, attempts):
     """Latest teacher-reviewed submission per variant; two recent distinct variant groups.
     Inputs are already scoped to a learner. Unreviewed answers provide no mastery evidence.
     """
+    topics=topics if isinstance(topics,(list,tuple)) else []
+    types=types if isinstance(types,(list,tuple)) else []
+    questions=questions if isinstance(questions,(list,tuple)) else []
+    attempts=attempts if isinstance(attempts,(list,tuple)) else []
     out=[];by_type={}
     # Non-text ids (BLOB rows) cannot be map keys or JSON values; such
     # questions degrade to untagged instead of crashing the whole map.

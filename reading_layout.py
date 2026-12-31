@@ -57,6 +57,6 @@ def question_pages(question_id, fingerprint, marks):
                 words.append([x, y, width, size, style, len(text) if not text.strip(".") else text])
             packed.append({"width": w, "height": h, "runs": words})
         return packed
-    except (OSError, KeyError, TypeError, ValueError, AttributeError, RecursionError):
+    except (OSError, KeyError, TypeError, ValueError, AttributeError, RecursionError, OverflowError):
         pass
     return None
