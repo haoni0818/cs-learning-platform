@@ -107,6 +107,15 @@ window.TimedFeedback=(()=>{
     if(signature===v.signature)return;
     v.signature=signature;
     const body=v.body;
+    // A malformed success payload must not clear the consent/choice UI
+    // the student is looking at; offer a retry instead.
+    if(!data||typeof data!=='object'||Array.isArray(data)){
+      v.signature=null;
+      v.status.replaceChildren();
+      v.status.append('Marks are unavailable. ');
+      button(v.status,'Check status',refresh);
+      return;
+    }
     if(!data.mode){
       v.ai=data.ai_available===true;
       if(v.choosing==='ai'&&!v.ai){v.choosing='choose';v.consent=false;}
@@ -130,19 +139,22 @@ window.TimedFeedback=(()=>{
       score(body,'Blank answer',0,q.max);return;
     }
     if(!valid(q,r)){
-      add(body,'p','tf-message',r?.status||'Waiting for this question’s mark.');return;
+      add(body,'p','tf-message',typeof r?.status==='string'&&r.status?r.status:'Waiting for this question’s mark.');return;
     }
     score(body,r.source==='teacher'?'Teacher mark':'AI practice mark',r.score,q.max);
-    if(r.feedback)add(body,'p','tf-message',r.feedback);
-    if(!r.points?.length)return;
+    if(typeof r.feedback==='string'&&r.feedback)add(body,'p','tf-message',r.feedback);
+    const points=(Array.isArray(r.points)?r.points:[])
+      .filter(p=>p&&typeof p==='object'&&typeof p.part==='string'&&Number.isFinite(p.awarded))
+      .slice(0,20);
+    if(!points.length)return;
     const details=add(body,'details','tf-points');details.open=expanded??false;
     const summary=add(details,'summary','','Mark breakdown');
     if(summaryFocus)summary.focus({preventScroll:true});
-    for(const p of r.points){
+    for(const p of points){
       const line=add(details,'div','tf-point');
       const cap=Number.isInteger(p.max_marks)?' / '+p.max_marks:' mark'+(p.awarded===1?'':'s');
       add(line,'strong','',p.part+' · '+p.awarded+cap);
-      if(p.feedback)add(line,'p','tf-message',p.feedback);
+      if(typeof p.feedback==='string'&&p.feedback)add(line,'p','tf-message',p.feedback);
     }
   }
   async function request(v,mode){

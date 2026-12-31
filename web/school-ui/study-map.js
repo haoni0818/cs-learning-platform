@@ -188,7 +188,7 @@ window.StudyMap=(()=>{
       if(renderPending){renderPending=false;render(true);}});
     find.onfocus=()=>{if(find.value)find.oninput();};
     search.onkeydown=e=>{
-      if(e.isComposing)return;
+      if(e.isComposing||e.keyCode===229)return;
       if(e.key==='Escape'){find.focus();results.hidden=true;}
       if(e.key==='Enter'&&e.target===find&&!results.hidden)results.querySelector('button')?.click();
       if(e.key==='ArrowDown'&&!results.hidden){e.preventDefault();(e.target===find?results.firstElementChild:e.target.nextElementSibling)?.focus();}

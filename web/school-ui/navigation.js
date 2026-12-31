@@ -618,7 +618,7 @@ window.SchoolNavigation = (() => {
     el('search-questions').oninput=e=>{if(!e?.isComposing)filter();};
     el('search-questions').addEventListener('compositionend',()=>filter());
     el('search-questions').onkeydown=e=>{
-      if (e.isComposing) return;
+      if (e.isComposing||e.keyCode===229) return;
       if (e.key==='Enter') go(visible[0]?.id);
       if (e.key==='ArrowDown') {
         e.preventDefault();
@@ -655,7 +655,7 @@ window.SchoolNavigation = (() => {
     split();
   }
   return {readFlags,removeFlag:id=>setFlag(id,false),describe,init,setItems,render,question,showPane,mode,answerChanged,openPractice,openAttempt,openSet,journal,homeworkAttempts,
-    chapterTitle:number=>chapters[number]||'',
+    chapterTitle:number=>Number.isInteger(number)&&number>=1&&number<chapters.length?chapters[number]:'',
     resume(){
       const latest=rows.find(row=>index.has(row.question_id));
       if (!latest) return openPractice(1);

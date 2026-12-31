@@ -23,7 +23,7 @@ test('Enter that confirms an IME composition does not submit', () => {
   assert.match(guest('p3-practice.js'), /e\.key==='Enter'&&!e\.isComposing\)advance\(\)/);
   assert.match(guest('p3-practice.js'), /ev\.key==='Enter'&&!ev\.isComposing\)check\(\)/);
   assert.match(school('revision.js'),
-    /if\(ev\.isComposing\)return;[\s\S]*?ev\.key==='Enter' && ev\.target===input/);
+    /if\(ev\.isComposing\|\|ev\.keyCode===229\)return;[\s\S]*?ev\.key==='Enter' && ev\.target===input/);
 });
 
 test('search boxes match full-width queries typed with a Chinese IME', () => {

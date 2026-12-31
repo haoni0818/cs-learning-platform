@@ -89,6 +89,10 @@ window.NetworkRun=(()=>{
       if(unit&&!cur&&d.units[unit-1].status==='complete'&&
          (!Array.isArray(d.steps)||!d.steps.every(x=>x&&typeof x==='object')))
         throw Error('Chapter unavailable');
+      // The requested unit locates the lesson even if the payload's
+      // selected marker is missing or out of range.
+      if(unit&&(!Number.isInteger(d.selected)||d.selected<1||d.selected>d.units.length))
+        d.selected=unit;
       window.StudyPlan.remember(2,unit&&(d.current||d.units[unit-1].status==='complete')?unit:null);
       pane.replaceChildren();el('revision').scrollTop=0;
       if(unit&&d.current)question(d,id);
@@ -224,7 +228,7 @@ window.NetworkRun=(()=>{
       const label=node(group,'label','nr-option');
       const radio=node(label,'input');radio.type='radio';radio.name='answer';radio.value=i;
       radio.required=true;
-      node(label,'span','nr-letter','ABC'[i]).setAttribute('aria-hidden','true');
+      node(label,'span','nr-letter','ABCDEF'[i]||'').setAttribute('aria-hidden','true');
       node(label,'span','nr-text',text);
       radio.onchange=()=>{if(!awaiting&&!ended)submit.disabled=false;};
       options.push(radio);

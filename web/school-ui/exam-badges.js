@@ -134,6 +134,7 @@ window.ExamBadges=(()=>{
   }
   async function start(t,b,note,reload){
     if(!t.target||b.disabled||leaving)return;
+    const hadFocus=document.activeElement===b;
     b.disabled=true;
     try{
       const data=await api('/v1/exam-badges');
@@ -147,7 +148,14 @@ window.ExamBadges=(()=>{
       await navigation.openPractice(null,fresh.target.question_id);
     }catch{
       if(b.isConnected)note.textContent='Could not check your latest mark. Try again later.';
-    }finally{b.disabled=false;}
+    }finally{
+      b.disabled=false;
+      // Disabling the focused Start button dropped focus to body; give
+      // keyboard users their place back when the start did not proceed.
+      if(hadFocus&&b.isConnected&&document.activeElement===document.body
+          &&b.getClientRects().length&&!document.querySelector('dialog[open]'))
+        b.focus({preventScroll:true});
+    }
   }
   function detail(p,t,d,reload){
     const wrap=box(p,'eb-detail');

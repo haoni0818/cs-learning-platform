@@ -174,6 +174,9 @@ window.PaperFilter = (() => {
           qimg.src = url;
           try { await qimg.decode(); }
           catch { qimg.removeAttribute('src'); URL.revokeObjectURL(url); throw new Error('unavailable'); }
+          // Filter changed while decoding: runList can no longer see this
+          // detached image, so revoke here instead of leaking the blob URL.
+          if (!card.isConnected) { qimg.removeAttribute('src'); URL.revokeObjectURL(url); return; }
         } catch {
           viewBtn.firstChild.textContent = 'Question image unavailable — open it from Past papers';
           viewBtn.disabled = false;

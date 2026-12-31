@@ -130,10 +130,11 @@ window.RelayLesson=(()=>{
       try{
         const updated=await api('/v1/teacher/community/lesson');
         if(!form.isConnected||!dialog.open||leaving)return;
-        if(!updated||typeof updated!=='object'||Array.isArray(updated)||!Array.isArray(updated.cards))
+        if(!updated||typeof updated!=='object'||Array.isArray(updated)||!Array.isArray(updated.cards)
+            ||!updated.cards.length||!updated.cards.every(c=>c&&typeof c==='object'))
           throw new Error('Could not load the latest selection. Your current editor is unchanged.');
         form.remove();edit(dialog,updated,message);
-        dialog.scrollTop=0;dialog.querySelector('.ls-topic').focus({preventScroll:true});
+        dialog.scrollTop=0;dialog.querySelector('.ls-topic')?.focus({preventScroll:true});
       }catch(e){note.textContent=e.message;reload.disabled=false;
         if(document.activeElement===document.body&&reload.isConnected)reload.focus({preventScroll:true});}
     },'refresh');

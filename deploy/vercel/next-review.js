@@ -18,13 +18,15 @@ window.NextReview=(()=>{
     // Only dated, local Chapter 1 exercises have enough information for
     // this recommendation. A class post must be checked before use.
     const rows=[];
-    for(const item of window.CasePractice.misses(state)){
-      if(item.corrected||item.day>=today)continue;
+    const cases=window.CasePractice?.misses(state);
+    for(const item of Array.isArray(cases)?cases:[]){
+      if(!item||typeof item!=='object'||item.corrected||item.day>=today)continue;
       const ref=window.CasePractice.describe({kind:item.mode,id:item.id});
       rows.push({type:'case',item,due:item.day+1,label:'Retry '+ref.type,name:ref.topic});
     }
-    for(const item of window.CSLab.misses(state)){
-      if(item.correct||item.day>=today)continue;
+    const labs=window.CSLab?.misses(state);
+    for(const item of Array.isArray(labs)?labs:[]){
+      if(!item||typeof item!=='object'||item.correct||item.day>=today)continue;
       const ref=window.CSLab.describe({kind:'lab',id:item.id});
       rows.push({type:'lab',item,due:item.day+1,label:'Revisit CS Lab',name:ref.topic});
     }
@@ -32,12 +34,14 @@ window.NextReview=(()=>{
   }
 
   function pick({state,today,current,skills,deck,skillName,cardName,course}){
-    const sessions=state.sessions||{};
+    state=state&&typeof state==='object'?state:{};
+    skills=Array.isArray(skills)?skills:[];
+    const sessions=state.sessions&&typeof state.sessions==='object'?state.sessions:{};
     // One shared slot per activity. Never displace a scheduled set containing
     // another course. It can still be completed from the account-wide book.
     for(const type of ['scheduled','review','extra']){
       const p=sessions[type];
-      if(p?.day!==today||!p.ids?.length||!p.ids.every(current))continue;
+      if(p?.day!==today||!Array.isArray(p.ids)||!p.ids.length||!p.ids.every(current))continue;
       const id=p.ids[p.pos];
       if(id===undefined)continue;
       const label=type==='extra'?'Resume extra practice':'Resume review';
@@ -46,12 +50,17 @@ window.NextReview=(()=>{
     if(!sessions.scheduled&&skills.length){
       return {type:'scheduled',label:'Review '+count(skills.length,'question'),name:skillName(skills[0])};
     }
-    const {paused,ready,apply}=deck;
-    if(paused){
+    const {paused,apply}=deck&&typeof deck==='object'?deck:{};
+    const ready=Array.isArray(deck?.ready)?deck.ready:[];
+    // A damaged paused deck (position past the end or NaN) must not offer
+    // "Resume -3 flashcards" for a card that does not exist.
+    if(paused&&Array.isArray(paused.ids)&&Number.isInteger(paused.pos)
+        &&paused.pos>=0&&paused.pos<paused.ids.length){
       const remaining=paused.ids.length-paused.pos;
       return {type:'cards',label:'Resume '+count(remaining,'flashcard'),name:cardName(paused.ids[paused.pos])};
     }
-    if(apply&&apply.day===today&&!apply.results.length){
+    if(apply&&apply.day===today&&Array.isArray(apply.ids)&&apply.ids.length
+        &&Array.isArray(apply.results)&&!apply.results.length){
       return {type:'apply',label:'Finish one question',name:skillName(apply.ids[0])};
     }
     const options=choices(state,today);

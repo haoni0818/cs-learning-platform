@@ -274,7 +274,7 @@ window.DailyBrief=(()=>{
     input.addEventListener('compositionend',()=>{composing=false;query=input.value;filter();list.scrollTop=0;
       if(pendingRender){const run=pendingRender;pendingRender=null;run();}});
     panel.onkeydown=e=>{
-      if(e.isComposing)return;
+      if(e.isComposing||e.keyCode===229)return;
       if(e.key==='Escape'){
         e.preventDefault();choosing=false;query=input.value='';sync();toggle.focus();
       }else if(e.target===input&&['ArrowDown','Enter'].includes(e.key)){
