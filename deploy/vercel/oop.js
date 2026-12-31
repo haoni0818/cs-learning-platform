@@ -30,11 +30,21 @@ window.OOPPractice=(()=>{
   // One profile and one canonical task, regardless of the entry point.
   // Only numeric results go to the progress snapshot. The source and the
   // last common homework draft stay in the existing browser workspace.
+  const hasDraft=(t,x)=>x.attempted&&x.source?.trim()&&x.source.trim()!==t.starter.trim();
+  function unfinished(t,x){
+    if(!hasDraft(t,x)||x.checked===t.tests.length)return false;
+    // An unedited account draft can still be a different version from
+    // the one that earned the best score. Legacy bests have no such link.
+    return x.checked!=null||!!x.edited||!!x.anchor||x.best!==t.tests.length;
+  }
   function library(base,{state={},saveProgress=()=>{},live=()=>true}={}){
     const key=t=>base+':python:v1:'+t.id;
     const valid=(t,n)=>Number.isInteger(n)&&n>=0&&n<=t.tests.length;
     const text=s=>typeof s==='string'&&s.length<=24000&&!s.includes('\0');
     const changed=(t,s)=>text(s)&&s.trim()&&s.trim()!==t.starter.trim();
+    // Running the untouched starter offline stores check history, not a
+    // deliberate reset. Keep older saves and explicit edits authoritative.
+    const starterCheck=(t,x)=>x?.starterCheck===true&&x.source===t.starter&&!x.anchor&&!x.separated?.length;
     const known=t=>live()&&tasks.includes(t);
     const stat=t=>Object.hasOwn(state.pythonProgress||{},t.id)?state.pythonProgress[t.id]?.best:undefined;
     function read(t){
@@ -47,10 +57,15 @@ window.OOPPractice=(()=>{
       const best=Math.max(valid(t,x.best)?x.best:0,valid(t,stat(t))?stat(t):0);
       const source=x.source??t.starter;
       const history=Array.isArray(x.history)?x.history.filter(n=>valid(t,n)).slice(-10):[];
-      return {source,best,history,hasSource:x.source!==undefined,
+      return {source,best,history,hasSource:x.source!==undefined&&!starterCheck(t,x),
+        checked:valid(t,x.checked)?x.checked:undefined,
+        edited:Number.isSafeInteger(x.edited)&&x.edited>0?x.edited:0,
         attempted:!!(valid(t,stat(t))||best||x.attempted===true||(x.attempted==null&&changed(t,source))),
         cursor:Number.isInteger(x.cursor)?Math.min(source.length,Math.max(0,x.cursor)):undefined,
-        anchor:typeof x.anchor?.key==='string'&&text(x.anchor.source)?x.anchor:undefined};
+        separated:Array.isArray(x.separated)?x.separated.filter(k=>typeof k==='string'&&k.length<=64):[],
+        anchor:typeof x.anchor?.key==='string'&&text(x.anchor.source)?
+          {key:x.anchor.key,source:x.anchor.source,pending:x.anchor.pending===true,
+            ...(x.anchor.pending===true&&typeof x.anchor.writer==='string'&&x.anchor.writer.length<=32?{writer:x.anchor.writer}:{})}:undefined};
     }
     function score(t,n){
       if(!known(t)||!valid(t,n)||stat(t)>=n)return false;
@@ -72,79 +87,172 @@ window.OOPPractice=(()=>{
       if(dirty)saveProgress();
     }
     function attempt(t){if(score(t,0))saveProgress();}
-    function record(t,n){
+    function record(t,n,source){
       if(!known(t)||!valid(t,n))return;
       const x=read(t);
       x.best=Math.max(n,x.best);x.attempted=true;
       x.history=[...x.history,n].slice(-10);
+      if(!x.hasSource)x.starterCheck=true;
+      if(x.source===source)x.checked=n;
       store(t,x);
       if(score(t,x.best))saveProgress();
     }
-    function edit(t,source,{key:sheet,cursor}={}){
+    function edit(t,source,{key:sheet,cursor,pending=false,observed=false,expected,relink=false,writer}={}){
       if(!known(t)||!text(source))return false;
       const x=read(t);
-      if(sheet)x.anchor={key:sheet,source};
+      if(expected!==undefined&&x.source!==expected&&x.source!==source)return false;
+      // A stale tab may still have identical text. Only a confirmed choice
+      // to use the current practice draft can reverse an Undo for this sheet.
+      if(sheet&&x.separated.includes(sheet)){
+        if(!relink||source!==x.source)return false;
+        x.separated=x.separated.filter(k=>k!==sheet);
+      }
+      if(sheet)x.anchor={key:sheet,source,pending,...(pending&&writer?{writer}:{})};
+      if(source!==x.source)x.checked=undefined;
+      if(!observed&&source!==x.source)x.edited=Date.now();
       x.source=source;x.cursor=cursor;
       if(changed(t,source)){x.attempted=true;attempt(t);}
       return store(t,x);
     }
+    function confirm(t,source,{key:sheet,writer}){
+      if(!known(t))return;
+      const x=read(t);
+      if(x.anchor?.pending&&x.anchor.key===sheet&&x.anchor.source===source&&x.anchor.writer===writer){
+        x.anchor.pending=false;delete x.anchor.writer;store(t,x);
+      }
+    }
+    // Undo may race the receipt for the copied code. Only remove our link,
+    // keeping the current practice text, check history and any earlier sheet.
+    function detach(t,source,{key:sheet,previous}){
+      if(!known(t))return false;
+      const x=read(t);
+      if(x.source!==source||!x.anchor||x.anchor.key!==sheet||x.anchor.source!==source)return false;
+      if(!x.separated.includes(sheet))x.separated.push(sheet);
+      x.anchor=previous&&!x.separated.includes(previous.key)?previous:undefined;
+      return store(t,x);
+    }
+    function last(){
+      // No timestamps on legacy drafts. Only infer a next task from an
+      // undated draft when there is exactly one unfinished candidate.
+      const pending=tasks.map(task=>({task,x:read(task)})).filter(({task,x})=>unfinished(task,x))
+        .sort((a,b)=>b.x.edited-a.x.edited);
+      if(pending.length===1||pending[0]?.x.edited)return pending[0].task;
+    }
     function observe(t,source,{key:sheet}){
       if(!known(t)||!changed(t,source))return;
       const x=read(t);
+      if(x.anchor?.pending||x.separated.includes(sheet))return;
       // Advance from the account only when the local copy is unchanged.
       if(!x.hasSource||x.source===source||
           (x.anchor?.key===sheet&&x.source===x.anchor.source&&changed(t,x.source))){
-        edit(t,source,{key:sheet,cursor:x.source===source?x.cursor:undefined});
+        edit(t,source,{key:sheet,cursor:x.source===source?x.cursor:undefined,observed:true});
       }
     }
-    async function restore(t){
+    // Opening a submitted program is a local copy, not an edit, a check or a
+    // new link to that assignment. A blank/reset workspace is still occupied.
+    function receipt(t,source,{key:sheet,open=false}){
+      if(!known(t)||!changed(t,source))return false;
+      const x=read(t);
+      if(x.hasSource)return x.source===source&&(!x.anchor||
+        (!x.anchor.pending&&x.anchor.key===sheet&&x.anchor.source===source));
+      try{
+        // Fail closed if storage is unavailable or a newer/unreadable copy exists.
+        const saved=localStorage.getItem(key(t));
+        if(saved!=null&&!starterCheck(t,JSON.parse(saved)))return false;
+      }catch{return false;}
+      return !open||store(t,{source,edited:Date.now(),attempted:x.attempted,best:x.best,history:x.history});
+    }
+    async function restore(t,active=()=>true){
       const q=window.G12Week?.items?.find(q=>q.task===t.id);
       if(!q||!known(t)||!window.ClassCloud?.g12)return;
       const local=read(t);
-      if(local.hasSource&&(!local.anchor||local.anchor.key!==window.G12Week.id||
+      if(local.hasSource&&(!local.anchor||local.anchor.pending||local.anchor.key!==window.G12Week.id||
         local.source!==local.anchor.source||!changed(t,local.source)))return;
       const pending=window.G12Pending?.read(window.ClassCloud.code);
       if(pending)return;
       const answers=await window.ClassCloud.g12Work().pythonDrafts?.();
-      if(!known(t)||!answers||window.G12Pending?.read(window.ClassCloud.code))return;
+      if(!active()||!known(t)||!answers||window.G12Pending?.read(window.ClassCloud.code))return;
       const current=read(t);
-      if(current.source!==local.source||current.hasSource!==local.hasSource)return;
+      if(current.source!==local.source||current.hasSource!==local.hasSource||
+         JSON.stringify(current.anchor)!==JSON.stringify(local.anchor))return;
       observe(t,answers[q.id],{key:window.G12Week.id});
+    }
+    // A different tab may type AND finish saving while this request is
+    // pending. In that case the pending flag alone can't detect a stale read.
+    async function freshWork(load,ids,active){
+      const relevant=tasks.filter(t=>ids.includes(t.id));
+      function snapshot(){
+        return JSON.stringify(relevant.map(t=>{
+          const x=read(t);
+          return [x.hasSource,x.source,x.anchor,x.separated];
+        }));
+      }
+      for(let n=0;n<2;n++){
+        const before=snapshot();
+        const result=await load();
+        if(!live()||!active())throw Error('Session changed');
+        if(before===snapshot())return result;
+      }
+      throw Error('Draft changed in another tab');
     }
     function resume(t,answer,{key:sheet,pristine}){
       if(!known(t)||!text(answer))return {mode:'none'};
       const x=read(t);
       if(!x.hasSource)return {mode:'none'};
       const {source,cursor}=x;
+      if(x.separated.includes(sheet)){
+        const mode=source===answer?'same':changed(t,source)?'conflict':'none';
+        return {mode,source,cursor,separate:true};
+      }
       if(source===answer){
         if(changed(t,answer))observe(t,answer,{key:sheet});
         return {mode:'same',source,cursor};
       }
-      const linked=x.anchor?.key===sheet&&x.anchor.source===answer;
       if(!changed(t,source))return {mode:'none'};
+      // Once this question has shared a draft, a blank field or starter
+      // can be a deliberate reset on either device. Keep both copies.
+      if(x.anchor?.key===sheet&&!changed(t,answer))return {mode:'conflict',source,cursor,linked:false};
+      const linked=x.anchor?.key===sheet&&x.anchor.source===answer;
       const untouched=pristine&&(!answer.trim()||answer===t.starter);
-      return {mode:linked||untouched?'resume':'conflict',source,cursor,linked};
+      return {mode:!x.anchor?.pending&&(linked||untouched)?'resume':'conflict',source,cursor,linked};
     }
     function reset(){
       for(const t of tasks){
         const x=read(t);
-        if(!x.hasSource)continue;
+        if(!x.hasSource){
+          if(x.history.length)store(t,{source:t.starter,starterCheck:true,attempted:false});
+          continue;
+        }
         // Clearing progress never erases an answer.
-        store(t,{source:x.source,cursor:x.cursor,anchor:x.anchor,best:0,attempted:false,history:[]});
+        store(t,{source:x.source,cursor:x.cursor,anchor:x.anchor,separated:x.separated,best:0,attempted:false,history:[]});
       }
     }
-    return {read,edit,attempt,record,migrate,resume,observe,restore,reset};
+    return {read,edit,attempt,record,migrate,resume,observe,restore,reset,confirm,detach,last,freshWork,receipt};
   }
   function tile(host,{add,button,storageKey,open,pythonProgress}){
-    const {read}=pythonProgress||library(storageKey);
-    const done=tasks.filter(t=>read(t).best===t.tests.length);
+    const progress=pythonProgress||library(storageKey);
+    const recent=progress.last?.();
     const row=add(host,'section','python-tile');
     const picture=add(row,'span','python-glyph','>_');
     picture.setAttribute('aria-hidden','true');
     const words=add(row,'div','');
     add(words,'small','','Paper 4 · Python');
+    if(tasks.includes(recent)){
+      const entry=progress.read(recent),{history,best,checked}=entry;
+      const latest=history?.at(-1);
+      const checks=Number.isInteger(latest)?latest:best||null;
+      add(words,'h2','',recent.title);
+      add(words,'p','',Number.isInteger(checked)?'This draft · '+checked+' of '+recent.tests.length+' passed':
+        checks===null?'Draft saved on this device':entry.edited||entry.anchor?'Draft not checked':
+        (Number.isInteger(latest)?'Last check':'Best result')+' · '+checks+' of '+recent.tests.length+' passed');
+      const actions=add(row,'div','oop-resume-actions');
+      button(actions,'oop-all','All tasks',()=>open());
+      button(actions,'primary','Continue',()=>open(recent.id)).setAttribute('aria-label','Continue '+recent.title);
+      return;
+    }
+    const done=tasks.filter(t=>progress.read(t).best===t.tests.length);
     add(words,'h2','',groups.size>1?'OOP, algorithms and files':'Object-oriented programming');
-    add(words,'p','',done.length+' / '+tasks.length+' passed');
+    add(words,'p','',done.length+' / '+tasks.length+' passed at least once');
     button(row,'secondary','Choose a task',()=>open());
   }
   function render(host,id,{add,button,storageKey,open,back,pythonProgress}){
@@ -156,6 +264,7 @@ window.OOPPractice=(()=>{
     button(top,'exit','‹ G12',back);
     add(top,'strong','','Paper 4 · Python');
     if(!task){
+      const recent=(pythonProgress||library(storageKey)).last?.();
       add(panel,'h1','','Python practice');
       add(panel,'p','oop-note','Matching homework and practice tasks share your work on this device.');
       const paths=add(panel,'div','oop-paths');
@@ -164,12 +273,15 @@ window.OOPPractice=(()=>{
         add(list,'h2','',group);
         for(const t of items){
           const row=button(list,'oop-row','',()=>open(t.id));
-          const {source,best,attempted}=read(t);
+          const entry=read(t),{source,best,attempted,checked}=entry;
           add(row,'span','oop-number',String(tasks.indexOf(t)+1).padStart(2,'0'));
           const name=add(row,'span','');
           add(name,'strong','',t.title);
           add(name,'small','',t.skill);
-          add(row,'span','oop-progress',best===t.tests.length?'Passed':best?best+' / '+t.tests.length:attempted||source!==t.starter?'Resume':'Start');
+          if(t===recent)row.setAttribute('aria-current','step');
+          add(row,'span','oop-progress',t===recent?'Continue':
+            checked===t.tests.length?'Passed':Number.isInteger(checked)?checked+' / '+t.tests.length:
+            unfinished(t,entry)?'Resume':best?'Best '+best+' / '+t.tests.length:attempted||source!==t.starter?'Resume':'Start');
         }
       }
       return;
@@ -185,11 +297,14 @@ window.OOPPractice=(()=>{
     const recent=add(prompt,'details','oop-hint');
     add(recent,'summary','','Recent checks');
     const scores=add(recent,'ol','');
-    function showBest(){
+    function showBest(editing=false){
       const x=read(task);
       progress.hidden=!x.attempted;
-      progress.textContent=(!x.best&&!x.history.length?'Started':'Best '+x.best+' / '+task.tests.length+' checks passed')+
-        (x.history.length?' · Last '+x.history.at(-1)+' / '+task.tests.length:'');
+      const checked=current.source===x.source?x.checked:undefined;
+      progress.textContent=(Number.isInteger(checked)?'This draft · '+checked+' / '+task.tests.length+' checks passed':
+        x.history.length||x.best?'Draft not checked':'Started')+
+        (x.best>0&&x.best!==checked?' · Best '+x.best+' / '+task.tests.length:'');
+      if(editing)return;
       recent.hidden=x.history.length<2;
       scores.replaceChildren();
       for(const [i,n] of x.history.slice().reverse().entries())
@@ -210,6 +325,7 @@ window.OOPPractice=(()=>{
     const bar=add(editor,'div','oop-title');
     add(bar,'strong','',task.id+'.py');
     const saveState=add(bar,'small','','This device only');
+    saveState.setAttribute('role','status');
     const box=add(editor,'div','oop-source');
     const numbers=add(box,'div','oop-lines');
     numbers.setAttribute('aria-hidden','true');
@@ -240,16 +356,27 @@ window.OOPPractice=(()=>{
     report.setAttribute('role','status');report.tabIndex=-1;
     const note=add(desk,'p','oop-note','Practice only · Python runs on this device. ');
     const legal=add(note,'a','','Runtime notices');legal.href='./python-notices.txt';legal.target='_blank';legal.rel='noopener';
+    let previous=current.source,restoring=false,restoreTimer;
+    function finishRestore(label){
+      if(!restoring)return;
+      restoring=false;clearTimeout(restoreTimer);
+      runButton.disabled=checkButton.disabled=false;
+      saveState.textContent=label;
+    }
     const update=()=>{
-      saveState.textContent=edit(task,current.source,{cursor:input.selectionStart})?'Saved on this device':'Unsaved · Download .py';
+      const saved=edit(task,current.source,{cursor:input.selectionStart,expected:previous});
+      if(saved)previous=current.source;
+      saveState.textContent=saved?'Saved on this device':
+        read(task).source!==previous?'Draft changed in another tab · Download .py':'Unsaved · Download .py';
     };
     const lines=()=>{
       numbers.textContent=Array.from({length:input.value.split('\n').length},(_,i)=>i+1).join('\n');
       highlight(mirror,input.value);align();
     };
     function changed(){
+      finishRestore('This device only');
       current.source=input.value;
-      lines();update();report.replaceChildren();
+      lines();update();report.replaceChildren();showBest(true);
     }
     function align(){
       numbers.scrollTop=input.scrollTop;
@@ -260,11 +387,21 @@ window.OOPPractice=(()=>{
     const observer=new ResizeObserver(()=>{if(!input.isConnected)observer.disconnect();else align();});
     observer.observe(input);
     window.CodeCoach.bindEditor(input,()=>checkButton.click());
-    // Never replace a live edit if the account read took a while.
-    if(pythonProgress&&window.ClassCloud?.g12){
+    // Keep typing available. A quick check of the starter must not race a
+    // homework restore. On a slow connection allow the device copy to run.
+    if(pythonProgress&&window.ClassCloud?.g12&&window.G12Week?.items?.some(q=>q.task===task.id)){
       const before=input.value;
-      pythonProgress.restore(task).then(()=>{
-        if(!input.isConnected||input.value!==before||running)return;
+      const active=()=>restoring&&input.isConnected&&input.value===before;
+      restoring=true;runButton.disabled=checkButton.disabled=true;
+      saveState.textContent='Checking homework…';
+      restoreTimer=setTimeout(()=>{
+        if(!active())return;
+        runButton.disabled=checkButton.disabled=false;
+        saveState.textContent='Device copy · Still checking homework';
+      },3000);
+      pythonProgress.restore(task,active).then(()=>{
+        if(!active())return;
+        finishRestore('This device only');
         const saved=read(task);
         if(!saved.hasSource||saved.source===before)return;
         input.value=current.source=saved.source;
@@ -272,11 +409,11 @@ window.OOPPractice=(()=>{
         input.dispatchEvent(new Event('input',{bubbles:true}));
         showBest();
       }).catch(()=>{
-        if(input.isConnected&&input.value===before)saveState.textContent='Device copy · Could not check homework';
+        finishRestore('Device copy · Could not check homework');
       });
     }
     const coach=window.CodeCoach.create({input,report,task,add,button,onPassed(passed,summary){
-      record(task,passed);showBest();
+      record(task,passed,input.value);showBest();
       if(passed===task.tests.length){
         if(task.follow){
           const transfer=add(report,'details','oop-hint');
@@ -288,6 +425,8 @@ window.OOPPractice=(()=>{
       }
     }});
     async function run(mark){
+      if(runButton.disabled)return;
+      finishRestore('Device copy · Reopen to check homework');
       if(running){stop();return;}
       const control=new AbortController();running=control;
       input.readOnly=true;reset.disabled=true;checkButton.disabled=true;runButton.textContent='Stop';
