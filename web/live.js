@@ -35,7 +35,9 @@ class LiveTutorTransport {
   const speaker=e.type.includes('input_')?'You':'AI tutor';
   if(speaker==='AI tutor'&&this.firstCaption===null)this.firstCaption=Math.round(performance.now()-this.started);
   this.events.push({speaker,delta:e.delta.slice(-8000),start:Number.isFinite(e.start_ms)?e.start_ms:0,end:Number.isFinite(e.end_ms)?e.end_ms:0});
-  if(this.events.length>2000)this.events.splice(0,this.events.length-2000);if(this.seen.size>4000)this.seen.clear();
+  if(this.events.length>2000)this.events.splice(0,this.events.length-2000);
+  let chars=0;for(let i=this.events.length-1;i>=0;i--){chars+=this.events[i].delta.length+12;if(chars>64000){this.events.splice(0,i+1);break;}}
+  if(this.seen.size>4000)this.seen.clear();
   this.onCaption(this.transcript());
  }
  transcript(){const events=this.events.map((e,i)=>({...e,i})).sort((a,b)=>a.start-b.start||a.i-b.i);let result='',prev=null;for(const e of events){if(e.speaker!==prev)result+=(result?'\n':'')+e.speaker+': ';result+=e.delta;prev=e.speaker;}return result.slice(-8000);}

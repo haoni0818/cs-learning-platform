@@ -272,7 +272,7 @@ window.Materials = (() => {
       const wasFocused=document.activeElement===b;
       b.disabled=true;
       try {
-        const response=await fetch(root+'/'+row.id+'/pdf',{headers:authHeaders(),cache:'no-store',
+        const response=await fetch(root+'/'+encodeURIComponent(row.id)+'/pdf',{headers:authHeaders(),cache:'no-store',
           signal:AbortSignal.timeout(30000),redirect:'error'});
         if (!response.ok || response.headers.get('content-type')!=='application/octet-stream') throw response;
         const blob=await response.blob();

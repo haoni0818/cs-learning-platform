@@ -213,10 +213,12 @@ window.FocusBlock=(()=>{
     run();startNoise();paint();save();
   }
   function startBreak(){
+    if(!owner||owner!==activeOwner()||mode!=='done')return;
     mode='break';endAt=Date.now()+breakMinutes*60*1000;left=breakMinutes*60;
     run();startNoise();paint();save();
   }
   function pause(){
+    if(!owner||owner!==activeOwner())return;
     if(mode==='paused'){
       mode=pausedMode;endAt=Date.now()+Math.round(left*1000);run();startNoise();paint();save();return;
     }
@@ -241,6 +243,7 @@ window.FocusBlock=(()=>{
     // A sleeping browser can wake up after midnight. Count the original
     // deadline and never open a modal over a student who is writing an answer.
     sessions.push({day:localDay(new Date(endAt)),minutes:cfg.minutes});
+    if(sessions.length>400)sessions=sessions.slice(-400);
     chime();paintWeek();
     mode='done';endAt=0;left=0;
     save(); // Replace the deadline and append its single entry in the same write.
@@ -342,7 +345,7 @@ window.FocusBlock=(()=>{
       const b=document.createElement('button');
       b.type='button';b.textContent=m+' min';
       b.onclick=()=>{
-        if(!['idle','done'].includes(mode))return;
+        if(!owner||owner!==activeOwner()||!['idle','done'].includes(mode))return;
         cfg.minutes=m;left=m*60;
         mode='idle';save();
         selections();
@@ -353,6 +356,7 @@ window.FocusBlock=(()=>{
     soundBtns=[...dock.querySelectorAll('[data-sound]')];
     soundBtns.forEach(b=>{
       b.onclick=()=>{
+        if(!owner||owner!==activeOwner())return;
         cfg.sound=b.dataset.sound;save();
         selections();
         if(mode!=='focus'&&mode!=='break')return;

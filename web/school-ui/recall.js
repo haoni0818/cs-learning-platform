@@ -467,6 +467,8 @@ window.Recall=(()=>{
         try{
           const r=await api(path+(practice?'/practice':'/check'),'POST',pending);
           if(!current(id))return;
+          if(!r||typeof r!=='object'||Array.isArray(r)||typeof r.correct!=='boolean')
+            throw Error('Malformed check result');
           if(warmup&&r.day!==warmup.day)return changedDay();
           const more=last?.due>1;
           pending=null;send.remove();hint?.remove();

@@ -168,6 +168,16 @@ window.FeedbackCheck=(()=>{
       try{
         const next=await api(path,'POST',pending);
         if(!live(s))return;
+        if(!next||typeof next!=='object'||Array.isArray(next)||
+           !['passed','retry','exhausted','unavailable'].includes(next.status)){
+          // A malformed success is not a lost response: unlock so the
+          // student can change the answer instead of retrying forever.
+          pending=null;busy=false;
+          list.disabled=false;check.disabled=false;
+          check.textContent='Check';
+          note.textContent='That answer could not be checked. Choose again.';
+          return;
+        }
         if(next.status==='passed'&&!s.correctionCompleted){
           s.correctionCompleted=true;
           window.CSMetrics?.correctionComplete();

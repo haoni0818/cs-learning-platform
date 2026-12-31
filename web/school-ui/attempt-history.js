@@ -168,7 +168,8 @@ window.AttemptHistory=(()=>{
     try{
       const result=await page({before});
       if(run!==journalRun||leaving)return;
-      book=Array.isArray(result?.rows)&&result.rows.length?{...result,before,stack}:null;
+      book=Array.isArray(result?.rows)&&result.rows.length?
+        {...result,rows:result.rows.filter(r=>r&&typeof r==='object').slice(0,30),before,stack}:null;
       draw();
       if(direction!=='sync')el('journal').scrollTop=0;
     }catch(e){
@@ -228,7 +229,7 @@ window.AttemptHistory=(()=>{
     try{
       const result=await page({question_id:id,...args});
       if(run!==questionRun||leaving||current!==id)return;
-      detail={...result,rows:Array.isArray(result?.rows)?result.rows.filter(r=>r&&typeof r==='object'):[],...args,args,id};
+      detail={...result,rows:Array.isArray(result?.rows)?result.rows.filter(r=>r&&typeof r==='object').slice(0,30):[],...args,args,id};
       draw();
       if(mode==='older'||mode==='new')el('history-section').scrollTop=0;
     }catch(e){
@@ -262,10 +263,11 @@ window.AttemptHistory=(()=>{
     // A live update must not replace the cursor chosen by a click still in flight.
     while((reading||browsing)&&!leaving)await Promise.all([reading,browsing]);
     if(leaving)return;
-    recent=Array.isArray(fresh)?fresh.filter(r=>r&&typeof r==='object'):[];
+    recent=Array.isArray(fresh)?fresh.filter(r=>r&&typeof r==='object').slice(0,500):[];
     overview=model&&typeof model==='object'?model:{total:0,questions:[]};
     if(!Array.isArray(overview.questions))overview={...overview,questions:[]};
-    index=new Map(overview.questions.filter(q=>q&&typeof q==='object').map(q=>[q.question_id,q]));
+    overview={...overview,questions:overview.questions.filter(q=>q&&typeof q==='object').slice(0,2000)};
+    index=new Map(overview.questions.map(q=>[q.question_id,q]));
     if(detail||book){
       // A fresh release (including revocation) wins over the paginated cache
       // even before the requests for older records return.

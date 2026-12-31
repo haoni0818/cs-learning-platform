@@ -290,7 +290,7 @@ window.ChapterClass=(()=>{
       const card=edit(i,'Withdraw this check?');
       add(card,'strong').textContent=m.name;
       add(card,'p','cc-copy','This unanswered question will disappear from Today. Earlier practice stays in their record.');
-      submitRow(card,i,'Withdraw check',()=>api('/v1/teacher/quick-checks/'+task.id+'/cancel','PUT'),()=>'Check withdrawn.');
+      submitRow(card,i,'Withdraw check',()=>api('/v1/teacher/quick-checks/'+encodeURIComponent(task.id)+'/cancel','PUT'),()=>'Check withdrawn.');
     }
     function submitRow(card,i,label,action,success){
       const msg=add(card,'p','cc-copy cc-pending');
@@ -563,7 +563,9 @@ window.ChapterClass=(()=>{
         // Malformed roster: take the poll-failure path (keep the roster
         // on screen) instead of half-rendering over it.
         if(!report||typeof report!=='object'||!Array.isArray(report.members)||
-           !report.members.every(m=>m&&typeof m==='object')||!Array.isArray(report.skills))
+           !report.members.every(m=>m&&typeof m==='object')||!Array.isArray(report.skills)||
+           !Array.isArray(report.priorities)||!Array.isArray(report.strengths)||
+           !report.skills.every(s=>s&&typeof s==='object'))
           throw Error('Malformed class report');
         const signature=JSON.stringify(report);
         if(signature===last){status.hidden=!notice;status.textContent=notice||'';return;}
