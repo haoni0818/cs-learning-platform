@@ -205,6 +205,9 @@ window.StudyPlan=(()=>{
       if(leaving||id!==stampSeq||!d.week?.length)return;
       const rollover=attendanceDay&&d.day!==attendanceDay.day;
       attendanceDay=d;
+      // The first check-in response can also be the first observation
+      // of a new day if a Daily or week request straddled midnight.
+      if(confirmedGoals&&d.day>confirmedGoals.date)draw();
       if(rollover)changed();
       if(attendance.dataset.key===JSON.stringify(d)){attendance.hidden=false;return;}
       attendance.dataset.key=JSON.stringify(d);
@@ -258,6 +261,7 @@ window.StudyPlan=(()=>{
     return panel&&role==='student'&&!leaving&&!document.hidden&&!el('revision').hidden;
   }
   function mount(head,enabled){
+    confirmedGoals=null;
     dashboardTitle=head.querySelector('h1');
     greeting=dashboardTitle?.textContent;
     rich=enabled;panel=el('revision');panel.classList.add('sp-dashboard');
@@ -609,20 +613,29 @@ window.StudyPlan=(()=>{
   // Aaron 2026-12-30: main card is the one current task, "Up next"
   // queue below it; no Daily goals panel relisting Daily three /
   // flashcard. Completed goals keep small Review / Another links.
-  // Returns goal progress for the main-card kicker.
+  // Daily and the week summary arrive independently. Only keep confirmed
+  // progress for this visit and server day. A failed read is not a reset.
+  let confirmedGoals=null;
   function goalProgress(){
     const latest=Array.isArray(week?.days)?week.days.at(-1):null;
-    const date=[latest?.day,today?.day,attendanceDay?.day].filter(Boolean).sort().at(-1);
-    const day=latest?.day===date?latest:null;
-    const round=today?.day===date?today:null;
-    const passed=Math.max(round?.completed||0,day?.daily||0);
-    const solved=!!round?.finished||passed===3;
-    const rated=day?.cards>0;
-    return {solved,rated,n:Number(solved)+Number(rated),
+    const valid=s=>typeof s==='string'&&/^\d{4}-\d\d-\d\d$/.test(s)&&
+      Number.isFinite(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s;
+    const date=[latest?.day,today?.day,attendanceDay?.day,confirmedGoals?.date].filter(valid).sort().at(-1);
+    const day=date&&latest?.day===date?latest:null;
+    const round=date&&today?.day===date?today:null;
+    const earlier=confirmedGoals?.date===date?confirmedGoals:null;
+    const count=v=>Number.isInteger(v)&&v>=0&&v<=3?v:-1;
+    const passed=Math.max(round?.finished===true?3:count(round?.completed),count(day?.daily),earlier?.passed??-1);
+    const solved=passed===3;
+    const tried=Number.isInteger(round?.tries)&&round.tries>0;
+    const started=passed>0||count(day?.daily_attempted)>0||tried||!!earlier?.started;
+    const cardKnown=Number.isSafeInteger(day?.cards)&&day.cards>=0;
+    const rated=cardKnown&&day.cards>0||!!earlier?.rated;
+    if(date)confirmedGoals={date,passed,started,rated};
+    return {solved,started,passed,rated,cardKnown:cardKnown||rated,n:Number(solved)+Number(rated),
       chapter:path?.lesson_chapter===2?2:1};
   }
-  function completedLinks(host){
-    const {solved,rated,chapter}=goalProgress();
+  function completedLinks(host,{solved,rated,chapter}){
     if(!solved&&!rated)return;
     const panel=add(host,'section','sp-done-links');
     panel.setAttribute('aria-label','Completed today');
@@ -947,7 +960,7 @@ window.StudyPlan=(()=>{
     // would remove the open preview. Defer until it closes (signature
     // is left stale so the next draw still repaints).
     if(side?.querySelector('dialog[open]'))return;
-    const sig=JSON.stringify([!!catalog,path,today,week,status,showMore,focusTopic,window.CardStudio.all().length]);
+    const sig=JSON.stringify([!!catalog,path,today,week,attendanceDay?.day,status,showMore,focusTopic,window.CardStudio.all().length]);
     if(sig===signature)return;
     signature=sig;
     try{drawBody();}catch(e){signature='';throw e;}
@@ -976,6 +989,7 @@ window.StudyPlan=(()=>{
     const journey=currentJourney();
     const review=path?.next_review;
     const primary=div(queue,'sp-priorities');
+    const gp=goalProgress();
     const {assigned,pending}=homeworkItems();
     const hasWork=!!quickTask||!!assigned.length;
     primary.dataset.work=String(hasWork);
@@ -1004,25 +1018,25 @@ window.StudyPlan=(()=>{
           lagDays:Number.isInteger(q.lag_days)?q.lag_days:undefined,
           reason:q.lag_days>=1?undefined:q.focus||q.reason||undefined,
           open:()=>start(q)});
-      if(!today?.finished)list.push({kind:'daily',id:'daily',title:'Daily three',
-        cta:today?.completed?'Continue Daily three':undefined,
-        reason:'Today’s three short questions · '+(today?.completed||0)+' of 3 done',
+      if(!gp.solved)list.push({kind:'daily',id:'daily',title:'Daily three',
+        cta:gp.started?'Continue Daily three':gp.passed<0?'Open Daily three':undefined,
+        reason:gp.passed<0?'Open to check your progress.':gp.started?
+          'Step '+(gp.passed+1)+' of 3 · Pick up where you left off.':'Today’s three short questions.',
         open:()=>window.Daily.open()});
-      const gp=goalProgress();
       if(!gp.rated)list.push({kind:'cards',id:'goal-card',title:'One flashcard',
-        cta:'Review one card',reason:'Flip and rate yourself.',
+        cta:'Review one card',reason:gp.cardKnown?'Flip and rate yourself.':'Card progress unavailable. Practise if you like.',
         open:()=>window.Community.dailyCard(gp.chapter)});
       const dueCards=path?.focus?.cards?.due||0;
       if(dueCards&&gp.rated)list.push({kind:'cards',id:'cards',title:dueCards+' flashcards due',
         open:()=>window.Community.reviewDue(path?.lesson_chapter===2?2:1)});
-      const done=!list.length&&!!today?.finished;
+      const done=!list.length&&gp.solved;
       todayPrimary=window.TodayTask.plan({candidates:list,
-        context:{progress:'Today’s goals '+goalProgress().n+' / 2',
+        context:{progress:'Today’s goals '+(gp.passed>=0&&gp.cardKnown?gp.n+' / 2':'· Progress pending'),
           allDone:done,isNew:!path&&!today,
           nextVerify:path?.focus?.next_on?label({topic:path.focus.topic}):null}});
       window.TodayTask.render(host,todayPrimary,item=>item.open?.());
     }
-    completedLinks(primary);
+    completedLinks(primary,gp);
     if(window.MasteryMap){
       const thumbHost=div(primary,'sp-mastery-thumb');
       loadMastery()?.then(model=>{
