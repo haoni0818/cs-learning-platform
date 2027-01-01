@@ -267,8 +267,7 @@ window.WeeklyTeacher=(()=>{
     add(host,'p','wk-sub','Edit each question and set its marks. If you change a question, check its private follow-ups too.');
     if(course==='g12')add(host,'p','wk-sub','For a custom coding question, start the text with “Python · ” to enable Run code.');
     const grid=add(host,'div','wk-grid');
-    const now=new Date(Date.now()+28800000);
-    const year=field(grid,'School year starts in','input',String(now.getUTCFullYear()-(now.getUTCMonth()<7?1:0)));
+    const year=field(grid,'School year starts in','input',String(W.schoolYear()));
     const week=field(grid,'Week number','input');
     year.type=week.type='number';year.min=2025;year.max=2099;week.min=2;week.max=53;
     const weekNote=status(host);

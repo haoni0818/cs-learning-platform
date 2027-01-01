@@ -25,7 +25,7 @@ def extract(module, name, namespace):
 
 class Patrol0855Tests(unittest.TestCase):
     def test_revision_snapshot_bounds(self):
-        valid = extract("revision.py", "_valid_snapshot", {})
+        valid = extract("revision.py", "_valid_snapshot", {"json": json})
         good = {"records": [{"items": [{"id": "a"}]}], "topics": [], "materials": 0}
         self.assertTrue(valid(good))
         huge = {"records": [{"items": [{"id": str(i)} for i in range(5001)]}],

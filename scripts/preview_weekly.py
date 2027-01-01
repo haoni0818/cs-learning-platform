@@ -258,7 +258,7 @@ async function classSample(course,year){
 }
 
 async function seed(){
-  const year=new Date(Date.now()+28800000).getUTCFullYear();
+  const year=window.Weekly.schoolYear();
   for(const course of ['g11','g12']){
     const {title,questions,cards}=teacher.sample(course);
     const s={course,year,week:2,title,questions,maxima:course==='g11'?[2,3]:[5,4],due:'',open:true,policy:'hints'};

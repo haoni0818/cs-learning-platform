@@ -994,6 +994,15 @@ for(const [grade,index,keys] of [['g11',0,['signed1','transfer1','loop1','stack1
   });
 }
 
+test('weekly assignments use the August boundary in Shanghai, including across New Year',()=>{
+  const window={};
+  vm.runInNewContext(read('weekly'),{window});
+  const year=iso=>window.Weekly.schoolYear(Date.parse(iso));
+  assert.equal(year('2026-07-31T15:59:59Z'),2025);
+  assert.equal(year('2026-07-31T16:00:00Z'),2026);
+  assert.equal(year('2027-01-01T00:00:00Z'),2026);
+});
+
 async function codingPreview(t,report=false){
   const {spawnSync}=require('node:child_process');
   const source=spawnSync(process.env.PYTHON||(process.platform==='win32'?'python':'python3'),['-B','-X','utf8','-c','from scripts.preview_weekly_python import page;print(page(report='+(report?'True':'False')+'))'],
