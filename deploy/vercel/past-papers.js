@@ -392,12 +392,13 @@ window.PastPapers=(()=>{
   window.addEventListener('cs-session-ended',e=>{
     if(current&&e.detail?.role===(current.teacher?'teacher':'student'))stop();
   });
-  function mount(host,{teacher=false,back,homework,course='g11',history={},save,retryOnly=false,focusId,onQuestion}={}){
+  function mount(host,{teacher=false,back,homework,course='g11',history={},save,retryOnly=false,focusId,onQuestion,book}={}){
     if(current?.host===host&&current.teacher===teacher&&current.course===course&&current.root.isConnected)return;
     stop();
     const root=add(host,'section','past-bank');
     const drafts=new Map(),scores=new Map();
     const view=current={host,root,teacher,course,drafts};
+    const notebook=!teacher&&retryOnly&&book;
     let api,all=[],filtered=[],page=0,generation=0;
     const live=ticket=>current===view&&root.isConnected&&ticket===generation;
     const filters={search:'',paper:'',chapter:'',section:'',series:'',status:!teacher&&retryOnly?'retry':''};
@@ -406,13 +407,54 @@ window.PastPapers=(()=>{
       add(host,'p','past-error',text).setAttribute('role','alert');
       button(host,'past-link','Retry',retry);
     }
+    if(notebook){
+      filters.status='';
+      filters.year='';
+    }
+    function reviewPanel(){
+      const box=add(root,'section','past-notebook');
+      const counts={due:0,retry:0,learning:0,mastered:0};
+      for(const id of scores.keys()){
+        const item=book.status(id);
+        if(item)counts[item.key]++;
+      }
+      const stats=add(box,'div','past-stages');
+      for(const [key,label] of [['due','Due now'],['retry','Retry'],['learning','Upcoming'],['mastered','Mastered']]){
+        const b=button(stats,'','',()=>{
+          filters.status=filters.status===key?'':key;
+          page=0;browse();
+          root.querySelector('.past-stages .stage-'+key)?.focus({preventScroll:true});
+        });
+        b.className='stage-'+key;
+        b.setAttribute('aria-pressed',String(filters.status===key));
+        add(b,'strong','',counts[key]);add(b,'span','',label);
+      }
+      add(box,'p','past-sub','After correcting a mistake, score full marks again after 1, 3 and 7 days. Early practice keeps your schedule.');
+      const weak=window.PastReview.chapters(all,scores);
+      if(!weak.length)return;
+      const area=add(box,'details','past-weak');
+      add(area,'summary','','Chapters to revisit · '+weak.length);
+      add(area,'p','past-sub','Below full marks / marked questions across all papers, using your latest marks. A question can cover several chapters.');
+      const choices=add(area,'div','past-chapters');
+      for(const {chapter,missed,total} of weak){
+        const b=button(choices,'','',()=>{
+          for(const key in filters)filters[key]='';
+          filters.chapter=String(chapter);filters.status='retry';
+          page=0;browse();
+          root.querySelector('.past-chapter')?.focus();
+        });
+        add(b,'span','','Chapter '+chapter);
+        add(b,'strong','',missed+' / '+total+' · '+Math.round(100*missed/total)+'%');
+      }
+    }
     function browse(focus){
       const ticket=++generation;
       if(focus)onQuestion?.(null);
       root.replaceChildren();
       if(back)button(root,'past-link','‹ Back',()=>{stop();back();});
-      const title=add(root,teacher?'h2':'h1','past-title','Past papers');
+      const title=add(root,teacher?'h2':'h1','past-title',notebook?'Past paper mistakes':'Past papers');
       title.tabIndex=-1;
+      if(notebook)reviewPanel();
       const form=add(root,'div','past-filters');
       const search=add(form,'input','past-search');
       search.type='search';search.autocomplete='off';search.spellcheck=false;search.autocapitalize='off';search.enterKeyHint='search';search.maxLength=100;
@@ -421,6 +463,10 @@ window.PastPapers=(()=>{
       search.value=filters.search;
       search.oninput=()=>{filters.search=search.value;page=0;draw();};
       function select(key,label,values){
+        if(key==='status'&&notebook){
+          label='All mistakes';
+          values=[['due','Due now'],['retry','Retry'],['learning','Upcoming'],['mastered','Mastered']];
+        }
         const field=add(form,'select','past-'+key);
         field.setAttribute('aria-label',label);
         add(field,'option','',label).value='';
@@ -435,6 +481,10 @@ window.PastPapers=(()=>{
         for(const code of papers.filter(x=>x.startsWith(p)))choices.push([code,'9618/'+code]);
       }
       select('paper','All papers',choices);
+      if(notebook){
+        const years=[...new Set(all.map(q=>'20'+q.series.slice(1)))].sort().reverse();
+        select('year','All years',years.map(year=>[year,year]));
+      }
       const series=new Map(all.map(q=>[q.series,q.season]));
       const seasons=[['s','May/June · All years'],['w','Oct/Nov · All years']]
         .filter(([s])=>[...series.keys()].filter(k=>k.startsWith(s)).length>1);
@@ -463,10 +513,21 @@ window.PastPapers=(()=>{
           if(!q.paper.startsWith(filters.paper)||!q.series.startsWith(filters.series)||
               filters.chapter&&!q.chapters.includes(Number(filters.chapter))||codes.some(code=>!q.sections.includes(code)))return false;
           const score=scores.get(q.id);
-          if(filters.status&&(q.locked||(filters.status==='new'?score!=null:
+          if(notebook){
+            const item=scores.has(q.id)&&book.status(q.id);
+            if(!item||filters.status&&filters.status!==item.key||filters.year&&'20'+q.series.slice(1)!==filters.year)return false;
+          }else if(filters.status&&(q.locked||(filters.status==='new'?score!=null:
               filters.status==='retry'?!(score<q.marks):score!==q.marks)))return false;
           return tokens.every(t=>/^(?:p|q|ch)?\d+$/.test(t)?(' '+q.index+' ').includes(' '+t+' '):q.index.includes(t));
         });
+        if(notebook){
+          for(const b of root.querySelectorAll('.past-stages button'))
+            b.setAttribute('aria-pressed',String(b.className==='stage-'+filters.status));
+          filtered.sort((a,b)=>{
+            const left=book.status(a.id),right=book.status(b.id);
+            return left.order-right.order||(left.due||0)-(right.due||0);
+          });
+        }
         const total=Math.ceil(filtered.length/size);
         page=Math.min(page,Math.max(0,total-1));
         clear.hidden=!Object.values(filters).some(Boolean);
@@ -477,6 +538,7 @@ window.PastPapers=(()=>{
         for(const q of filtered.slice(page*size,(page+1)*size)){
           const b=button(rows,'past-row','',()=>open(q));
           const desc=add(b,'span','past-info');
+          if(notebook)add(desc,'small','past-stage',book.status(q.id).label);
           add(desc,'strong','',q.source);
           add(desc,'small','',q.sections.length?q.sections.map(code=>code+' '+sections[code][0]).join(' · '):q.topic);
           const score=scores.get(q.id);
@@ -575,7 +637,7 @@ window.PastPapers=(()=>{
           writing(question,tools,q,answer,draft,active);
           answer.placeholder=q.paper[0]==='4'?'Label each part and paste your code with indentation.':
             'Label each part, e.g. (a)(i), and show your working.';
-          answer.oninput=()=>{draft.answer=answer.value;controls();};
+          answer.oninput=()=>{draft.answer=answer.value;drafts.set(q.id,draft);controls();};
           if(hints){
             answer.id='past-answer-text';
             hintText=add(label,'p','past-hint');
@@ -771,11 +833,12 @@ window.PastPapers=(()=>{
           const commit=button(grading,'past-action',prior!=null?'Replace saved '+prior+'/'+q.marks+' with this mark':'Save this mark',()=>{
             if(!active()||!commit.isConnected||commit.hidden)return;
             try{
-              const skill=save(q.id,mark.score,q.marks,mark,q.meta);
+              const skill=book?save(q.id,mark.score,q.marks,mark,q.meta,historical):save(q.id,mark.score,q.marks,mark,q.meta);
               if(!skill)throw Error();
               scores.set(q.id,mark.score);
               commit.hidden=true;
               message.textContent=mark.score<q.marks?'Saved to Mistakes.':'Full marks saved.';
+              afterMark(q,message);
               if(typeof skill==='string')add(message,'span','past-daily','Added to your Daily three review pool · '+skill);
             }catch{
               message.textContent='Mark not saved. Your feedback is still available here.';
@@ -805,12 +868,18 @@ window.PastPapers=(()=>{
         if(assisted&&draft.job)follow(draft.job);
       }catch{unavailable();}
     }
+    function afterMark(q,message){
+      if(notebook)drafts.delete(q.id);
+      const item=book?.status(q.id);
+      if(item&&item.key!=='retry')message.textContent+=' '+item.label;
+    }
     function grade(host,q,active){
       const label=add(host,'label','past-self','Self-mark out of '+q.marks);
       const field=add(label,'select');
       add(field,'option','','Choose a mark').value='';
       for(let i=0;i<=q.marks;i++)add(field,'option','',String(i)).value=String(i);
-      field.value=String(scores.get(q.id)??'');
+      const repeat=notebook||book?.status(q.id)?.key==='due';
+      field.value=repeat?'':String(scores.get(q.id)??'');
       const message=add(host,'p','past-sub');
       message.setAttribute('role','status');
       const commit=button(host,'past-action','Save mark',()=>{
@@ -820,11 +889,12 @@ window.PastPapers=(()=>{
           if(!save(q.id,score,q.marks))throw Error();
           scores.set(q.id,score);commit.disabled=true;
           message.textContent=score<q.marks?'Saved for review.':'Full marks saved.';
+          afterMark(q,message);
         }catch{message.textContent='Mark not saved. Try again.';}
       });
       commit.disabled=true;
       field.onchange=()=>{
-        commit.disabled=field.value===''||Number(field.value)===scores.get(q.id);
+        commit.disabled=field.value===''||!repeat&&Number(field.value)===scores.get(q.id);
         message.textContent='';
       };
     }

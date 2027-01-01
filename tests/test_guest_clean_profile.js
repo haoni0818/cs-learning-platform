@@ -51,6 +51,29 @@ test('past paper practice syncs only bounded score pairs and never includes answ
   }};
   assert.deepEqual(copy(state).pastScores,valid);
   assert.deepEqual(copy(copy(state)).pastScores,valid);
+  state.pastReviews={'9618_s23_33_q12':[1,24400],'9618_w22_41_q2':[2,24401],invalid:[1,24400]};
+  assert.deepEqual(copy(copy(state)).pastReviews,{'9618_w22_41_q2':[2,24401]});
+  for(const bad of [[3,1],[1,0],[4,0],[2,24401,'text'],[1,'text']]){
+    state.pastReviews['9618_w22_41_q2']=bad;
+    assert.equal(copy(state).pastReviews,undefined);
+  }
+});
+
+test('focus keeps only bounded preset counts on at most 30 school days',()=>{
+  const state=original();
+  state.focusDays={owner:'discard',[day+2]:[1,2,3,'text'],[day+1]:[-1,0,2]};
+  for(let n=0;n<33;n++)state.focusDays[day-n]=[0,1,2];
+  const days=copy(state).focusDays;
+  assert.equal(Object.keys(days).length,30);
+  assert.deepEqual(days[day],[0,1,2]);
+  assert.equal(days[day+1],undefined);
+  assert.equal(days.owner,undefined);
+  state.dailyCounts={[day]:[3,2,1],[day-1]:[2,1,1]};
+  assert.deepEqual(copy(state).dailyCounts,{[day]:[3,2,1]});
+  for(const counts of [[1,2,0],[3,2,3],[2,1,1,'text']]){
+    state.dailyCounts[day]=counts;
+    assert.equal(copy(state).dailyCounts,undefined);
+  }
 });
 
 test('real card, review, follow-up, draft and unfinished sessions survive without sharing references', () => {

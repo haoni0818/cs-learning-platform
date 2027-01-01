@@ -15,6 +15,7 @@ async function mount(options={},adapter={}){
   let focused;
   function node(tag){
     return {tag,children:[],className:'',isConnected:true,attributes:{},
+      querySelectorAll(q){return q==='.past-stages button'?all(this).find(n=>n.className==='past-stages').children:[];},
       setAttribute(k,v){this.attributes[k]=v;},
       append(n){this.children.push(n);n.parent=this;},
       remove(){this.isConnected=false;this.replaceChildren();this.parent.children=this.parent.children.filter(c=>c!==this);},
@@ -33,6 +34,12 @@ async function mount(options={},adapter={}){
   };
   const window={addEventListener(key,fn){events[key]=fn;},ClassCloud:{paperMaxima:{[locked]:4},
     pastPapers:()=>api,losslessImage(src){if(src!==image)throw Error();return {width:1,height:1,blob:{type:'image/webp'}};}}};
+  if(options.reviewState){
+    vm.runInNewContext(require('node:fs').readFileSync(__dirname+'/../deploy/vercel/past-review.js','utf8'),{window});
+    const book=window.PastReview.create(options.reviewState,()=>options.day);
+    Object.assign(options,{book,history:options.reviewState.pastScores,retryOnly:true,
+      save:(id,score,max)=>book.record(id,score,max,null,null,()=>true)});
+  }
   vm.runInNewContext(source,{window,document:{createElement:node},atob,btoa});
   await window.PastPapers.mount(host,{onQuestion:id=>route.push(id),save(...args){calls.push(['save',...args]);return true;},...options});
   await flush();
@@ -111,6 +118,33 @@ test('cross-course search, chapter and source filters retain the answer and the 
   assert.equal(ui.get('textarea').value,answer.value);
   assert.deepEqual(ui.route,[second,null,second]);
   assert.deepEqual(ui.calls,[['question',second],['question',second]]);
+});
+
+test('mistake notebook filters saved misses and scheduled corrections, with a fresh self-mark each time',async()=>{
+  const state={pastScores:{[first]:[0,4],[second]:[4,4],[locked]:[0,4]},pastReviews:{[second]:[0,100]}};
+  const ui=await mount({reviewState:state,day:100});
+  assert.equal(ui.get('past-count').textContent,'2 questions');
+  assert.match(ui.get('past-stage').textContent,/Due now/);
+  const year=ui.get('past-year');
+  year.value='2023';year.onchange();
+  assert.equal(ui.get('past-count').textContent,'1 question');
+  assert.equal(ui.get('past-stage').textContent,'Retry');
+  year.value='';year.onchange();
+  await ui.get('past-row').onclick();
+  type(ui,'New attempt');
+  await ui.click('Check against mark scheme');
+  const field=ui.get('past-self').children[0];
+  assert.equal(field.value,'');
+  field.value='4';field.onchange();
+  await ui.click('Save mark');
+  assert.deepEqual([...state.pastReviews[second]],[1,103]);
+  await ui.click('‹ All questions');
+  const status=ui.get('past-status');
+  status.value='learning';status.onchange();
+  assert.equal(ui.get('past-count').textContent,'1 question');
+  await ui.get('past-row').onclick();
+  assert.equal(ui.get('textarea').value,'');
+  assert.equal(ui.get('past-self'),undefined);
 });
 
 test('only a successful receipt opens the scheme and the self-mark can be zero',async()=>{

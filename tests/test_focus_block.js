@@ -38,6 +38,11 @@ function fixture(storage=new Map(),now=Date.UTC(2026,11,30,4,0),navigation='navi
     setInterval(fn){tick=fn;return 1;},clearInterval(){tick=null;}
   });
   return {
+    dashboard(code,state){
+      const dashboard=require('node:fs').readFileSync(__dirname+'/../deploy/vercel/learning-dashboard.js','utf8');
+      vm.runInNewContext(dashboard,{window,Date:Clock});
+      window.LearningDashboard.connect(code,()=>state,()=>true);
+    },
     get,clock:()=>get('.fb-time strong').textContent,summary:()=>get('.fb-week p span').textContent,
     mount(code){window.ClassCloud.code=code;profile.dataset.studentLogin=code?'account':'guest';watch();},
     click:selector=>get(selector).onclick(),primary:()=>get('.fb-primary').onclick(),
@@ -52,6 +57,21 @@ function fixture(storage=new Map(),now=Date.UTC(2026,11,30,4,0),navigation='navi
     setOtherDialog(){otherDialog=true;},visible(){events.visibilitychange();}
   };
 }
+
+test('the actual timer credits a completed focus block to the deadline date, never the break or another account',()=>{
+  const code='CS-AAAAAAAA',state={},start=Date.UTC(2026,11,30,15,40);
+  const day=Math.floor((start+28800000)/86400000);
+  const f=fixture(new Map(),start);
+  f.mount(code);f.dashboard(code,state);
+  f.preset(0);f.primary();
+  f.advance(30*60000,true);f.visible();f.visible();
+  assert.deepEqual([...state.focusDays[day]],[1,0,0]);
+  assert.equal(f.summary(),'1 block · 15 min');
+  f.primary();f.advance(5*60000);
+  assert.equal(state.focusDays[day+1],undefined);
+  f.mount('CS-BBBBBBBB');
+  assert.equal(f.summary(),'No blocks yet');
+});
 
 test('Each focus length counts once, excludes pauses and allows a five-minute break',()=>{
   const f=fixture();

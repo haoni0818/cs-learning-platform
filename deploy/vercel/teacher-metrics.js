@@ -75,5 +75,16 @@ window.TeacherMetrics=(()=>{
     return {today:end,roster:roster.sort(byCode),rows:rows.sort(byCode),size:rows.length,
       daily,card,both,any:daily+card-both,...topics};
   }
-  return Object.freeze({summary,today});
+  // Rank only anonymous, voluntarily shared results. A correction counts
+  // as an initial miss but never as an unresolved one.
+  function rankTopics(topics,mode='rate',minimum=1){
+    const rows=topics.filter(t=>t.total>=minimum).map(t=>{
+      const misses=t.retry+(mode==='initial'?t.corrected:0);
+      return {...t,misses,rate:misses/t.total};
+    });
+    return rows.sort((a,b)=>
+      (mode==='count'?b.misses-a.misses:b.rate-a.rate)||
+      b.misses-a.misses||b.rate-a.rate||b.total-a.total||a.id.localeCompare(b.id));
+  }
+  return Object.freeze({summary,today,rankTopics});
 })();

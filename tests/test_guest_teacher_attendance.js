@@ -8,12 +8,71 @@ const week=20815; // Mon 28 Dec 2026, Shanghai
 const learner=(days=[],extra={})=>({course:'g11',code:'CS-AAAAAAAA',days,...extra});
 const day=(target,done=target)=>({day:week+target,completedDay:week+done,kind:done===target?'normal':'makeup'});
 const report=(rows,today=4)=>({week,today:week+today,startsAt:week,rows});
-function client(overrides={}){
+function client(overrides={},document){
   const window={TeacherMetrics:{today:()=>week+6},ClassCloud:overrides};
-  vm.runInNewContext(source,{window});
+  vm.runInNewContext(source,{window,document});
   return window.TeacherAttendance;
 }
 const A=client();
+
+function register(cloud={}){
+  function node(tag){
+    return {tag,children:[],dataset:{},isConnected:true,setAttribute(){},
+      append(child){if(typeof child==='string')return;this.children.push(child);child.parent=this;},
+      remove(){this.parent.children=this.parent.children.filter(n=>n!==this);},
+      replaceChildren(){this.children=[];},
+      all(){return [this,...this.children.flatMap(n=>n.all())];}
+    };
+  }
+  const host=node('main'),view={};
+  const api=client(cloud,{createElement:node,createElementNS:(_,tag)=>node(tag)});
+  function mount(raw,code=null){
+    host.replaceChildren();
+    api.mount(host,{report:api.summary(raw,'g11',week),course:'g11',view,code});
+  }
+  return {mount,find:tag=>host.all().find(n=>n.tag===tag),
+    texts:()=>host.all().map(n=>n.textContent).filter(Boolean)};
+}
+
+test('make-up filter keeps class totals and distinguishes open and conditional options',()=>{
+  const {mount,find,texts}=register();
+  const raw=report([learner([day(4)]),learner([],{code:'CS-BBBBBBBB'}),
+    learner([day(2),day(3)],{code:'CS-CCCCCCCC'})]);
+  mount(raw);
+  const box=find('input');
+  box.checked=true;
+  box.onchange();
+  assert.ok(texts().includes('0 / 3 reached 5 days'));
+  assert.ok(texts().includes('Open · Wed, Thu'));
+  assert.ok(texts().includes('After today’s goals · Wed, Thu'));
+  assert.ok(!texts().includes('CS-CCCCCCCC'));
+  mount(raw,'CS-CCCCCCCC');
+  assert.equal(find('input'),undefined);
+  assert.ok(texts().includes('CS-CCCCCCCC'));
+  mount(report([raw.rows[2]]));
+  assert.ok(texts().includes('No make-up options today.'));
+  find('input').checked=false;
+  find('input').onchange();
+  assert.ok(texts().includes('CS-CCCCCCCC'));
+});
+
+test('refresh reloads the selected historical week after a late sync',async()=>{
+  let reads=0;
+  const {mount,find,texts}=register({readAttendance:async()=>({
+    week:week-7,startsAt:week-7,today:week+4,
+    rows:[learner(++reads===1?[]:[day(-7)])]
+  })});
+  const raw={...report([learner()]),startsAt:week-7};
+  mount(raw);
+  await find('button').onclick();
+  assert.ok(texts().includes('0 on time'));
+  mount(raw);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(find('input'),undefined);
+  assert.ok(texts().includes('1 on time'));
+  mount(report([learner()]));
+  assert.ok(find('input'));
+});
 
 test('check-in history keeps the original day, completion day and real-day count separate',()=>{
   const r=report([learner([day(0),day(1,3),day(2,3),day(3),day(4)]),

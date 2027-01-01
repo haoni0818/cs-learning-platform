@@ -30,27 +30,32 @@ window.RecapRound=(()=>{
       const area=add(stage,'div','recap-round-share');
       const status=add(area,'p','recap-share-status','Optional · Share today’s date, topics and results (first try, corrected or retry). No answers or history.');
       status.setAttribute('role','status');
+      const consent=add(area,'label','recap-share-name');
+      const named=add(consent,'input');
+      named.type='checkbox';named.checked=false;named.autocomplete='off';
+      add(consent,'span','','Show my student code next to these topics in my teacher’s report for 7 days. Leave unchecked for class totals only.');
       const send=button(area,'recap-share-button','Share with teacher',async()=>{
         if(!active()||send.disabled)return;
-        send.disabled=true;
+        const includeCode=named.checked===true;
+        send.disabled=named.disabled=true;
         send.textContent='Sharing…';
         try{
-          await share(copyResults());
+          await share(copyResults(),includeCode);
         }catch(error){
           if(!active())return;
           if(error?.code==='round-closed'){
-            send.remove();
+            consent.remove();send.remove();
             status.textContent='Sharing closed at midnight in Shanghai. Your practice result is saved.';
             return;
           }
           status.textContent='Could not confirm delivery. You can leave or resend just this round’s topics and results.';
           send.textContent='Try sharing again';
-          send.disabled=false;
+          send.disabled=named.disabled=false;
           return;
         }
         if(!active())return;
-        send.remove();
-        status.textContent='Shared with your teacher.';
+        consent.remove();send.remove();
+        status.textContent='Shared with your teacher. '+(includeCode?'Your code is visible for these topics.':'Class totals only.');
       });
     }
 

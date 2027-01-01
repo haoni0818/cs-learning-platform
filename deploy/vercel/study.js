@@ -192,6 +192,7 @@
   // aggregate scores saved by older releases or store any text a guest typed.
   function trimRecaps(){
     const today=day();
+    if(profiles.cloud)window.LearningDashboard?.retain(state,today,topics);
     for(const d of Object.keys(state.logs)){
       if(+d<today-6||+d>today)delete state.logs[d];
     }
@@ -437,12 +438,14 @@
     const entry=profiles.cloud&&profiles.peek?.()==null
       ?{...history.state,browseChapter:state.chapter||1}:history.state;
     try{history.replaceState(entry,'',dest);}catch{}
+    window.StudentNavigation?.update();
   }
   function choosePractice(){
     openTab('skills');home();
     app.querySelector('.grid .unit')?.focus();
   }
-  const pastMisses=()=>Object.values(state.pastScores||{}).filter(([score,max])=>score<max).length;
+  const pastBook=()=>profiles.cloud&&window.PastReview?window.PastReview.create(state,day):null;
+  const pastMisses=()=>pastBook()?.counts().ready||0;
   function openBank(focusId=null,from='today'){
     clear();session=null;homeworkOpen=true;reset.hidden=true;
     document.title='Past papers · CS Learning';
@@ -464,7 +467,9 @@
       button(panel,'exit','‹ Today',backToToday);
       return;
     }
+    const book=pastBook();
     window.PastPapers.mount(app,{
+      book,
       course:window.ClassCloud.g12?'g12':'g11',teacher:false,focusId,
       history:state.pastScores||{},retryOnly:from==='mistakes',onQuestion:routeTo,
       homework:window.ClassCloud.g12?null:id=>openPapers(false,null,null,id),
@@ -474,17 +479,11 @@
         openTab('skills');home();
         app.querySelector('.past-entry')?.focus();
       },
-      save(id,score,max,result=null,meta=null){
+      save(id,score,max,result=null,meta=null,historical=false){
         if(!persistent||!profiles.cloud||!Number.isInteger(score)||score<0||
             !Number.isInteger(max)||max<1||max>75||score>max||
             !/^9618_(?:[sw]2[1-5]|s26)_[1-4][1-3]_q[1-9]\d?$/.test(id))return false;
-        const before=state.pastScores,focus=state.pastFocus;
-        state.pastScores={...before,[id]:[score,max]};
-        const skill=window.PersonalReview?.note(state,id,day(),score,max,meta,result);
-        if(save())return skill||true;
-        state.pastScores=before;
-        state.pastFocus=focus;
-        return false;
+        return book.record(id,score,max,result,meta,save,historical);
       }
     });
   }
@@ -498,8 +497,9 @@
   function bankLink(host,from){
     if(!window.PastPapers||!window.ClassCloud?.pastPapers)return;
     const b=button(host,'past-entry','',()=>openBank(null,from));
-    add(b,'strong','','Past papers');
-    add(b,'span','',from==='mistakes'?pastMisses()+' to revisit':'Papers 1–4 · 970 questions');
+    const counts=from==='mistakes'&&pastBook()?.counts();
+    add(b,'strong','',counts?'Past paper mistakes':'Past papers');
+    add(b,'span','',counts?counts.ready+' ready · '+counts.learning+' upcoming · '+counts.mastered+' mastered':'Papers 1–4 · 970 questions');
   }
   function openReview(topic,followUp){
     const fromToday=!!followUp||location.hash==='#review'&&history.state?.fromToday===true;
@@ -1657,6 +1657,12 @@
   }
   function checkInWeek(today,available){
     window.GoalWeek.render(app,{today,days:state.days,cardDays:cardDays(),openDay,scenes:sceneAccess,openWeek});
+    if(profiles.cloud&&window.LearningDashboard){
+      const launch=button(app.querySelector('.goal-week-summary'),'learning-launch','My learning',()=>{
+        window.LearningDashboard.open({state,today:day(),topics,cardDays:cardDays(),review:backToMistakes});
+      });
+      launch.setAttribute('aria-haspopup','dialog');
+    }
     if(profiles.cloud)window.WeeklyGoal?.mount(app.querySelector('.goal-week'),{
       today,state:plannedDay(today)?.scope||state,topics,add,button,openDay,home,lineIcon,available,
       begin(catchUp){
@@ -2190,7 +2196,8 @@
       button(top,'small-btn',label,()=>start('scheduled'));
     }
     paperMistakes(wrap,total,n);
-    if(pastMisses())bankLink(wrap,'mistakes');
+    const hasPast=pastBook()?.counts().total;
+    if(hasPast)bankLink(wrap,'mistakes');
     personalIssues(wrap,work,cards);
     review.mistakes(wrap,reviewed,{add,button,open:openReview});
     cases.mistakes(wrap,decisions,openCase);
@@ -2210,7 +2217,7 @@
       }
     }
     if(!rows.length){
-      if(work.length||cards.length||warmups.length||decisions.length||experiments.length||authored.length||reviewed.length||pastMisses())return;
+      if(work.length||cards.length||warmups.length||decisions.length||experiments.length||authored.length||reviewed.length||hasPast)return;
       const empty=add(wrap,'div','empty-book');
       if(window.ClassCloud?.g12||window.G12Recall?.pending(state).length||window.NetworkExplain.pending(state).length)empty.hidden=true;
       art(empty,'sprout');
@@ -2915,6 +2922,11 @@
         state=fresh();read();home();window.scrollTo(0,y);
         return true;
       });
+      if(profiles.cloud)window.LearningDashboard?.connect(window.ClassCloud.code,()=>state,save,()=>
+        window.LearningDashboard.open({state,today:day(),topics,cardDays:cardDays()}));
+      if(profiles.cloud)window.StudentNavigation?.mount(app,()=>window.LearningDashboard.open({
+        state,today:day(),topics,cardDays:cardDays(),review:backToMistakes
+      }));
       let restoreY=null;
       if(!location.hash){
         try{
@@ -2970,6 +2982,7 @@
   }
   function route(){
     if(!topics)return;
+    window.StudentNavigation?.update();
     document.querySelector('dialog.warmup-panel[open]')?.close();
     if(boardPath()){
       if(!previewOnly){location.reload();return;}
@@ -2984,6 +2997,10 @@
     document.body.classList.toggle('skill-preview',skillPath());
     if(skillPath()){openWarmup(true);return;}
     if(location.hash==='#map'&&window.MasteryMap){openMap();return;}
+    if(profiles.cloud&&window.StudentNavigation&&/^#paper-(filter|frequency)$/.test(location.hash)){
+      clear();session=null;homeworkOpen=true;reset.hidden=true;
+      return window.StudentNavigation.catalogue(app,location.hash==='#paper-frequency');
+    }
     const bank=/^#past-papers(?:\/(9618_[sw]\d{2}_[1-4][1-3]_q[1-9]\d?))?$/.exec(location.hash);
     // The guest bundle ships no PastPapers module; signed-out visitors still
     // get openBank's sign-in panel instead of silently landing on Today.

@@ -72,7 +72,7 @@ async function switchView(next,key,bank=false){
   busy=false;
 }
 async function start(){
-  const year=new Date().getUTCFullYear();
+  const year=window.Weekly.schoolYear();
   const queue=window.WeeklyCodeBank.get('g12','py-queue');
   const tasks=[queue,...window.WeeklyCodeBank.list('g12').filter(item=>item!==queue)];
   for(const [i,item] of tasks.entries()){

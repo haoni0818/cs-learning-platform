@@ -172,6 +172,16 @@ window.CleanProfile = (() => {
         if(++count===970)break;
       }
       if(count)clean.pastScores=scores;
+      // A review contains only the number of passed checks and next school
+      // day. Never restore a schedule for a missing or incomplete score.
+      const reviews={},source=own(state,'pastReviews');
+      for(const [id,[score,max]] of Object.entries(scores)){
+        const pair=own(source,id);
+        if(score!==max||!Array.isArray(pair)||pair.length!==2)continue;
+        const [stage,due]=pair;
+        if(int(stage,4)&&(stage===3?due===0:day(due)&&due>0))reviews[id]=[stage,due];
+      }
+      if(Object.keys(reviews).length)clean.pastReviews=reviews;
       // Keep only dated numeric skill links for a matching score. Feedback,
       // students' free text and the marking material stay out of the profile.
       const focus=window.PersonalReview?.clean?.(own(state,'pastFocus'));
@@ -236,11 +246,32 @@ window.CleanProfile = (() => {
         (clean.reviewHints ??= {})[id] = {day:marked.day,index:marked.index};
       }
     }
+    // Completed blocks only, grouped by Shanghai date and preset length.
+    // Never copy timer deadlines, owner IDs, audio settings or arbitrary text.
+    const focus=own(state,'focusDays');
+    if(map(focus)){
+      const dates=Object.keys(focus).filter(k=>String(Number(k))===k&&day(Number(k))).sort((a,b)=>b-a);
+      let accepted=0;
+      for(const d of dates){
+        const counts=focus[d];
+        if(Array.isArray(counts)&&counts.length===3&&[0,1,2].every(i=>int(counts[i],97))&&counts.some(Boolean)){
+          (clean.focusDays??={})[d]=counts.slice();
+          if(++accepted===30)break;
+        }
+      }
+    }
     if (Array.isArray(state.days)) {
       clean.days = [...new Set(state.days.filter(day))].slice(-90);
       for (const d of clean.days.slice(-7)) {
         const rows = history(own(state.logs,d),validId);
         if (rows?.length===3 || (rows?.length && rows[0].total===rows.length)) clean.logs[d] = rows;
+      }
+      for(const d of clean.days.slice(-30)){
+        const counts=own(state.dailyCounts,d);
+        if(!Array.isArray(counts)||counts.length!==3)continue;
+        const [attempts,correct,solo]=counts;
+        if(int(attempts,4)&&attempts>0&&int(correct,attempts+1)&&int(solo,correct+1))
+          (clean.dailyCounts??={})[d]=[attempts,correct,solo];
       }
     }
     for (const id of skills) {

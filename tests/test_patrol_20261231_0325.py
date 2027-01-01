@@ -2,6 +2,8 @@
 feedback checks instead of 500ing, failed bank-data loads are not pinned
 in cache, practice-marking cleanup cannot mask results, and the memory
 exchange future-date window uses the Shanghai date."""
+import sqlite3
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -55,10 +57,31 @@ class FailedLoadNotCached(unittest.TestCase):
 
 
 class PracticeMarkingCleanup(unittest.TestCase):
+    def setUp(self):
+        from practice_marking import Practice
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.tutor = mock.Mock(return_value={"hint": "Trace one step.",
+                                             "usage": {"input": 10, "output": 3, "cached": 0}})
+        self.desk = Practice(Path(folder.name) / "test.sqlite", [], tutor=self.tutor)
+        self.body = {"id": "9618_s26_21_q1", "answer": "FOR i = 1 TO 5"}
+
     def test_cleanup_failure_cannot_mask_result(self):
-        source = (ROOT / "practice_marking.py").read_text("utf8")
-        self.assertIn("except sqlite3.Error:", source)
-        self.assertIn("Corrupt cached feedback: treat as a miss.", source)
+        with mock.patch.object(self.desk, "_settle", side_effect=sqlite3.Error("locked")) as settle:
+            self.assertEqual(self.desk.handle("a", "hint", self.body), "Trace one step.")
+            self.tutor.side_effect = RuntimeError("tutor failed")
+            with self.assertRaisesRegex(RuntimeError, "tutor failed"):
+                self.desk.handle("b", "hint", self.body)
+            self.assertEqual(settle.call_count, 2)
+
+    def test_corrupt_cached_hint_is_a_miss(self):
+        self.desk.handle("a", "hint", self.body)
+        for bad in ("{", "{}"):
+            with self.subTest(bad=bad), self.desk.locked() as db:
+                self.assertEqual(db.execute("UPDATE feedback SET result=?", (bad,)).rowcount, 1)
+            self.tutor.reset_mock()
+            self.assertEqual(self.desk.handle("a", "hint", self.body), "Trace one step.")
+            self.tutor.assert_called_once()
 
 
 class ShanghaiFutureWindow(unittest.TestCase):

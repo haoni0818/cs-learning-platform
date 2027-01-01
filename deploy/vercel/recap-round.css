@@ -28,6 +28,8 @@
 .recap-round-outcome{margin:13px 0 0;color:#22584e;font-size:15px;line-height:1.4;font-weight:550}
 .recap-round-share{margin:18px auto 0;max-width:47ch;text-align:center;color:var(--muted);
   font-size:14px;line-height:1.4;text-wrap:pretty}
+.recap-share-name{display:flex;align-items:flex-start;gap:9px;text-align:left;padding:8px 0;line-height:1.45;cursor:pointer}
+.recap-share-name input{flex:none;width:18px;height:18px;margin:2px 0;accent-color:var(--leaf)}
 .recap-share-status:only-child{color:var(--leaf);font-weight:620}
 .recap-share-button{min-height:44px;padding:6px 12px;color:var(--leaf);font-size:15px}
 .recap-share-button:enabled:hover{text-decoration:underline}

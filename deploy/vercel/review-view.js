@@ -23,11 +23,11 @@ window.TopicReview=(()=>{
       const round=current;
       const extra=items.some(q=>q.id.endsWith('-extra'));
       let finished=false,stamp,outcome;
-      const share=!extra&&cloud?.shareTopics&&items.every(q=>bank.some(t=>t.id===q.id))?async results=>{
+      const share=!extra&&cloud?.shareTopics&&items.every(q=>bank.some(t=>t.id===q.id))?async (results,named)=>{
         if(!alive()||round!==current)throw Error('This round is no longer open.');
         if(stamp!==day())throw Object.assign(Error('Day changed.'),{code:'round-closed'});
         const report=results.map(r=>({id:r.id,result:r.first?'first':r.correct?'corrected':'retry'}));
-        await cloud.shareTopics(stamp,report);
+        await cloud.shareTopics(stamp,report,{named});
       }:undefined;
       window.RecapRound.mount(root,{add,button,items,title:extra?'Extra practice':'Topic review',share,
         backLabel:fromToday?'Back to Today':undefined,

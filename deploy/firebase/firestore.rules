@@ -128,7 +128,8 @@ service cloud.firestore {
     match /topicShares/{uid} {
       function outcome(row) {
         let now = request.time.toMillis() + 28800000;
-        return row is map && row.keys().hasOnly(['day','result'])
+        return row is map && row.keys().hasOnly(['day','result','named'])
+          && (!('named' in row) || row.named == true)
           && row.keys().hasAll(['day','result'])
           && row.result in ['first','corrected','retry']
           && row.day is int && row.day >= 0 && row.day < 3000000

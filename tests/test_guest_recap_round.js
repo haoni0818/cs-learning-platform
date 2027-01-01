@@ -179,7 +179,8 @@ test('sharing passes a fresh result snapshot, blocks repeat clicks and retries o
     results[0].id='modified';
     return true;
   },{
-    share:async rows=>{
+    share:async (rows,named)=>{
+      assert.equal(named,sent.length===1);
       sent.push(structuredClone(rows));
       rows[0].correct=false;
       if(sent.length===1)throw Error('private transport details');
@@ -199,6 +200,9 @@ test('sharing passes a fresh result snapshot, blocks repeat clicks and retries o
   await button.onclick();
   assert.equal(button.disabled,false);
   assert.equal(button.textContent,'Try sharing again');
+  const consent=one('recap-share-name').children[0];
+  assert.equal(consent.checked,false);
+  consent.checked=true;
   assert.doesNotMatch(one('recap-share-status').textContent,/private transport/);
   assert.deepEqual(sent,calls);
   const pending=button.onclick();

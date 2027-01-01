@@ -40,13 +40,13 @@ def build(out, config, *, school_marking=False):
     modules = ['g11-plan', 'g11-daily', 'g11-revision', 'clean-profile', 'student-login', 'student-password', 'import-profile', 'goal-sync', 'weekly-goal', 'cloud-progress',
                'weekly', 'weekly-examples', 'weekly-practice', 'weekly-python', 'weekly-process', 'weekly-editor', 'weekly-student',
                'g12-week', 'g12-focus', 'g12-logic', 'g12-trace', 'g12-assembly',
-               'homework-parts', 'paper-parts', 'paper-scheme', 'past-papers', 'homework-workspace', 'g12-checks', 'g12-recall-oop', 'g12-recall-logic', 'g12-recall-assembly',
+               'homework-parts', 'paper-parts', 'paper-scheme', 'past-review', 'past-papers', 'learning-dashboard', 'homework-workspace', 'g12-checks', 'g12-recall-oop', 'g12-recall-logic', 'g12-recall-assembly',
                'g12-recall', 'g12-pending', 'g12-homework', 'paper-card-shelf', 'p3-practice', 'p3-pairs', 'p3-round', 'class-profile', 'class-garden', 'contributors']
     code = p3_round_pack.client() + ';\n' + paper_card_pack.client() + ';\n' + ';\n'.join(
         build_cloud_teacher.past_papers() if name == 'past-papers' else
         (source / (name + '.js')).read_text('utf-8') for name in modules)
     styles = '\n'.join((source / (name + '.css')).read_text('utf-8')
-                       for name in ('g11-revision', 'student-login', 'student-password', 'import-profile', 'weekly-goal', 'g12-homework',
+                       for name in ('learning-dashboard', 'g11-revision', 'student-login', 'student-password', 'import-profile', 'weekly-goal', 'g12-homework',
                                     'g12-recall', 'paper-card-shelf', 'paper-scheme', 'past-papers', 'p3-round', 'weekly', 'homework-workspace', 'class-profile', 'class-garden'))
     teacher = build_cloud_teacher.render()
     board = build_class_board.render()
@@ -73,6 +73,10 @@ def build(out, config, *, school_marking=False):
     # The class site has no /school-ui route. Reuse the student timer in
     # the existing versioned bundle, after the class profile is available.
     shared = build_pages.ROOT / 'web/school-ui'
+    # Reuse the school catalogue. Scans remain behind the class paper API.
+    catalogue = (shared / 'paper-filter-data.js').read_text('utf-8')
+    code += ';\n' + catalogue + ';\n' + (source / 'student-navigation.js').read_text('utf-8')
+    styles += '\n' + (source / 'student-navigation.css').read_text('utf-8')
     timer = (shared / 'focus.js').read_text('utf-8')
     styles += '\n' + (shared / 'focus.css').read_text('utf-8')
     (site / 'study.js').write_bytes((code + ';\n' + client + '\n;\n' + timer).encode())

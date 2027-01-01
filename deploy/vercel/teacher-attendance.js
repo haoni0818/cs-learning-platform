@@ -85,8 +85,8 @@ window.TeacherAttendance=(()=>{
     const text=made?actual:d.kind==='empty'||d.kind==='today'?'—':d.kind==='inactive'?'·':'';
     mark(cell,d.kind,text);
   }
-  function grid(card,record,code,choose){
-    const {week,today,startsAt}=record;
+  function grid(card,record,code,choose,view){
+    const {week,today}=record;
     const rows=code?record.rows.filter(row=>row.code===code):record.rows;
     if(!rows.length){
       add(card,'p','td-hint',code?'No register for this student.':'No students in this class.');
@@ -97,7 +97,28 @@ window.TeacherAttendance=(()=>{
       const line=add(card,'div','ta-totals');
       add(line,'strong','',record.met+' / '+rows.length+' reached '+settings.target+' days');
       add(line,'span','',record.makes+' make-up'+(record.makes===1?'':'s')+' recorded');
+      if(!done){
+        const eligible=rows.filter(r=>r.eligible.length);
+        const label=add(line,'label');
+        const input=add(label,'input');
+        input.type='checkbox';
+        input.checked=view.makeupWeek===week;
+        add(label,'span','',' Show only students with make-up options ('+eligible.length+')');
+        const results=add(card,'div');
+        input.onchange=()=>{
+          view.makeupWeek=input.checked?week:null;
+          results.replaceChildren();
+          calendar(results,record,code,choose,input.checked?eligible:rows);
+        };
+        return calendar(results,record,code,choose,input.checked?eligible:rows);
+      }
     }
+    calendar(card,record,code,choose,rows);
+  }
+  function calendar(card,record,code,choose,rows){
+    if(!rows.length)return add(card,'p','td-hint','No make-up options today.');
+    const {week,today,startsAt}=record;
+    const done=today>week+6;
     const table=add(card,'table','ta-calendar');
     table.setAttribute('aria-label','Weekly check-ins · '+date(week,true));
     const head=add(add(table,'thead'),'tr');
@@ -160,6 +181,8 @@ window.TeacherAttendance=(()=>{
     const now=button(nav,'','This week',()=>show(current));
     const next=button(nav,'ta-next','',()=>show((view.week??current)+7));
     next.setAttribute('aria-label','Next week');
+    // Reuse history within this view only. Refreshing the class mounts a new report.
+    let recent;
     async function show(week){
       if(week<monday(report.startsAt)||week>current)return;
       view.week=week===current?null:week;
@@ -170,7 +193,7 @@ window.TeacherAttendance=(()=>{
       title.textContent=date(week)+' – '+date(week+6,true);
       if(code)title.textContent='Check-ins · '+title.textContent;
       add(title,'small','ta-zone','Shanghai'+(settings.pilot?' · Pilot':''));
-      let record=thisWeek?report:view.recent?.week===week?view.recent:null;
+      let record=thisWeek?report:recent?.week===week?recent:null;
       if(!record){
         const note=add(body,'p','td-hint','Reading check-ins…');
         note.setAttribute('role','status');
@@ -180,11 +203,11 @@ window.TeacherAttendance=(()=>{
           return;
         }
         if(!note.isConnected||view.week!==week)return;
-        note.remove();view.recent=record;
+        note.remove();recent=record;
       }
-      grid(body,record,code,choose);
+      grid(body,record,code,choose,view);
     }
-    show(view.week??current);
+    show(view.week>=monday(report.startsAt)&&view.week<=current?view.week:current);
   }
   return Object.freeze({read,summary,monday,mount,compact,settings});
 })();

@@ -23,6 +23,11 @@ window.Weekly=(()=>{
   const clock=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Shanghai',day:'numeric',month:'short',
     year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
   const date=t=>clock.format(new Date(t));
+  // The school year starts on 1 August in Shanghai.
+  function schoolYear(at=Date.now()){
+    const now=new Date(at+28800000);
+    return now.getUTCFullYear()-(now.getUTCMonth()<7?1:0);
+  }
   const day=t=>new Date(Date.parse(t)+28800000).toISOString().slice(0,10);
   const receipt=(s,v)=>(v.automatic?'Auto-submitted · ':'')+'V'+v.version+' received · '+date(v.received)+' Shanghai'+
     (s.due&&day(v.received)>s.due?' · Late':'');
@@ -114,6 +119,6 @@ window.Weekly=(()=>{
       return {kind:'code'};
     return {kind:'text'};
   }
-  return Object.freeze({answerKind,policies,uses,outcomes,focuses,focusOK,stages,titleOf,date,day,receipt,key,header,valid,validPrompts,
+  return Object.freeze({answerKind,policies,uses,outcomes,focuses,focusOK,stages,titleOf,date,day,schoolYear,receipt,key,header,valid,validPrompts,
     answers,help,feedback,check,delayed,validTask,validReply,validSolution,taskTitle,dueAt,total,score,byWeek,add,action,field,select,status,report});
 })();

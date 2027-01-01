@@ -19,13 +19,12 @@ def schedule(events, now):
     except TypeError:
         raise ValueError('Invalid review events') from None
     seen=set();stage=-1;due=None
-    # Corrupt events (non-finite/non-numeric created or ratio, unhashable
-    # variant) are skipped, matching daily_progress, instead of crashing
-    # the sort or letting a NaN timestamp count as an independent pass.
+    # A dated NaN score breaks the streak like a weak answer. Ignore
+    # unorderable timestamps, infinities and out-of-range scores.
     def valid(e):
         return isinstance(e,dict) and type(e.get('created')) in (int,float) \
             and type(e.get('ratio')) in (int,float) \
-            and math.isfinite(e['created']) and math.isfinite(e['ratio']) and 0<=e['ratio']<=1 \
+            and math.isfinite(e['created']) and (0<=e['ratio']<=1 or math.isnan(e['ratio'])) \
             and type(e.get('variant_id')) in (str,int)
     def order(e):
         aid=e.get('attempt_id')
