@@ -11,6 +11,20 @@ class Clock extends Date { static now(){return now;} }
 const window={};
 for(const name of ['topic-catalog','teacher-metrics'])vm.runInNewContext(js(name),{window,Date:Clock});
 const {summary}=window.TeacherMetrics;
+test('topic ranks separate unresolved rates, head counts and first-try misses',()=>{
+  const topics=[
+    {id:'a',total:4,retry:2,corrected:2},
+    {id:'b',total:1,retry:1,corrected:0},
+    {id:'c',total:8,retry:3,corrected:0}
+  ];
+  const ids=(mode,min)=>window.TeacherMetrics.rankTopics(topics,mode,min).map(t=>t.id).join('');
+  assert.equal(ids('rate'),'bac');
+  assert.equal(ids('count'),'cab');
+  assert.equal(ids('initial'),'abc');
+  assert.equal(ids('rate',3),'ac');
+  assert.equal(ids('rate',9),'');
+  assert.equal(topics[0].misses,undefined);
+});
 const goals=[
   {code:'CS-CCCCCCCC',course:'g12',daily:true,card:true,dailyDay:today,cardDay:today},
   {code:'CS-BBBBBBBB',course:'g11',daily:false,card:false,dailyDay:today-4,cardDay:today-2},

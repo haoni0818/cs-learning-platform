@@ -3,10 +3,12 @@
 // Exercise the real plan and dashboard with synthetic adapters only.
 const assert=require('node:assert/strict'),test=require('node:test');
 const {readFileSync}=require('node:fs'),vm=require('node:vm');
-function dashboard(hash='#revision'){
+function dashboard(hash='#revision',realMetrics=false){
   const elements={},events={},calls=[];
   function node(tag){
-    const n={tagName:tag.toUpperCase(),children:[],attributes:{},className:'',dataset:{},focus(){},
+    const n={tagName:tag.toUpperCase(),children:[],attributes:{},className:'',dataset:{},style:{},focus(){},
+      get textContent(){return (this.text||'')+this.children.map(c=>c.textContent).join('');},
+      set textContent(value){this.text=value;this.children=[];},
       setAttribute(key,value){this.attributes[key]=value;},
       append(child){this.children.push(child);},
       replaceChildren(){this.children=[];},
@@ -33,7 +35,8 @@ function dashboard(hash='#revision'){
       start(grade,entry){this.grade=grade;calls.push(['weekly',grade,entry?.key,entry?.revision]);}}
   };
   const document={createElement:node,createElementNS:(_,tag)=>node(tag),getElementById:el};
-  for(const file of ['g11-teacher-checks','g11-plan','g11-revision','teacher-dashboard']){
+  const metrics=realMetrics?['topic-catalog','teacher-metrics']:[];
+  for(const file of ['g11-teacher-checks','g11-plan','g11-revision',...metrics,'teacher-dashboard']){
     const source=readFileSync(__dirname+'/../deploy/vercel/'+file+'.js','utf8');
     vm.runInNewContext(source,{window,document,location});
   }
@@ -43,8 +46,71 @@ function dashboard(hash='#revision'){
   const tab=id=>el('class-reports').all().find(n=>n.dataset.tab===id);
   const week=n=>{const w=find('select');w.value=String(n);w.onchange();};
   const grade=value=>{picker.value=value;picker.onchange();};
-  return {window,calls,location,find,tab,week,grade,events,picker};
+  const visit=id=>el('class-sidebar').all().find(n=>n.dataset.section===id).onclick();
+  return {window,calls,location,find,tab,week,grade,events,picker,visit};
 }
+
+test('rankings include class totals but individual reports show only the chosen named topics',async()=>{
+  const {window,visit,find,grade}=dashboard('#revision',true);
+  const day=window.TeacherMetrics.today(),code='CS-AAAAAAAA';
+  const named=[{day,course:'g11',code,id:'stack',result:'retry'},
+    {day,course:'g12',code:'CS-BBBBBBBB',id:'gates',result:'retry'}];
+  window.ClassCloud.readGoals=async()=>[{course:'g11',code,card:false,daily:false}];
+  window.ClassCloud.readTopicShares=async()=>({named,shares:[
+    {course:'g11',topics:{stack:{day,result:'retry'},array:{day,result:'corrected'}}},
+    {course:'g12',topics:{gates:{day,result:'retry'}}}
+  ]});
+  window.TeacherHomeworkSeries.load=async()=>[];
+  window.TeacherHomeworkSeries.filter=()=>[];
+  await window.TeacherDashboard.refresh();
+  visit('topics');
+  const choose=find('.td-topic-filter').querySelector('select');
+  choose.value='array';choose.onchange();
+  assert.equal(find('.td-topic-items'),undefined);
+  const all=find('.td-topic-filter').querySelector('select');
+  all.value='';all.onchange();
+  assert.equal(find('.td-topic-items').textContent.startsWith('Stacks'),true);
+  const table=find('.td-topic-filter').querySelector('select');
+  assert.equal(table.value,'');
+  const first=find('.td-topic-items');
+  assert.doesNotMatch(first.textContent,/Array|Logic/);
+  grade('g12');await window.TeacherDashboard.refresh();
+  assert.match(find('.td-topic-items').textContent,/Logic gates/);
+  assert.doesNotMatch(find('.td-topic-items').textContent,/Stacks/);
+});
+
+test('student search combines visible names and codes with confirmed non-submissions for one week',async()=>{
+  const {window,find,visit,grade}=dashboard();
+  const rows=['CS-AAAAAAAA','CS-BBBBBBBB','CS-CCCCCCCC'].map(code=>({code}));
+  window.TeacherMetrics.summary=()=>({rows,size:3,today:20815});
+  const sheet=(week,submitted)=>({year:2026,key:'2026-w'+week,week,title:'Practice',
+    byCode:{'CS-AAAAAAAA':{submitted},'CS-BBBBBBBB':{submitted:!submitted}}});
+  window.TeacherHomeworkSeries.load=async()=>[sheet(1,true),sheet(2,false),
+    {...sheet(3,true),startsAt:'2027-01-01'}];
+  await window.TeacherDashboard.refresh();
+  visit('students');
+  const bar=find('.td-roster'),[search,missing]=bar.querySelectorAll('input');
+  const week=bar.querySelector('select');
+  const visible=()=>find('tbody').rows.filter(r=>r.style.display!=='none').length;
+  assert.equal(week.value,'2026-w2');
+  assert.equal(visible(),3);
+  missing.checked=true;missing.onchange();
+  assert.equal(visible(),1);
+  search.value=' bbb ';search.oninput();
+  assert.equal(visible(),0);
+  week.value='2026-w1';week.onchange();
+  assert.equal(visible(),1);
+  find('tbody').rows[1].querySelector('.student-link').textContent='小林';
+  search.value='小林';search.oninput();
+  assert.equal(visible(),1);
+  search.value='';search.oninput();
+  window.TeacherHomeworkSeries.load=async()=>[sheet(2,false)];
+  await window.TeacherDashboard.refresh();
+  assert.equal(visible(),0);
+  grade('g12');
+  await window.TeacherDashboard.refresh();
+  assert.equal(visible(),3);
+});
 
 test('signed-in #revision opens Homework, previews the exact paper and returns to the selected week',()=>{
   const {window,find,tab,week,calls,location}=dashboard();

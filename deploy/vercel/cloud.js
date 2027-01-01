@@ -773,7 +773,7 @@ window.ClassCloud=(()=>{
   // Only a manual share sends public topic IDs, latest outcomes and the
   // Shanghai day. Never read a student's progress to populate a class view.
   const topicResults=['first','corrected','retry'];
-  async function shareTopics(day,rows){
+  async function shareTopics(day,rows,{named=false}={}){
     const a=classMember('student');
     const bank=window.TopicCatalog[a.course==='g12'?'g12':'g11'];
     if(day!==shanghaiDay()||!Array.isArray(rows)||rows.length<1||rows.length>3)throw Error('Invalid round.');
@@ -782,21 +782,27 @@ window.ClassCloud=(()=>{
       if(!row||!bank.some(t=>t.id===row.id)||Object.hasOwn(fields,row.id)||!topicResults.includes(row.result))
         throw Error('Invalid topic result.');
       fields[row.id]={mapValue:{fields:{day:num(day),result:str(row.result)}}};
+      // Replace the whole topic map on every share. A later class-only
+      // result must drop an earlier opt-in, even for the same school day.
+      if(named===true)fields[row.id].mapValue.fields.named={booleanValue:true};
     }
     const write={update:{name:documents+'/topicShares/'+a.uid,fields},
       updateMask:{fieldPaths:Object.keys(fields)}};
     const result=await classRequest(a,':commit','POST',{writes:[write]});
     if(!result.writeResults?.[0]?.updateTime)throw Error('Sharing was not confirmed.');
   }
-  async function readTopicShares({classOnly=false}={}){
+  async function readTopicShares({classOnly=false,includeNamed=false}={}){
     const a=classMember('teacher'),catalog=window.TopicCatalog;
-    const [members,reports]=await Promise.all([list(a,'members',['role','course'],classOnly),
+    const detailed=classOnly===true&&includeNamed===true;
+    const [members,reports]=await Promise.all([list(a,'members',detailed?['role','course','code']:['role','course'],classOnly),
       list(a,'topicShares',[...catalog.g11,...catalog.g12].map(t=>t.id))]);
     if(account!==a)throw Error('Signed out');
-    const courses=new Map();
+    const courses=new Map(),codes=new Map(),named=[];
     for(const m of members){
       const course=m.fields?.course?.stringValue??'g11';
       if(m.fields?.role?.stringValue==='student'&&['g11','g12'].includes(course))courses.set(id(m),course);
+      const code=m.fields?.code?.stringValue;
+      if(detailed&&typeof code==='string'&&/^CS-[A-Z0-9]{8}$/.test(code))codes.set(id(m),code);
     }
     const today=shanghaiDay(),rows=[];
     for(const doc of reports){
@@ -807,12 +813,16 @@ window.ClassCloud=(()=>{
       for(const t of catalog[course]){
         const f=doc.fields?.[t.id]?.mapValue?.fields;
         const day=Number(f?.day?.integerValue),result=f?.result?.stringValue;
-        if(Number.isSafeInteger(day)&&day<=today&&day>=today-6&&topicResults.includes(result))
+        if(Number.isSafeInteger(day)&&day<=today&&day>=today-6&&topicResults.includes(result)){
           topics[t.id]={day,result};
+          if(codes.has(uid)&&f.named?.booleanValue===true)
+            named.push({course,code:codes.get(uid),id:t.id,day,result});
+        }
       }
       if(Object.keys(topics).length)rows.push({course,topics});
     }
-    return rows;
+    // Keep the class aggregation and the explicitly attributed subset separate.
+    return detailed?{shares:rows,named}:rows;
   }
   async function readClass(){
     const a=account;

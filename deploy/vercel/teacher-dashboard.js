@@ -57,6 +57,8 @@ window.TeacherDashboard=(()=>{
   let started=false,generation=0,course='g11',page='overview',person=null,scope,nav,tab='first',data,loading=false;
   let checkedAt=0,metric='rate',selectedWeek=null,planQuestion=null;
   let register={},firstRosters=null,goalsCheckedAt=0;
+  let filters={};
+  let ranking='rate',minimum=1,topicFilter='';
   const hasPlan=()=>course==='g11'&&!!window.G11Revision;
   const inPlan=()=>hasPlan()&&page==='homework'&&tab==='revision';
   function syncRoute(){
@@ -65,6 +67,8 @@ window.TeacherDashboard=(()=>{
     try{window.history.replaceState(null,'',hash||location.pathname+location.search);}catch{}
   }
   function reset(){
+    filters={};
+    ranking='rate';minimum=1;topicFilter='';
     window.PastPapers?.stop();
     generation++;started=loading=false;data=null;checkedAt=0;course='g11';person=selectedWeek=null;
     page='overview';tab='first';metric='rate';register={};firstRosters=null;planQuestion=null;
@@ -89,6 +93,8 @@ window.TeacherDashboard=(()=>{
     scope.onchange=()=>{
       if(locked()){scope.value=course;return;}
       course=scope.value;person=null;data=null;checkedAt=0;selectedWeek=null;register={};
+      topicFilter='';
+      filters={};
       if(tab==='legacy'||tab==='revision')tab='first';
       planQuestion=null;syncRoute();
       window.WeeklyTeacher?.reset();window.WeeklyTeacher?.start(course);
@@ -161,7 +167,8 @@ window.TeacherDashboard=(()=>{
     // batch, including any late failures, without publishing a report.
     const ready=Promise.allSettled([
       async()=>cloud.readGoals({dates:true,classOnly:true,steps:true}),
-      async()=>activityOnly?data.args.shares:cloud.readTopicShares({classOnly:true}),
+      async()=>activityOnly?{shares:data.args.shares,named:data.named}:
+        cloud.readTopicShares({classOnly:true,includeNamed:true}),
       async()=>A?.read(grade)
     ].map(read=>read()));
     return {grade,ready};
@@ -183,17 +190,19 @@ window.TeacherDashboard=(()=>{
       const [g,s,a]=await batch.ready;
       if(!current())return;
       const goals=g.value||null;
+      const shares=Array.isArray(s.value)?s.value:s.value?.shares||null;
+      const named=s.value?.named||[];
       if(!data&&goals){
-        const args={course:grade,goals,shares:s.value||null};
-        data={args,weeks:null,pending:true,goals:true,base:M.summary(args),attendance:a.value};
+        const args={course:grade,goals,shares};
+        data={args,named,weeks:null,pending:true,goals:true,base:M.summary(args),attendance:a.value};
         draw(false);
       }
       const weeks=await history;
       if(!current())return;
       const codes=weeks?.[0]?Object.keys(weeks[0].byCode):a.value?.rows.map(r=>r.code)||[];
       const fallback=codes.map(code=>({code,course:grade,card:false,daily:false}));
-      const args={course:grade,goals:goals||fallback,shares:s.value||null};
-      data={args,weeks,goals:!!goals,base:M.summary(args),attendance:a.value};
+      const args={course:grade,goals:goals||fallback,shares};
+      data={args,named,weeks,goals:!!goals,base:M.summary(args),attendance:a.value};
       goalsCheckedAt=Date.now();
       if(!activityOnly)checkedAt=goalsCheckedAt;
     }catch{
@@ -455,7 +464,7 @@ window.TeacherDashboard=(()=>{
   }
   function performance(host,m){
     if(!m.shared)return goals(host,m);
-    const card=section(host,'Topic performance','Topics',()=>go('topics'));
+    const card=section(host,'Topic performance',page==='topics'?null:'Topics',()=>go('topics'));
     const key=add(card,'div','td-legend');
     legend(key,'green','First try');legend(key,'violet','After correction');
     plot(card,m.trend.map(r=>({
@@ -553,6 +562,62 @@ window.TeacherDashboard=(()=>{
     else add(cell,'span',value===m.today?'td-done':value?'td-other':'td-quiet',
       value===m.today?'Done today':value?asDate(value):'No report');
   }
+  function rosterControls(card,weeks,today){
+    const bar=add(card,'div','td-roster');
+    const search=add(bar,'input');
+    search.type='search';search.autocomplete='off';search.maxLength=100;
+    search.placeholder='Search by name or code';
+    search.setAttribute('aria-label','Search by name or student code');
+    search.value=filters.query||'';
+    const week=add(bar,'select');
+    week.setAttribute('aria-label','Homework week');
+    const date=new Date(today*86400000).toISOString().slice(0,10);
+    const choices=weeks.filter(w=>w.key&&(!w.startsAt||w.startsAt<=date));
+    for(const w of [...choices].reverse())
+      add(week,'option','',w.year+' · Week '+w.week+' · '+w.title).value=w.key;
+    const selected=filters.week?choices.find(w=>w.key===filters.week):choices.at(-1);
+    if(!selected)add(week,'option','',filters.week?'Selected week unavailable':'No homework available').value='';
+    week.value=selected?.key||'';
+    const label=add(bar,'label');
+    const missing=add(label,'input');
+    missing.type='checkbox';missing.checked=!!filters.missing;
+    add(label,'span','','Not submitted');
+    week.disabled=!choices.length;
+    missing.disabled=!selected&&!missing.checked;
+    const count=hint(card,'');
+    count.setAttribute('role','status');
+    const entries=[];
+    function update(){
+      const sheet=choices.find(w=>w.key===week.value);
+      missing.disabled=!sheet&&!missing.checked;
+      const query=search.value.trim().toLowerCase();
+      let shown=0;
+      for(const {tr,code,cell} of entries){
+        const latest=sheet?.byCode[code];
+        homeworkCell(cell,latest);
+        const name=tr.querySelector('.student-link').textContent.toLowerCase();
+        const match=(!query||code.toLowerCase().includes(query)||name.includes(query))&&
+          (!missing.checked||latest?.submitted===false);
+        tr.style.display=match?'':'none';
+        if(match)shown++;
+      }
+      count.textContent=(!sheet&&missing.checked?'Submission status unavailable.':
+        shown?shown+' of '+entries.length+' students':'No matching students.');
+    }
+    search.oninput=()=>{filters.query=search.value;update();};
+    week.onchange=()=>{filters.week=week.value;update();};
+    missing.onchange=()=>{
+      filters.missing=missing.checked;
+      if(missing.checked)filters.week=week.value;
+      update();
+    };
+    return {entries,update};
+  }
+  function homeworkCell(cell,latest){
+    cell.className=latest?.graded?'td-done':latest?.submitted?'td-pending':'td-quiet';
+    cell.textContent=latest?.graded?latest.mark+' / '+latest.max:latest?.submitted?'To mark':
+      latest?.submitted===false?'Not submitted':'—';
+  }
   function studentList(m,rows){
     const isHome=page==='overview',daily=page==='daily',cards=page==='cards';
     const selected=cards?'card':'daily';
@@ -561,8 +626,9 @@ window.TeacherDashboard=(()=>{
     if(!m.size)return hint(card,'No student reports available.');
     const list=rows.filter(w=>!w.unavailable);
     const last=list.at(-1);
+    const controls=page==='students'?rosterControls(card,list,m.today):null;
     const names=cards||daily?['Student','Latest report','Status today']:
-      ['Student',last?'Week '+last.week:'Homework','Mean score','Daily three','Flashcards',...(A?['This week']:[])];
+      ['Student',last&&!controls?'Week '+last.week:'Homework','Mean score','Daily three','Flashcards',...(A?['This week']:[])];
     const body=table(card,names);
     for(const r of m.rows){
       const tr=add(body,'tr');pupil(tr,r.code);
@@ -574,14 +640,16 @@ window.TeacherDashboard=(()=>{
       }else{
         const latest=last?.byCode[r.code];
         const marks=list.map(w=>w.byCode[r.code]).filter(x=>x?.graded);
-        add(tr,'td',latest?.graded?'td-done':latest?.submitted?'td-pending':'td-quiet',
-          !latest?'—':latest.graded?latest.mark+' / '+latest.max:latest.submitted?'To mark':'Waiting');
+        const cell=add(tr,'td');
+        if(controls)controls.entries.push({tr,code:r.code,cell});
+        else homeworkCell(cell,latest);
         add(tr,'td','td-num',marks.length?pct(100*marks.reduce((a,v)=>a+v.mark/v.max,0)/marks.length):'—');
         dayCell(tr,r.dailyDay,m,r.progress);dayCell(tr,r.cardDay,m);
         if(A)A.compact(add(tr,'td','ta-week-cell'),data.attendance?.byCode.get(r.code));
       }
     }
-    hint(card,!(daily||cards)?'Mean of returned weekly percentages in this view. Select a student to inspect their work.':
+    controls?.update();
+    hint(card,!(daily||cards)?'Mean of returned weekly percentages across all weeks. Select a student to inspect their work.':
       'Daily progress shows answers saved today. No report may mean a sync delay or practice on another device.');
   }
   function assignments(host,rows){
@@ -598,17 +666,108 @@ window.TeacherDashboard=(()=>{
       add(tr,'td','',w.checked?w.demonstrated?'Demonstrated':'Needs practice':'—');
     }
   }
+  // Never join class counts to the roster. Each named item carries its own
+  // explicit permission from the latest share for that topic only.
+  function sharedTopics(m,code=null){
+    const topics=data.base.topics;
+    if(!topics?.length)return;
+    const names=new Map(topics.map(t=>[t.id,t.name]));
+    const start=m.today-6;
+    const rows=data.named.filter(r=>r.course===course&&r.day>=start&&r.day<=m.today&&
+      names.has(r.id)&&(!code||r.code===code));
+    if(code&&!rows.length)return;
+    const card=section(reports,code?'Shared topic results':'Students by topic');
+    const filter=add(card,'div','td-topic-filter');
+    if(!code){
+      const select=add(filter,'select');
+      select.setAttribute('aria-label','Filter student list by topic');
+      add(select,'option','','All topics').value='';
+      for(const t of topics)add(select,'option','',t.name).value=t.id;
+      if(!names.has(topicFilter))topicFilter='';
+      select.value=topicFilter;
+      select.onchange=()=>{
+        topicFilter=select.value;draw(false);
+        reports.querySelector('.td-topic-filter select')?.focus({preventScroll:true});
+      };
+    }
+    hint(card,'Last 7 days · Only topics shared with a student code appear here. Class totals also include shares without codes.');
+    const groups=new Map();
+    for(const item of rows){
+      if(!code&&topicFilter&&item.id!==topicFilter)continue;
+      if(!groups.has(item.code))groups.set(item.code,{code:item.code,retry:[],corrected:[],first:[]});
+      groups.get(item.code)[item.result].push(item);
+    }
+    const list=[...groups.values()].sort((a,b)=>b.retry.length-a.retry.length||
+      b.corrected.length-a.corrected.length||a.code.localeCompare(b.code));
+    if(!list.length)return hint(card,'No students shared their code for this selection.');
+    if(!code)add(filter,'span','',word(list.length,'student'));
+    const headers=['Still missed','Corrected','First try'];
+    const body=table(card,code?headers:['Student',...headers]);
+    for(const group of list){
+      const row=add(body,'tr');
+      if(!code){
+        const cell=add(row,'th');cell.scope='row';
+        const known=data.base.roster.some(s=>s.code===group.code);
+        const label=known?button(cell,'student-link',group.code,()=>go('topics',group.code)):add(cell,'span','',group.code);
+        window.TeacherAliases?.mark(label,group.code);
+      }
+      for(const result of ['retry','corrected','first']){
+        const cell=add(row,'td','td-topic-items'+(result==='retry'?' td-pending':''));
+        if(!group[result].length)cell.textContent='—';
+        for(const item of group[result]){
+          const line=add(cell,'div','',names.get(item.id));
+          add(line,'small','',' · '+asDate(item.day));
+        }
+      }
+    }
+  }
   function topicList(m){
     const card=section(reports,'Topics to revisit');
     if(!m.topics?.length)return hint(card,m.topics?'No shared results in the last seven days.':'Topic reports unavailable.');
-    const body=table(card,['Topic','First try','Corrected','Still missed','First-try rate']);
-    for(const t of m.topics){
+    const bar=add(card,'div','td-rank-bar');
+    const modes=add(bar,'div','td-switch');
+    modes.setAttribute('role','group');
+    modes.setAttribute('aria-label','Rank topics by');
+    for(const [id,label] of [['rate','Still missed %'],['count','Still missed count'],['initial','First-try miss %']]){
+      const b=button(modes,'',label,()=>{
+        ranking=id;draw(false);
+        reports.querySelector('.td-rank-bar [aria-pressed="true"]')?.focus({preventScroll:true});
+      });
+      b.setAttribute('aria-pressed',String(ranking===id));
+    }
+    const label=add(bar,'label');
+    const check=add(label,'input');
+    check.type='checkbox';check.checked=minimum===3;
+    check.onchange=()=>{
+      minimum=check.checked?3:1;draw(false);
+      reports.querySelector('.td-rank-bar input')?.focus({preventScroll:true});
+    };
+    add(label,'span','','At least 3 reports');
+    const ranked=M.rankTopics(m.topics,ranking,minimum);
+    const initial=ranking==='initial';
+    hint(card,course.toUpperCase()+' · Last 7 days · '+word(m.shared,'student')+' shared results. Only the latest voluntary result per student and topic counts. Small samples may not represent the class.');
+    if(!ranked.length)return hint(card,'No topic has three reports. Clear the filter to see all topics.');
+    const top=ranked[0];
+    const intro=add(card,'p','td-rank-intro',top.misses?
+      top.name+' · '+top.misses+' of '+top.total+(initial?' missed on the first try.':' still missed after practice.'):
+      initial?'All displayed reports were correct on the first try.':'No unresolved mistakes in the displayed reports.');
+    intro.setAttribute('role','status');
+    const body=table(card,['Rank · Topic',initial?'First-try misses':'Still missed','Reports','First try','Corrected','First-try rate']);
+    for(const [i,t] of ranked.entries()){
       const row=add(body,'tr');
-      add(row,'th','',t.name).scope='row';
-      for(const key of ['first','corrected','retry'])add(row,'td',key==='retry'&&t.retry?'td-pending':'',t[key]);
+      const title=add(row,'th');title.scope='row';
+      const jump=button(title,'student-link',i+1+' · '+t.name,()=>{
+        topicFilter=t.id;draw(false);
+        reports.querySelector('.td-topic-filter select')?.focus();
+      });
+      jump.setAttribute('aria-label',t.name+' · View students');
+      const value=add(row,'td','td-rank-value',t.misses+' / '+t.total+' · '+pct(100*t.rate));
+      track(value,t.misses,t.total,'missed');
+      add(row,'td',t.total<3?'td-pending':'',t.total+(t.total<3?' · Small sample':''));
+      for(const key of ['first','corrected'])add(row,'td','',t[key]);
       add(row,'td','td-num',pct(100*t.first/t.total));
     }
-    hint(card,'Latest voluntary shares from '+word(m.shared,'student')+' in the last 7 days. Individual identities are not available.');
+    hint(card,initial?'First-try misses include both corrected and still missed results.':'Still missed excludes corrected answers.');
   }
   function tabs(rows){
     const bar=add(reports,'div','td-tabs');
@@ -656,7 +815,13 @@ window.TeacherDashboard=(()=>{
       reports.dataset.loaded=loading?'no':'yes';
       return;
     }
+    const active=!changed&&document.activeElement?.closest?.('.td-roster')?document.activeElement:null;
     render(changed);
+    if(active){
+      const control=reports.querySelector(active.tagName==='SELECT'?'.td-roster select':'.td-roster input[type='+active.type+']');
+      control?.focus({preventScroll:true});
+      if(active.type==='search')control?.setSelectionRange(active.selectionStart,active.selectionEnd);
+    }
     for(const table of reports.querySelectorAll('.td-table')){
       const columns=Array.from(table.tHead.rows[0].cells,cell=>cell.textContent);
       for(const row of table.tBodies[0].rows)for(const cell of row.cells)cell.dataset.heading=columns[cell.cellIndex];
@@ -666,7 +831,12 @@ window.TeacherDashboard=(()=>{
     if(!live())return;
     if(person&&data&&!data.base.roster.some(r=>r.code===person))person=null;
     const name=person|| (page==='overview'?'Class overview':page==='attendance'?'Weekly check-ins':labels[page]);
-    el('class-heading').textContent=name;
+    const heading=el('class-heading');
+    heading.textContent=person?'':name;
+    if(person){
+      const label=add(heading,'span','',person);
+      window.TeacherAliases?.mark(label,person);
+    }
     const size=data?.base.size;
     el('class-eyebrow').textContent=course.toUpperCase()+'  /  Cambridge 9618'+(size?'  /  '+word(size,'student'):'');
     for(const n of nav.querySelectorAll('button'))n.setAttribute('aria-current',n.dataset.section===page?'page':'false');
@@ -695,15 +865,18 @@ window.TeacherDashboard=(()=>{
     if(page==='attendance'&&!person)return registerView();
     const rows=person?H.filter(data.weeks||[],person,course):data.weeks||[];
     const list=rows.filter(w=>!w.unavailable);
-    if(!data.pending&&(!data.weeks||rows.some(w=>w.unavailable)))hint(reports,'Some homework records are unavailable. Refresh class to check again.');
-    if(!data.goals)hint(reports,'Daily reports unavailable. Refresh class to check again.');
+    if(page!=='topics'){
+      if(!data.pending&&(!data.weeks||rows.some(w=>w.unavailable)))hint(reports,'Some homework records are unavailable. Refresh class to check again.');
+      if(!data.goals)hint(reports,'Daily reports unavailable. Refresh class to check again.');
+    }
     if(page==='overview'||person){
-      if(person)button(reports,'td-link td-back',page==='attendance'?'Class check-ins':'All students',()=>go(page),'back');
+      if(person)button(reports,'td-link td-back',page==='attendance'?'Class check-ins':page==='topics'?'Topic review':'All students',()=>go(page),'back');
       else{
         counters(m,list.at(-1));
         reminderPreview(remindersOpen);
       }
       if(person&&page==='attendance')registerView();
+      if(person)sharedTopics(m,person);
       const charts=add(reports,'div','td-charts');
       history(charts,rows);
       if(person)goals(charts,m);else performance(charts,m);
@@ -713,8 +886,9 @@ window.TeacherDashboard=(()=>{
       }else studentList(m,rows);
     }else if(page==='students')studentList(m,rows);
     else if(page==='topics'){
-      if(m.shared)performance(reports,m);
       topicList(m);
+      sharedTopics(m);
+      if(m.shared)performance(reports,m);
     }else{
       const key=page==='cards'?'card':'daily';
       const card=section(reports,page==='cards'?'Flashcard check-in':'Daily three check-in');

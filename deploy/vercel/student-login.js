@@ -230,17 +230,22 @@ window.StudentLogin = (() => {
     button(title, 'student-close', '', () => panel.close()).setAttribute('aria-label', 'Close');
     const body = add(panel, 'div', 'student-body');
     const profile = add(body, 'section', 'student-sync');
-    add(profile, 'strong', '', ctx.code);
+    const editable = window.ClassGarden && typeof window.ClassCloud?.garden === 'function' && !window.ClassCloud.previewStudent;
+    if (editable) {
+      add(profile, 'strong', 'student-nickname', 'My profile');
+      add(profile, 'span', '', 'Sign-in code · ' + ctx.code);
+    } else add(profile, 'strong', '', ctx.code);
     add(profile, 'span', '', ctx.remembered ? 'Remembered on this device' : 'Signed in for this tab only');
     const text = add(profile, 'span');
     text.setAttribute('role', 'status');
     const retry = button(profile, 'student-retry', 'Retry', retrySync);
     add(body, 'p', 'student-note', 'Your teacher can see which daily goals you complete while signed in. Sign out before leaving a shared device.');
-    if(window.ClassGarden&&window.ClassCloud?.garden&&!window.ClassCloud.previewStudent){
-      button(body, 'primary edit-class-profile', 'Edit class profile', () => {
+    if(editable){
+      button(body, 'primary edit-class-profile', 'Edit nickname and class profile', () => {
         panel.close();
         window.ClassGarden.edit();
       });
+      add(body, 'p', 'student-note', 'Classmates can see your nickname. Your sign-in code stays the same.');
     }
     button(body, 'secondary student-change-password', 'Change password', () => {
       panel.close();

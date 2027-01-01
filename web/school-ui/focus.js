@@ -243,10 +243,12 @@ window.FocusBlock=(()=>{
     // A sleeping browser can wake up after midnight. Count the original
     // deadline and never open a modal over a student who is writing an answer.
     sessions.push({day:localDay(new Date(endAt)),minutes:cfg.minutes});
+    const completedAt=endAt;
     if(sessions.length>400)sessions=sessions.slice(-400);
     chime();paintWeek();
     mode='done';endAt=0;left=0;
     save(); // Replace the deadline and append its single entry in the same write.
+    window.LearningDashboard?.complete(owner,completedAt,cfg.minutes);
     dock.querySelector('.fb-status').textContent='Focus block complete. Take a five-minute break when ready.';
     paint();
   }
@@ -259,8 +261,10 @@ window.FocusBlock=(()=>{
       date.setDate(date.getDate()-i);
       days.push(localDay(date));
     }
-    const counts=days.map(d=>sessions.filter(r=>r.day===d).length);
-    const minutes=days.reduce((n,d)=>n+sessions.filter(r=>r.day===d)
+    const history=window.LearningDashboard?.focusWeek(owner);
+    if(history)days.splice(0,days.length,...history.map(r=>r.date));
+    const counts=history?history.map(r=>r.blocks):days.map(d=>sessions.filter(r=>r.day===d).length);
+    const minutes=history?history.reduce((n,r)=>n+r.minutes,0):days.reduce((n,d)=>n+sessions.filter(r=>r.day===d)
       .reduce((m,r)=>m+r.minutes,0),0);
     dotsEl.replaceChildren();
     days.forEach((d,i)=>{
@@ -339,6 +343,13 @@ window.FocusBlock=(()=>{
     primary=dock.querySelector('.fb-primary');
     secondary=dock.querySelector('.fb-secondary');
     weekText=dock.querySelector('.fb-week p span');
+    if(profile&&window.LearningDashboard){
+      const link=document.createElement('button');
+      link.type='button';link.textContent='View focus history';link.className='fb-history';
+      link.onclick=()=>{openPanel(false);window.LearningDashboard.show(owner);};
+      dock.querySelector('.fb-week').append(link);
+      dock.historyLink=link;
+    }
     dotsEl=dock.querySelector('.fb-dots');
     const presetHost=dock.querySelector('.fb-presets');
     presets.forEach(m=>{
@@ -413,7 +424,10 @@ window.FocusBlock=(()=>{
       try{sessionStorage.removeItem(LOG);}catch{}
     }
     owner=next;
-    restore(read());selections();paint();paintWeek();
+    if(dock.historyLink)dock.historyLink.hidden=!owner.startsWith('account:');
+    const timer=read();
+    window.LearningDashboard?.restore(owner,sessions);
+    restore(timer);selections();paint();paintWeek();
     dock.hidden=!owner;
   }
   function mount(){
@@ -435,5 +449,5 @@ window.FocusBlock=(()=>{
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});
   else mount();
-  return {open:()=>openPanel(true),start,stop};
+  return {open:()=>openPanel(true),start,stop,refreshHistory:paintWeek};
 })();

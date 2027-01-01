@@ -10,6 +10,8 @@ window.ClassGarden=(()=>{
     const own=me();
     if(!launch||!api)return;
     const name=own?.nickname||'My profile';
+    const heading=document.querySelector('#student-account .student-nickname');
+    if(heading)heading.textContent=name;
     const label=document.createElement('span');
     label.textContent=name;
     launch.classList.add('class-badge');
@@ -87,7 +89,6 @@ window.ClassGarden=(()=>{
   }
   function mount(){
     const link=document.querySelector('nav a[href*="park-sample.html"]');
-    if(!link)return;
     student=!!window.ClassCloud?.code;
     course=window.ClassCloud?.g12?'g12':'g11';
     if(student){
@@ -96,10 +97,11 @@ window.ClassGarden=(()=>{
         api=window.ClassCloud.garden();
         render();refresh().catch(()=>{});
       }
+      if(!link)return;
       link.href='./#class-park';
       link.onclick=e=>{if(!e.ctrlKey&&!e.metaKey&&!e.shiftKey){e.preventDefault();open();}};
     }
-    if(location.hash==='#class-park'){
+    if(link&&location.hash==='#class-park'){
       history.replaceState(history.state,'',location.pathname+location.search+'#today');
       if(student)open();
       else location.replace(link.href);

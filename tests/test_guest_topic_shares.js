@@ -73,6 +73,31 @@ test('Only the signed-in course, current-day topic and outcome fields can be sen
   reply.push({writeResults:[]});
   await assert.rejects(api.shareTopics(today,[row]));
 });
+test('a named share flags only the chosen topic and never sends an account code',async()=>{
+  const {api,calls,reply,login}=fixture();
+  await login('student','g11');
+  for(const named of [true,false]){
+    reply.push({writeResults:[{updateTime:'OK'}]});
+    await api.shareTopics(today,[{id:'stack',result:'retry',code:'CS-AAAAAAAA'}],{named});
+    const fields=calls.at(-1).body.writes[0].update.fields.stack.mapValue.fields;
+    assert.deepEqual(Object.keys(fields).sort(),named?['day','named','result']:['day','result']);
+    if(named)assert.deepEqual(fields.named,{booleanValue:true});
+  }
+});
+test('named list excludes unflagged topics on the same account, stale dates and preview profiles',async()=>{
+  const {api,reply,login}=fixture();
+  await login('teacher','g11');
+  const member=(uid,preview)=>({name:'members/'+uid,fields:{role:str('student'),code:str('CS-AAAAAAAA'),preview:{booleanValue:preview}}});
+  const named=day=>({mapValue:{fields:{day:num(day),result:str('retry'),named:{booleanValue:true}}}});
+  reply.push({documents:[member('one',false),member('demo',true)]},{documents:[
+    {name:'topicShares/one',fields:{array:named(today),stack:result(today,'corrected'),queue:named(today-7)}},
+    {name:'topicShares/demo',fields:{array:named(today)}}
+  ]});
+  const data=plain(await api.readTopicShares({classOnly:true,includeNamed:true}));
+  assert.deepEqual(data.named,[{course:'g11',code:'CS-AAAAAAAA',id:'array',day:today,result:'retry'}]);
+  assert.deepEqual(data.shares,[{course:'g11',topics:{array:{day:today,result:'retry'},stack:{day:today,result:'corrected'}}}]);
+});
+
 test('The teacher gets anonymous counts from recent valid shares, never a student profile',async()=>{
   const {api,calls,reply,login}=fixture();
   await login('teacher','g11');
