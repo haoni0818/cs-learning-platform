@@ -265,6 +265,68 @@ test('a Mistakes retry opens the exact queue question without crediting or shari
   assert.equal(exits,1);
 });
 
+for(const g12 of [false,true])test((g12?'G12 next-day':'G11 same-day')+' unresolved replay is a correction in the recap and teacher report',async()=>{
+  const {panel,one,window,add,button,check,next}=fixture();
+  window.scrollTo=()=>{};
+  for(const name of ['recap-g11','recap-g12','review-sets','review-view','topic-catalog','teacher-metrics']){
+    vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../deploy/vercel',name+'.js'),'utf8'),{window});
+  }
+  const course=g12?'g12':'g11',bank=g12?window.RecapG12:window.RecapG11;
+  const topic=bank.find(t=>t.id===(g12?'gates':'queue')),other=bank.find(t=>t!==topic);
+  const state={},sent=[],id=topic.id;
+  let day=23;
+  const cloud={code:'fixture',g12,shareTopics(stamp,rows){sent.push([stamp,structuredClone(rows)]);}};
+  function open(...topics){
+    panel.replaceChildren();
+    window.TopicReview.mount(panel,{state,add,button,cloud,day:()=>day,save:()=>true,exit(){},
+      fromToday:true,followUp:topics.map(t=>t.id)});
+  }
+  function answer(item,correct=true){
+    assert.equal(one('case-prompt').textContent,item.prompt);
+    check(item.choices[(item.answer+(correct?0:1))%item.choices.length]);
+  }
+  const counts=()=>one('recap-round-counts').children.map(c=>c.children[0].textContent);
+  const row=()=>window.ReviewSets.clean(state)[id];
+  open(topic);
+  answer(topic.items[0],false);
+  assert.match(one('recap-round-answer').textContent,/Correct answer/);
+  next();answer(topic.items[0],false);
+  assert.deepEqual(counts(),['0','0','1']);
+  if(g12)day++;
+  else{
+    // Reopening on the day of a miss rotates once before returning to Q1.
+    open(topic);answer(topic.items[1]);
+    assert.deepEqual(counts(),['1','0','0']);
+    assert.deepEqual(Array.from(row().pending),[0]);
+  }
+  open(topic,other);
+  answer(topic.items[0]);
+  assert.equal(one('feedback').children[0].textContent,'Corrected');
+  next();answer(other.items[0]);
+  assert.equal(one('feedback').children[0].textContent,'Correct');
+  assert.deepEqual(counts(),['1','1','0']);
+  assert.equal(row().pending.length,0);
+  assert.deepEqual(Array.from(row().wins||[]),g12?[]:[1]);
+  assert.equal(row().step,g12?0:1);
+  assert.doesNotMatch(JSON.stringify(state),/replay/);
+  assert.equal(sent.length,0);
+  await one('recap-share-button').onclick();
+  assert.deepEqual(sent,[[day,[{id,result:'corrected'},{id:other.id,result:'first'}]]]);
+  const topics=Object.fromEntries(sent[0][1].map(({id,result})=>[id,{day,result}]));
+  const report=window.TeacherMetrics.summary({course,today:day,goals:[],shares:[{course,topics}]});
+  const stats=report.topics.find(t=>t.id===id);
+  assert.deepEqual([stats.first,stats.corrected,stats.retry],[0,1,0]);
+  assert.equal(report.topics.find(t=>t.id===other.id).first,1);
+  // Once resolved, the same index is eligible again on a later rotation.
+  day++;
+  for(let i=g12?1:2;i<=topic.items.length;i++){
+    open(topic);answer(topic.items[i%topic.items.length]);
+    assert.deepEqual(counts(),['1','0','0']);
+    if(i===2)assert.notEqual(window.ReviewSets.status(row(),day),'Mastered');
+  }
+  assert.ok(row().wins.includes(0));
+});
+
 for(const g12 of [false,true])test((g12?'G12':'G11')+' extra practice targets the miss, keeps the original report and supports exact corrections',()=>{
   const {panel,one,window,add,button,check,next}=fixture();
   window.scrollTo=()=>{};
