@@ -506,3 +506,71 @@ test('invalid or unavailable feedback never blocks submissions, and a manual ret
   assert.equal(get('.pp-practise'),undefined);
   assert.ok(get('.pp-partial'));
 });
+
+test('a protected paper link opens only the latest submitted answer and preserves a separate draft',async()=>{
+  const data={pack,versions:[version(1),version(2)],feedback:[returned()]};
+  const options={initialQuestion:ids[1]};
+  const first=await mount(data,options);
+  assert.equal(first.get('.pp-submitted-answer').textContent,'second v2');
+  assert.equal(first.get('.pp-answer'),undefined);
+  assert.equal(first.get('.pp-teacher-note'),undefined);
+  assert.equal(first.get('.pp-question-select'),undefined);
+  assert.equal(first.store.size,0);
+  first.click('.pp-revise-question');
+  const area=first.get('.pp-answer');
+  assert.equal(area.value,'second v2');
+  area.value='a private edit';area.oninput();
+  const before=new Map(first.store);
+  const again=await mount(data,options,first.store);
+  assert.equal(again.get('.pp-submitted-answer').textContent,'second v2');
+  assert.equal(again.get('.pp-answer'),undefined);
+  assert.ok(again.get('.pp-outstanding'));
+  again.click('.pp-revise-question');
+  assert.equal(again.get('.pp-answer').value,'a private edit');
+  assert.deepEqual(again.store,before);
+  assert.equal(data.versions.length,2);
+});
+
+test('protected links match the exact returned question, preserve version navigation and ignore aliases',async()=>{
+  const data={pack,versions:[version(1)],feedback:[returned()]};
+  const ui=await mount(data,{initialQuestion:ids[0]});
+  assert.equal(ui.get('.pp-question-select').value,'0');
+  assert.equal(ui.get('.pp-submitted-answer').textContent,'first');
+  assert.ok(ui.get('.pp-revise-question'));
+  ui.get('.pp-feedback-nav').querySelector('button').onclick();
+  assert.ok(ui.get('.pp-history'));
+  for(const feedback of [[],[returned()]]){
+    const other=await mount({...data,feedback},{initialQuestion:'9618_s24_12_q1'});
+    assert.ok(other.get('.pp-history'));
+    assert.equal(other.get('.pp-feedback-nav'),undefined);
+  }
+  const pending=await mount({...data,feedback:[],feedbackUnavailable:true},{initialQuestion:ids[1]});
+  pending.get('.pp-feedback-nav').querySelector('button').onclick();
+  assert.ok(pending.get('.pp-history'));
+  const changing={...data,feedback:[],feedbackUnavailable:true};
+  const retry=await mount(changing,{initialQuestion:ids[1]});
+  changing.feedback=[returned()];changing.feedbackUnavailable=false;
+  await retry.get('.pp-retry').querySelector('button').onclick();
+  assert.equal(retry.get('.pp-question-select').value,'1');
+  assert.ok(retry.get('.pp-teacher-note'));
+});
+
+test('direct question links keep conflict resolution and the submission limit intact',async()=>{
+  const options={initialQuestion:ids[1]};
+  const fresh=await mount({pack,versions:[]},options);
+  assert.match(fresh.get('.pp-heading').textContent,/Question 2 of 2/);
+  const field=fresh.get('.pp-answer');
+  field.value='local work';field.oninput();
+  const before=new Map(fresh.store);
+  const conflict=await mount({pack,versions:[version(1)]},options,fresh.store);
+  assert.equal(conflict.get('.pp-heading').textContent,'Choose which answers to keep');
+  assert.deepEqual(conflict.store,before);
+  const versions=Array.from({length:10},(_,i)=>version(i+1));
+  for(const feedback of [[],[{...returned(),version:10}]]){
+    const ui=await mount({pack,versions,feedback},options);
+    assert.equal(ui.get('.pp-submitted-answer').textContent,'second v10');
+    assert.equal(ui.get('.pp-revise-question'),undefined);
+    assert.equal(ui.get('.pp-answer'),undefined);
+    assert.equal(ui.store.size,0);
+  }
+});
