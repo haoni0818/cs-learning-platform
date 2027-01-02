@@ -22,6 +22,19 @@ class ExamReview(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "Paper 3 flashcard revisions"):
                     exam_review.verify()
 
+    def test_worked_example_renderer_also_needs_review(self):
+        read = Path.read_text
+
+        def changed(path, *args, **kwargs):
+            source = read(path, *args, **kwargs)
+            if path.name == 'paper-card-pack.js':
+                return source + '\n// changed example prompt'
+            return source
+
+        with patch.object(Path, "read_text", changed):
+            with self.assertRaisesRegex(ValueError, "Paper 3 flashcard revisions"):
+                exam_review.verify()
+
     def test_as_revision_content_and_generator_are_both_reviewed(self):
         group = 'AS chapters 5–12'
         expected = {'g11-theory', 'g11-algorithms', 'g11-extension'}

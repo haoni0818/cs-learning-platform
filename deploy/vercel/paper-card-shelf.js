@@ -8,8 +8,32 @@ window.PaperCardShelf=(()=>{
   const chapterOf=card=>card.id.slice(3,5);
   const count=n=>n+(n===1?' card':' cards');
   const roundSize=4;
+  // Only an unfinished class round belongs to this tab. Never attach the
+  // cursor to the synced profile or store a prompt, topic, answer or rating.
+  let memory=new WeakMap();
+  function cursorKey(){return 'cs-guest-ch1-v1:account:paper-card-cursor:'+new URL('./',location.href).pathname;}
+  function clearCursors(){
+    memory=new WeakMap();
+    try{sessionStorage.removeItem(cursorKey());}catch{}
+  }
+  async function tabScope(owner){
+    try{
+      const key=cursorKey();
+      const bytes=new TextEncoder().encode(JSON.stringify([key,owner]));
+      const hash=await crypto.subtle.digest('SHA-256',bytes);
+      return {key,tag:Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('')};
+    }catch{return null;}
+  }
   let dispose;
   function stop(){dispose?.();dispose=null;}
+  // Revocation sends an event. Explicit sign-out clears ClassCloud and then
+  // reloads; a normal reload leaves its student account intact at pagehide.
+  window.addEventListener?.('cs-session-ended',event=>{
+    if(event.detail?.role==='student'){stop();clearCursors();}
+  });
+  window.addEventListener?.('pagehide',()=>{
+    if(!window.ClassCloud?.g12||!window.ClassCloud.code){stop();clearCursors();}
+  });
 
   function prior(state,id){
     const row=state.paperCards?.[id];
@@ -81,12 +105,15 @@ window.PaperCardShelf=(()=>{
     const book=typeof report==='function';
     const needsRetry=id=>prior(state,id)?.stage===0;
     const relevant=()=>book||state.chapter===3;
+    if(!owner||!cloud.g12)clearCursors();
     if(!owner||!cloud.g12||!relevant()||typeof cloud.paperCards!=='function'||
         (book&&!Object.keys(state.paperCards||{}).some(needsRetry))){
       if(book)report(false,0);
       return;
     }
     const wrap=add(host,'div',book?'paper-shelf-book':'paper-shelf');
+    const scope=book?null:tabScope(owner);
+    let tab;
     function byline(parent){
       if(window.PaperCardPack?.author)add(parent,'small','paper-card-credit','Cards by '+window.PaperCardPack.author);
     }
@@ -114,8 +141,52 @@ window.PaperCardShelf=(()=>{
     };
     function guard(){
       if(live())return true;
-      if(active)stop();
+      if(active){
+        if(cloud!==window.ClassCloud||!cloud.g12||owner!==cloud.code)clearCursors();
+        stop();
+      }
       return false;
+    }
+    function remember(round){
+      if(book||!live())return;
+      const row=round&&{day:round.day,ids:round.batch.map(c=>c.id),pos:round.pos,
+        filter:topic?'topic':chapter==='all'?'all':'chapter',early:round.early};
+      memory.set(state,{cloud,owner,row});
+      if(tab)try{
+        if(row)sessionStorage.setItem(tab.key,JSON.stringify({tag:tab.tag,row}));
+        else sessionStorage.removeItem(tab.key);
+      }catch{/* Navigation in this page still uses the in-memory cursor. */}
+    }
+    function restore(cards){
+      const copy=memory.get(state);
+      let row;
+      if(copy?.cloud===cloud&&copy.owner===owner)row=copy.row;
+      else if(tab)try{
+        const raw=sessionStorage.getItem(tab.key);
+        if(!raw)return;
+        const stored=raw.length<512&&JSON.parse(raw);
+        if(stored?.tag===tab.tag)row=stored.row;
+      }catch{/* Ignore malformed or unavailable tab storage. */}
+      const reset=()=>{paused=null;chapter='all';topic='';remember(null);};
+      if(!row||row.day!==today()||!natural(row.pos)||!Array.isArray(row.ids)||
+          row.ids.length>roundSize||row.pos>=row.ids.length||new Set(row.ids).size!==row.ids.length||
+          !['all','chapter','topic'].includes(row.filter)||typeof row.early!=='boolean')return reset();
+      // Only resolve IDs against this account's freshly verified publication.
+      // Any withdrawal invalidates the old round, even if its order changed.
+      const batch=row.ids.map(id=>cards.find(c=>c.id===id));
+      if(batch.some(c=>!c))return reset();
+      chapter=row.filter==='all'?'all':chapterOf(batch[0]);
+      topic=row.filter==='topic'?batch[0].topic:'';
+      if(batch.some(c=>chapter!=='all'&&chapterOf(c)!==chapter||topic&&c.topic!==topic))return reset();
+      const done=batch.slice(0,row.pos);
+      if(done.some(c=>prior(state,c.id)?.day!==row.day))return reset();
+      // A learner may have corrected a card in Mistakes in the meantime.
+      const remaining=batch.slice(row.pos).filter(c=>{
+        const entry=prior(state,c.id);
+        return row.early||entry?.day!==row.day||entry.stage===0;
+      });
+      if(!remaining.length)return reset();
+      paused={batch:done.concat(remaining),day:row.day,pos:row.pos,early:row.early,again:done.filter(c=>needsRetry(c.id))};
     }
     function summary(cards){
       const next=plan(cards,state,today(),'all');
@@ -166,10 +237,11 @@ window.PaperCardShelf=(()=>{
     }
     function study(cards,selected){
       if(!guard()||dialog)return;
+      if(paused&&paused.day!==today()){paused=null;chapter='all';topic='';remember(null);}
       const chapters=[...new Set(cards.map(chapterOf))].sort();
       if(!chapters.includes(chapter))chapter='all';
       if(selected||chapter==='all'||!cards.some(c=>chapterOf(c)===chapter&&c.topic===topic))topic='';
-      if(paused?.day!==today()||selected)paused=null;
+      if(selected)paused=null;
       const panel=dialog=add(wrap,'dialog','paper-shelf-dialog');
       panel.setAttribute('aria-labelledby','paper-shelf-title');
       const header=add(panel,'div','profile-title');
@@ -223,6 +295,7 @@ window.PaperCardShelf=(()=>{
         const focus=node=>{node.tabIndex=-1;node.focus({preventScroll:true});body.scrollTop=0;};
         if(current.pos===current.batch.length){
           paused=null;
+          remember(null);
           const n=current.batch.length,missed=current.again;
           tracker.textContent=n+' / '+n;
           if(selected){
@@ -247,6 +320,7 @@ window.PaperCardShelf=(()=>{
           return;
         }
         const card=current.batch[current.pos];
+        remember(current);
         tracker.textContent=(current.pos+1)+' / '+current.batch.length;
         add(body,'p','paper-shelf-topic',card.topic);
         const front=add(body,'h3','',card.front);
@@ -305,8 +379,9 @@ window.PaperCardShelf=(()=>{
       refresh=false;
       wrap.setAttribute('aria-busy','true');
       try{
-        const {cards:published}=await cloud.paperCards();
+        const [{cards:published},binding]=await Promise.all([cloud.paperCards(),scope]);
         if(!guard())return;
+        tab=binding;
         const cards=published.map(c=>window.PaperCardPack?.exam?.(c)??c);
         if(book){
           const target=requested&&cards.find(c=>c.id===requested&&needsRetry(c.id));
@@ -315,10 +390,7 @@ window.PaperCardShelf=(()=>{
           return;
         }
         stamp=Date.now();
-        const ids=new Set(cards.map(c=>c.id));
-        if(paused&&(paused.day!==today()||paused.batch.some(c=>!ids.has(c.id)))){
-          paused=null;chapter='all';topic='';
-        }
+        restore(cards);
         if(!cards.length){wrap.hidden=true;wrap.replaceChildren();return;}
         wrap.hidden=false;
         if(!open?.isConnected){

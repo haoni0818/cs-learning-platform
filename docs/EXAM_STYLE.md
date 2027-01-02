@@ -26,6 +26,14 @@ The examples below describe particular pages. Two variants in the same sitting c
 
 Seven-bit ASCII in an authored question stays seven bits wide. Do not add a bit to make two equal groups. Use proportional spacing for prose and tabular numerals with extra tracking for dense bit strings. Keep each operand on one line where it fits. A display gap must have no effect on marking or pasted leading zeros.
 
+## Paper 3 recall cards
+
+Keep each card usable on its own. Give the necessary assumptions and data on the front, then put the answer and any working on the back. The teacher and student views derive the 50 worked examples from the same verified cards. They remain subject to the existing teacher publication decision.
+
+The paper references on the edited recall prompts identify the skill and response format. A short prompt can cover a single part of a longer task. For example, 15-14 asks only for the cycle count from a pipeline, 15-67 rehearses grouping rules, 16-62 asks for one BNF production and 16-66 asks about the bypass in a syntax diagram. The full diagram and table exercises still belong in paper practice. Card 17-56 is a textbook calculation with all parameters supplied. It carries no past-paper attribution.
+
+The class build checks both the wording in `scripts/paper_card_exam.json` and the transformation in `deploy/vercel/paper-card-pack.js`. Recheck both the card face and the revealed answer before recording a changed fingerprint. Keep the original card IDs, the teacher's decisions and the original contribution intact.
+
 ## Practice behaviour
 
 - The public bank uses a stable skill ID for each operation. Three different examples correct without hints retire that skill from new mixed rounds. Existing verified review evidence can count. Opening a solution, repeating a credited example or rating a card adds no credit. A miss in a newly checked practice question reopens that skill. Students can also open **Mastered skills** themselves.
