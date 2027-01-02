@@ -25,6 +25,10 @@ window.G12Homework=(()=>{
   }
   const pending=window.G12Pending;
   const hasPending=code=>!!pending.read(code);
+  const positionKey='cs-g12-continue-v1';
+  function forgetPosition(){
+    try{sessionStorage.removeItem(positionKey);}catch{}
+  }
   let dispose=null,guard=null;
   function warnOutsideHomework(event){
     if(!guard&&hasPending(window.ClassCloud.code)){event.preventDefault();event.returnValue=true;}
@@ -160,7 +164,31 @@ window.G12Homework=(()=>{
     const desc=t=>add(panel,'p','library-note',t);
     const action=(p,t,fn)=>button(p,'primary',t,fn);
     let api,versions=[],answers,stamp,dirty=false,busy=false,writing=null,timer,controller,conflict=false;
-    let edits={},lastEdit,backupOK=true,recovering=false;
+    let edits={},lastEdit,position,backupOK=true,recovering=false;
+    const unfinished=q=>q&&(week.validate(q.id,answers[q.id])||missing(q,answers[q.id]).length);
+    // A complete answer arriving from another exercise must not displace
+    // the last unfinished question while the new draft is being saved.
+    const recentUnfinished=()=>[lastEdit,position].map(id=>items.find(q=>q.id===id)).find(unfinished);
+    // A tab remembers only a question number and a binding to this exact
+    // account draft. Without storage or Web Crypto, use the omissions in it.
+    async function draftPosition(write=false){
+      if(!stamp||!code||!window.ClassCloud.g12||!window.crypto?.subtle)return;
+      const version=versions.length+1,revision=stamp;
+      try{
+        const index=items.findIndex(q=>q.id===position);
+        if(write&&!unfinished(items[index]))return forgetPosition();
+        const site=new URL('./',location.href).pathname;
+        const bytes=new TextEncoder().encode(JSON.stringify([site,code,week.id,version,revision]));
+        const hash=await window.crypto.subtle.digest('SHA-256',bytes);
+        if(!live()||!window.ClassCloud.g12||revision!==stamp||version!==versions.length+1)return;
+        const tag=Array.from(new Uint8Array(hash)).join('.');
+        if(write)sessionStorage.setItem(positionKey,JSON.stringify({tag,index}));
+        else{
+          const row=JSON.parse(sessionStorage.getItem(positionKey));
+          if(row?.tag===tag&&Number.isInteger(row.index))position=items[row.index]?.id;
+        }
+      }catch{/* Optional navigation hint. Draft saving is independent. */}
+    }
     // Only small status codes for the current editable copy. No results or
     // answer text enter recovery, account sync, submissions or history here.
     const checks=new Map();
@@ -300,7 +328,12 @@ window.G12Homework=(()=>{
             if(dirty){
               if(!Object.hasOwn(edits,lastEdit))lastEdit=Object.keys(edits)[0];
               backup();
-            }else synced();
+            }else{
+              position=recentUnfinished()?.id;
+              synced();
+              await draftPosition(true);
+              if(!live())return false;
+            }
           }
           notify('Draft saved to your account');
           return true;
@@ -347,8 +380,9 @@ window.G12Homework=(()=>{
         }
         if(!locked)add(receipt,'p','','Your edits will become V'+(v.version+1)+' only after you submit again.');
       }else desc('Leave names and contact details out of your answers. A saved draft is private until you submit.');
-      const ready=count(answers),first=items.findIndex(q=>week.validate(q.id,answers[q.id]));
+      const ready=count(answers),first=items.find(q=>week.validate(q.id,answers[q.id]));
       const partial=items.filter(q=>!week.validate(q.id,answers[q.id])&&missing(q,answers[q.id]).length);
+      const resume=recentUnfinished()||partial[0]||first;
       const omissions=partial.map(q=>questionNumber(q)+' '+missing(q,answers[q.id]).join(', ')).join(' · ');
       let preview;
       const review=()=>{
@@ -358,6 +392,8 @@ window.G12Homework=(()=>{
         preview.scrollIntoView({block:'start'});
       };
       const left=remaining(),fixes=missed(),next=left[0],canRevise=v&&v.version<10;
+      const submitLabel=workspace?'Review & submit':v?'Submit V'+(v.version+1):'Submit homework';
+      const followFeedback=!first&&canRevise&&next;
       const bar=add(panel,'div','library-actions');
       if(locked){
         if(canRevise&&next){
@@ -366,24 +402,24 @@ window.G12Homework=(()=>{
         }
         if(canRevise)button(bar,'small-btn','Edit and resubmit',()=>summary(true));
         else desc('All ten versions have been submitted.');
-      }else if(first>=0){
-        const message=week.validate(items[first].id,answers[items[first].id]);
-        action(bar,draft?(v?'Continue · Q'+(first+1):'Continue →'):'Start homework →',()=>question(first));
+      }else if(first||partial.length&&!followFeedback){
+        action(bar,draft?'Continue · '+questionNumber(resume):'Start homework →',()=>question(items.indexOf(resume)));
         add(bar,'span','',(ready-partial.length)+' / '+items.length+' answered');
-        if(draft&&items[first].starter&&answers[items[first].id].trim())desc('Q'+(first+1)+' · '+message);
+        if(draft&&resume.starter&&answers[resume.id].trim())desc(questionNumber(resume)+' · '+week.validate(resume.id,answers[resume.id]));
+        // A missing subpart is a reminder, never a new submission requirement.
+        if(!first&&!same())button(bar,'small-btn',submitLabel,review);
       }else if(canRevise&&next){
         action(bar,'Continue · '+questionNumber(next),()=>guide(next));
         add(bar,'span','',(fixes.length-left.length)+' / '+fixes.length+' revised');
         if(!same())button(bar,'small-btn','Submit V'+(v.version+1),review);
       }else if(!same()){
-        action(bar,workspace?'Review & submit':v?'Submit V'+(v.version+1):'Submit homework',review);
-        add(bar,'span','',v?items.filter(changed).length+' changed · Review below':partial.length?
-          'Check the missing parts below':'6 / 6 answered · Review below');
+        action(bar,submitLabel,review);
+        add(bar,'span','',v?items.filter(changed).length+' changed · Review below':'6 / 6 answered · Review below');
       }else add(bar,'span','','Change an answer before submitting another version.');
       if(!locked&&partial.length){
         const warn=add(panel,'div','hw-omissions');
         add(warn,'span','','Check missing parts · '+omissions);
-        button(warn,'hw-link','Go to '+questionNumber(partial[0]),()=>question(items.indexOf(partial[0])));
+        if(followFeedback&&next!==resume)button(warn,'hw-link','Go to '+questionNumber(resume),()=>question(items.indexOf(resume)));
       }
       // New submissions can check all answered rows. On a revision, keep
       // teacher marks on unchanged answers unless explicitly checked again.
@@ -446,7 +482,7 @@ window.G12Homework=(()=>{
         if(!await flush()||!live())return;
         notify('Submitting…');
         const saved=await api.submit(versions.length+1,{...answers},stamp);
-        versions.push(saved);stamp=null;synced();checks.clear();
+        versions.push(saved);stamp=null;synced();checks.clear();position=undefined;forgetPosition();
         notify('Submitted');
         if(live())summary();
       }catch(e){
@@ -769,6 +805,9 @@ window.G12Homework=(()=>{
         versions=data.versions;
         answers={...(data.draft?.answers||latest()?.answers||blank())};
         stamp=data.draft?.stamp||null;
+        position=undefined;
+        if(stamp&&data.draft.version===versions.length+1)await draftPosition();
+        if(!live())return;
         if(copy){
           const changes=pending.compare(copy,versions,stamp,answers);
           if(changes.changed.length)return review(copy,changes);
@@ -795,6 +834,6 @@ window.G12Homework=(()=>{
     }
     load();
   }
-  return {mount,tile,mistakes,stop,hasPending,clearPending:pending.clear,
+  return {mount,tile,mistakes,stop,hasPending,clearPending(code){pending.clear(code);forgetPosition();},
     get active(){return !!guard;},prepareLeave:signingOut=>guard?.(signingOut)??true};
 })();
