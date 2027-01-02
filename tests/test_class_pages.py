@@ -105,6 +105,7 @@ class ClassPages(unittest.TestCase):
             self.assertNotIn('window.PythonPractice=', teacher)
             self.assertIn('window.WeeklyBank=', teacher)
             self.assertIn('window.WeeklyVariants=', teacher)
+            self.assertIn('window.VerificationPriority=', teacher)
             self.assertIn('window.WeeklyReview=', teacher)
             self.assertIn('window.WeeklyReport=', teacher)
             self.assertIn('window.WeeklyBrief=', teacher)
@@ -114,6 +115,7 @@ class ClassPages(unittest.TestCase):
                 self.assertIn('window.WeeklyExamples=', content)
             for content in (student, cloud, board, (guest/'study.js').read_text('utf8')):
                 self.assertNotIn('window.WeeklyReview=', content)
+                self.assertNotIn('window.VerificationPriority=', content)
                 self.assertNotIn('window.WeeklyReport=', content)
                 self.assertNotIn('window.WeeklyBrief=', content)
                 self.assertNotIn('What to teach next', content)

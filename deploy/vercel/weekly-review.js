@@ -42,18 +42,45 @@ window.WeeklyReview=(()=>{
     }
     return out;
   }
-  function analyse(course,students,clock=Date.now()){
-    const groups=new Map(),versions=[],queue=[],missing=[];
+  // A new teaching focus can be demonstrated while the original one has
+  // no matching success. Keep that distinction out of scores and the queue.
+  function unmatchedFocus(course,v,stage,source){
+    const {now,day2}=v.checks,target=v.checks[source],last=v.checks[stage];
+    if(stage===source||target?.outcome!=='support'||window.VerificationPriority.matchedTarget(v,stage,source))return;
+    if(source==='now'&&day2?.outcome==='shown'&&V.comparable(v,'day2'))return;
+    const title=W.focusOK(course,target.focus)?W.focuses[course][target.focus]:'Written prompt';
+    const reason=last.question!==target.question?'covered Q'+(last.question+1):
+      (last.variant||'')!==(target.focus||'')?'checked a different skill':
+      observed(now)&&Date.parse(last.first||last.received)<W.dueAt(now,stage)?'was too early':'timing is unconfirmed';
+    return {question:target.question,title,reason:labels[stage]+' '+reason};
+  }
+  function analyse(course,students,clock=Date.now(),sheet){
+    const groups=new Map(),versions=[],queue=[],missing=[],unconfirmed=[];
     let checked=0,practice=0;
     students.forEach((row,index)=>{
       const v=row.versions.at(-1);
       if(!v){missing.push(index);return;}
       versions.push(v);
       const next=nextAction(v,clock);
-      if(next)queue.push({index,...next});
+      if(next){
+        // Refine existing actions only. No extra prompts, changes to due
+        // dates or propagation to class totals and projection materials.
+        const signal=sheet&&next.type!=='waiting'?window.VerificationPriority?.assess(course,sheet,v,next):null;
+        queue.push({index,...next,...signal});
+      }
       const stage=stages.find(k=>observed(v.checks[k]));
       if(!stage)return;
       checked++;
+      const original=unmatchedFocus(course,v,stage,'now');
+      if(original)unconfirmed.push({index,...original});
+      // A Day 7 prompt can already be pinned when the Day 2 reply is
+      // reviewed. Keep distinct targets, never count the same one twice.
+      if(stage==='day7'){
+        const {now,day2}=v.checks;
+        const repeat=original&&day2?.question===now.question&&day2.focus===now.focus;
+        const follow=!repeat&&unmatchedFocus(course,v,stage,'day2');
+        if(follow)unconfirmed.push({index,stage:'day2',...follow});
+      }
       const last=v.checks[stage];
       if(last.outcome!=='support')return;
       practice++;
@@ -67,9 +94,10 @@ window.WeeklyReview=(()=>{
       groups.get(key).members.push({index,stage,question:last.question});
     });
     const order=Object.keys(reasons);
-    queue.sort((a,b)=>order.indexOf(a.type)-order.indexOf(b.type)||a.index-b.index);
+    queue.sort((a,b)=>order.indexOf(a.type)-order.indexOf(b.type)||
+      (a.priority??Infinity)-(b.priority??Infinity)||a.index-b.index);
     const ranked=[...groups.values()].sort((a,b)=>b.members.length-a.members.length||a.key.localeCompare(b.key));
-    return {submitted:versions.length,checked,practice,missing,queue,groups:ranked,
+    return {submitted:versions.length,checked,practice,missing,queue,groups:ranked,unconfirmed,
       day2:interval(versions,'day2',clock),day7:interval(versions,'day7',clock)};
   }
 
@@ -154,9 +182,7 @@ window.WeeklyReview=(()=>{
     links1:'Which field tells you where to go next? When do you stop?'
   };
 
-  function retention(host,summary){
-    const section=add(host,'section','wk-box');
-    add(section,'h3','','Can they do it again?');
+  function comparisons(section,summary){
     if(!summary.day7.base){
       add(section,'p','wk-sub','No initial Needs practice observations to compare on the latest submissions.');
       return;
@@ -177,9 +203,28 @@ window.WeeklyReview=(()=>{
     }
   }
 
-  function render(host,course,students,state,inspect){
+  function retention(host,summary,students,inspect){
+    const section=add(host,'section','wk-box');
+    add(section,'h3','','Can they do it again?');
+    comparisons(section,summary);
+    for(const [stage,label] of [['now','Original skill unconfirmed'],['day2','Day 2 focus unconfirmed']]){
+      const entries=summary.unconfirmed.filter(row=>(row.stage||'now')===stage);
+      if(!entries.length)continue;
+      const more=add(section,'details');
+      add(more,'summary','',label+' · '+entries.length);
+      const list=add(more,'div','wk-buttons');
+      for(const {index,question,title,reason} of entries){
+        const button=action(list,'Open Q'+(question+1)+' · '+title+' · '+students[index].code,
+          ()=>inspect(index,stage,question));
+        add(button,'br');
+        add(button,'small','wk-sub',reason);
+      }
+    }
+  }
+
+  function render(host,course,students,state,inspect,sheet){
     host.replaceChildren();
-    const summary=analyse(course,students),groups=summary.groups;
+    const summary=analyse(course,students,Date.now(),sheet),groups=summary.groups;
     const meta=add(host,'div','wk-totals');
     for(const [name,value] of [['Submitted',summary.submitted+' / '+students.length],
       ['Checked',summary.checked+' / '+summary.submitted],['Need practice',summary.practice]]){
@@ -211,7 +256,7 @@ window.WeeklyReview=(()=>{
         const list=add(pupils,'div','wk-buttons');
         for(const item of group.members){
           const row=students[item.index];
-          action(list,row.code+' · Q'+(item.question+1)+' · '+labels[item.stage],()=>inspect(item.index,item.stage));
+          action(list,row.code+' · Q'+(item.question+1)+' · '+labels[item.stage],()=>inspect(item.index,item.stage,item.question));
         }
       }
       for(const group of groups){
@@ -228,8 +273,13 @@ window.WeeklyReview=(()=>{
     const waiting=summary.queue.filter(item=>item.type==='waiting');
     add(todo,'p','wk-sub',ready.length+' ready · '+waiting.length+' waiting for a reply · '+summary.missing.length+' not submitted');
     function link(container,item){
-      const title=reasons[item.type]+' · '+students[item.index].code+' · '+labels[item.stage];
-      action(container,title,()=>inspect(item.index,item.stage));
+      const title=reasons[item.type]+' · '+students[item.index].code+' · '+labels[item.stage]+
+        (Number.isInteger(item.question)?' · Q'+(item.question+1):'');
+      const button=action(container,title,()=>inspect(item.index,item.stage,item.question));
+      if(item.reason&&item.type!=='help'){
+        add(button,'br');
+        add(button,'small','wk-sub',item.reason);
+      }
     }
     const live=add(todo,'div','wk-buttons');
     for(const item of ready)link(live,item);
@@ -241,7 +291,7 @@ window.WeeklyReview=(()=>{
       for(const index of summary.missing)add(more,'p','wk-sub',students[index].code+' · No submission');
     }
     add(todo,'small','wk-sub','Latest submissions only. For earlier versions, use Submissions & checks.');
-    retention(host,summary);
+    retention(host,summary,students,inspect);
   }
   return Object.freeze({analyse,render,project,board,questions:Object.freeze(questions)});
 })();

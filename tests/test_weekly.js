@@ -192,6 +192,7 @@ async function ui(db,who,DateType=Date){
   for(const module of ['oop-tasks','weekly-python',...(who===3?['weekly-bank','weekly-code-bank']:['code-coach','weekly-editor'])])
     vm.runInContext(read(module),user.ctx);
   vm.runInContext(read(who===3?'weekly-variants':'weekly-practice'),user.ctx);
+  if(who===3)vm.runInContext(read('verification-priority'),user.ctx);
   if(who===3)vm.runInContext(read('weekly-review'),user.ctx);
   if(who===3)vm.runInContext(read('weekly-report'),user.ctx);
   if(who===3)vm.runInContext(read('weekly-brief'),user.ctx);
@@ -819,6 +820,27 @@ test('both classroom dashboards project only fresh examples and never change an 
   window.WeeklyTeacher.reset();
   assert.equal(dom.nodes('dialog').length,0);
 });
+test('a changed focus in either class links privately to the original in-class question',async t=>{
+  const setup=await preview(t,true);if(!setup)return;
+  const {dom,controls}=setup;
+  for(const [id,q,skill] of [['class11',2,'Pixels and colour depth'],['class12',1,'Inclusive limits']]){
+    controls[id].onclick();await settle();
+    const room=dom.nodes('div').find(n=>n.className==='wk-room');
+    const details=room.querySelectorAll('details').find(d=>d.querySelectorAll('summary')
+      .some(n=>n.textContent==='Original skill unconfirmed · 1'));
+    assert.ok(details&&!details.open);
+    details.open=true;
+    const [link]=details.querySelectorAll('button');
+    assert.ok(link.textContent.startsWith('Open Q'+q+' · '+skill+' · '));
+    assert.equal(link.querySelectorAll('small')[0].textContent,'Day 7 checked a different skill');
+    link.click();await settle();
+    const selected=dom.nodes('details').find(n=>n.className==='wk-check'&&n.open);
+    assert.ok(selected.querySelectorAll('summary')[0].textContent.startsWith('In class'));
+    assert.ok(selected.querySelectorAll('p').some(n=>n.textContent.startsWith('Q'+q+' · ')));
+    assert.ok(selected.querySelectorAll('small').some(n=>n.textContent==='Saved focus · '+skill));
+    await dom.click('Back to class review');
+  }
+});
 test('drill down to the right version and stage, review a reply, then return to updated groups',async t=>{
   const setup=await preview(t,true);if(!setup)return;
   const {dom,window}=setup;
@@ -1292,6 +1314,17 @@ test('written answers have a review checkpoint, an optional help request and a t
   p.nodes('button').filter(b=>b.textContent==='Reading the question')[1].click();
   p.change('select',0,'none');p.change('select',1,'none');
   await p.click('Share summary with teacher');await p.click('Submit V1');
+  await t.click('Submissions & checks');
+  await t.click('Class review');
+  const title='First check · '+db.members[0].code+' · In class · Q2';
+  assert.equal(t.nodes('button').filter(b=>b.textContent===title).length,1);
+  assert.ok(t.contains('Help requested on the submission.'));
+  assert.equal(p.window.VerificationPriority,undefined);
+  await t.click(title);
+  assert.equal(t.nodes('button').find(b=>b.textContent==='Q2')['aria-pressed'],'true');
+  assert.ok(t.nodes('details').some(d=>d.open&&d.className==='wk-check'&&
+    d.querySelectorAll('p').some(n=>n.textContent.startsWith('Q2 · '))));
+  await t.click('Back to class review');
   await t.click('Submissions & checks');await t.click('Asked for help · CS-AAAAAAAA · Q2');
   assert.equal(t.nodes('button').find(b=>b.textContent==='Q2')['aria-pressed'],'true');
   assert.ok(t.contains('Edited after opening review')&&t.contains('Reading the question'));

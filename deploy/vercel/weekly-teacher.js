@@ -433,10 +433,10 @@ window.WeeklyTeacher=(()=>{
         showReport.setAttribute('aria-pressed',String(review==='report'));
         showRecords.setAttribute('aria-pressed',String(!review));
         if(review==='report')report.render(room,[report.summarise(s,students)]);
-        else if(review)R.render(room,course,students,state,(index,stage)=>{
+        else if(review)R.render(room,course,students,state,(index,stage,question)=>{
           const row=students[index];
-          choose(row,row.versions.at(-1),stage,true);
-        });
+          choose(row,row.versions.at(-1),stage,true,question);
+        },{...s,checkable:cards.map(Boolean)});
         else room.replaceChildren();
       }
       const names=new Map();
