@@ -233,21 +233,24 @@ window.GuestNetworks=((topics)=>{
     if(!selected||!item.options[selected.value])throw Error('Choose one answer.');
     return item.options[selected.value];
   }
-  function explain(host,item,answer,right,used,{add,button,terms}){
+  function picked(host,item,answer,{add,terms,label='Your answer'}){
+    const index=item.options?.indexOf(answer)??-1;
+    if(index<0||answer===item.answer)return;
+    add(host,'small','network-picked',label);
+    const value=add(host,'p','network-miss',answer);
+    window.ExamLayout?.option(value,item.prompt);
+    const reason=item.tips?.[index];
+    if(reason)terms(add(host,'p','network-tip'),reason);
+  }
+  function explain(host,item,answer,right,used,{add,button,terms,reviewOnly=false}){
     host.classList.add('network-feedback');
     if(!right&&item.check)host.classList.add('repair-feedback');
     add(host,'small','network-key',right?(used?'Correct with a hint':'Correct'):'Correct answer');
     const correct=add(host,'strong','network-answer fb-answer',item.answer);
     window.ExamLayout?.option(correct,item.prompt);
     terms(add(host,'p','network-why fb-why'),item.explanation);
-    if(!right&&answer!==undefined){
-      add(host,'small','network-picked','Your answer');
-      const picked=add(host,'p','network-miss',answer);
-      window.ExamLayout?.option(picked,item.prompt);
-      const reason=item.tips?.[item.options.indexOf(answer)];
-      if(reason)terms(add(host,'p','network-tip'),reason);
-    }
-    if(!right&&item.check)window.RepairCoach.step(host,item.check,{add,button,terms});
+    if(!right&&answer!==undefined)picked(host,item,answer,{add,terms});
+    if(!right&&item.check&&!reviewOnly)window.RepairCoach.step(host,item.check,{add,button,terms});
   }
-  return Object.freeze({topics,sketches,links,skills,course,inChapter,cycle,mixG12,heading,choices,read,explain,labelFor,hashFor,fromHash,roundLabel,notesChapter,examSkills,variantCount,isProgramming});
+  return Object.freeze({topics,sketches,links,skills,course,inChapter,cycle,mixG12,heading,choices,read,explain,picked,labelFor,hashFor,fromHash,roundLabel,notesChapter,examSkills,variantCount,isProgramming});
 })(/*NETWORK_TOPICS*/[]);

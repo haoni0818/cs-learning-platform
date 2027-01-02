@@ -130,6 +130,9 @@ window.ChapterRound=(()=>{
     }
     label();
     let dialog,body,stored=true,dirty=false;
+    // Keep typed mistakes only while this dialog is open. A saved round
+    // contains results and item references, never the student's answer.
+    const typed=new WeakMap();
     function persist(){
       const tried=state.chapterChecks?.[chapter]?.tried??saved?.tried;
       state.chapterChecks=clean({...state.chapterChecks,[chapter]:{seq,first,retry,tried,day:day()}});
@@ -154,6 +157,8 @@ window.ChapterRound=(()=>{
       current.onclose=()=>{
         current.remove();
         if(current!==dialog)return;
+        if(first)typed.delete(first);
+        if(retry)typed.delete(retry);
         if(launch?.isConnected)launch.focus({preventScroll:true});
         if(dirty&&launch?.isConnected&&current.returnValue!=='book')changed?.();
         if(resume&&current.returnValue!=='book')resume();
@@ -180,32 +185,87 @@ window.ChapterRound=(()=>{
       el.tabIndex=-1;
       el.focus({preventScroll:true});
     }
-    function finish(run){
+    const itemAt=({skill,variant})=>topics[Math.floor(skill/4)].skills[skill%4].items[variant];
+    function choiceMeta(run,pos,item){
+      const {skill,variant}=run.items[pos];
+      return {profile:profile?.(),slot:'quick',id:skill,index:variant,item,
+        run:JSON.stringify([chapter,seq,run===retry,pos,run.results.slice(0,pos)])};
+    }
+    function explain(run,pos,item,answer,reviewOnly){
+      const right=run.results[pos];
+      const result=add(body,'section','cc-feedback '+(right?'is-right':'is-wrong'));
+      if(item.format==='choice'){
+        const meta=choiceMeta(run,pos,item);
+        networks.explain(result,item,answer,right,false,{add,button,terms,reviewOnly});
+        if(!right&&answer===undefined&&meta.profile){
+          let shown=false;
+          window.PromptDraft?.readChoice?.(meta,right,picked=>{
+            if(shown||!result.isConnected||!dialog?.open||(!reviewOnly&&(!run.feedback||run!==active()))||
+                profile?.()!==meta.profile||!item.options.includes(picked)||picked===item.answer)return;
+            shown=true;
+            networks.picked(result,item,picked,{add,terms});
+          });
+        }
+      }else coach.solution(result,item,{right,answer,used:false},{add,terms});
+      const verdict=result.firstElementChild;
+      verdict.classList.add('cc-verdict');
+      if(!right)verdict.textContent='Not quite · Correct answer';
+      return verdict;
+    }
+    const canOpen=q=>review&&!recalled(q)&&state.skillMisses?.[q.skill]?.some(m=>m.index===q.variant&&!m.corrected);
+    function book(q,label){
+      button(body,'cc-book',label,()=>{
+        dialog.close('book');review(q.skill,q.variant);
+      });
+    }
+    function reviewAnswer(run,pos){
+      if(!dialog.open||!report(run).complete||run.feedback||typeof run.results[pos]!=='boolean')return;
+      const q=run.items[pos],item=itemAt(q);
+      frame('div',(run===retry?'Follow-up':'First check')+' · Q'+(pos+1));
+      const title=add(body,'h2','cc-question');
+      terms(title,item.prompt);
+      const response=typed.get(run);
+      explain(run,pos,item,response?.profile===profile?.()?response?.values[pos]:undefined,true);
+      button(body,'cc-next','Back to results',()=>finish(run,pos));
+      if(!run.results[pos]&&canOpen(q))book(q,'View in Mistakes');
+      focus(title);
+    }
+    function finish(run,returnTo){
       const {correct,total,missedSkills}=report(run);
-      frame('div',retry?'Follow-up':'Quick check',total,total);
+      frame('div',run===retry?'Follow-up':retry?'First check':'Quick check',total,total);
       body.classList.add('cc-result');
       focus(add(body,'h2','cc-score',correct+' / '+total+' correct'));
-      if(retry)add(body,'p','cc-note','First check · '+report(first).correct+' / '+first.items.length);
-      if(missedSkills.length){
-        const later=run.items.some((q,i)=>!run.results[i]&&recalled(q));
-        add(body,'p','cc-description',later?'Missed on this check':'What to practise');
-        const ul=add(body,'ul','cc-missed');
-        for(const skill of missedSkills){
-          const pos=run.items.findIndex(row=>row.skill===skill);
-          const name=window.PaperFocus?.variantLabel?.(skill,run.items[pos].variant)||
-            topics[Math.floor(skill/4)].skills[skill%4].name||run.items[pos].topic;
-          add(ul,'li','','Q'+(pos+1)+' · '+name+(recalled(run.items[pos])?' · Recalled later':''));
-        }
-      }else add(body,'p','cc-description',retry?'You got every follow-up right.':'You got every question right.');
+      if(retry){
+        const other=run===retry?first:retry;
+        const label=run===retry?'First check':'Follow-up';
+        button(body,'cc-other','Review '+label.toLowerCase()+' · '+report(other).correct+' / '+other.items.length,()=>finish(other));
+      }
+      const list=add(body,'div','cc-answers');
+      list.setAttribute('role','group');list.setAttribute('aria-label','Review answers');
+      let origin;
+      run.items.forEach((q,pos)=>{
+        const right=run.results[pos],later=!right&&recalled(q);
+        const name=window.PaperFocus?.variantLabel?.(q.skill,q.variant)||
+          topics[Math.floor(q.skill/4)].skills[q.skill%4].name||q.topic;
+        const row=button(list,'cc-answer','',()=>reviewAnswer(run,pos));
+        row.classList.add(right?'is-right':'is-wrong');
+        add(row,'span','cc-num','Q'+(pos+1));
+        add(row,'span','cc-skill',name);
+        add(row,'span','cc-status',right?'Correct':later?'Recalled later':'Missed');
+        if(pos===returnTo)origin=row;
+      });
+      if(origin)origin.focus();
+      if(run!==active())return;
       bank=load();
       const n=!retry&&missedSkills.length?select(true).length:0;
       if(n)button(body,'cc-retry','Try '+n+' similar '+(n===1?'question':'questions'),()=>{if(begin(true))paint();});
       else if(select(false).length)button(body,'cc-again','Start another check',()=>{if(begin(false))paint();});
       const missed=[run,...(retry?[first]:[])].flatMap(r=>r.items.filter((q,i)=>!r.results[i]));
-      const original=missed.find(q=>!recalled(q)&&state.skillMisses?.[q.skill]?.some(m=>m.index===q.variant&&!m.corrected));
-      if(original&&review)button(body,'cc-book','View in Mistakes',()=>{
-        dialog.close('book');review(original.skill,original.variant);
-      });
+      const original=missed.find(canOpen);
+      if(original){
+        const source=run.items.includes(original)?run:first;
+        book(original,'View '+(source===run?'':'first check ')+'Q'+(source.items.indexOf(original)+1)+' in Mistakes');
+      }
     }
     function paint(answer){
       const run=active();
@@ -217,25 +277,20 @@ window.ChapterRound=(()=>{
       if(complete&&!run.feedback)return finish(run);
       const pos=answered-Number(run.feedback);
       const {skill,variant}=run.items[pos];
-      const item=topics[Math.floor(skill/4)].skills[skill%4].items[variant];
+      const item=itemAt(run.items[pos]);
       const choice=item.format==='choice';
       frame(run.feedback?'div':'form',(retry?'Follow-up ':'')+(pos+1)+' of '+total,answered,total);
       const title=add(body,'h2','cc-question');
       terms(title,item.prompt);
       if(run.feedback){
-        const right=run.results[pos];
-        const result=add(body,'section','cc-feedback '+(right?'is-right':'is-wrong'));
-        if(choice)networks.explain(result,item,answer,right,false,{add,button,terms});
-        else coach.solution(result,item,{right,answer,used:false},{add,terms});
-        const verdict=result.firstElementChild;
-        verdict.classList.add('cc-verdict');
-        if(!right)verdict.textContent='Not quite · Correct answer';
+        const verdict=explain(run,pos,item,answer,false);
         button(body,'cc-next',complete?'See results':'Next question',()=>{
           run.feedback=false;persist();paint();
         });
         focus(verdict);return;
       }
       const form=body;
+      const meta=choice&&choiceMeta(run,pos,item);
       let input;
       if(choice)networks.choices(form,item,add);
       else{
@@ -265,6 +320,11 @@ window.ChapterRound=(()=>{
         }catch(err){message.textContent=err.message;return;}
         const repair=!right&&!choice?coach.match(skill,variant,raw):undefined;
         clearDraft?.();
+        if(!right&&meta?.profile&&profile?.()===meta.profile)window.PromptDraft?.recordChoice?.(meta,raw,right);
+        if(!right&&!choice){
+          if(!typed.has(run))typed.set(run,{profile:profile?.(),values:[]});
+          typed.get(run).values[pos]=raw;
+        }
         record(state,run.items[pos],right,repair,day());
         run.results.push(right);run.feedback=true;persist();paint(raw);
       };
