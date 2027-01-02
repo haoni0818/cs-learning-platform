@@ -2741,7 +2741,7 @@
         edit:r=>studioFromRound('#studio/improve/'+r.skill+'/'+r.index),
         create:r=>studioFromRound(r?'#studio/build/'+Math.floor(r.skill/4):'#studio')
       });
-      if(profiles.cloud)queueMicrotask(()=>studio.suggest(end,state,studioFromRound,completed.map(r=>r.skill)));
+      if(profiles.cloud)queueMicrotask(()=>studio.suggest(end,state,studioFromRound,completed));
     }
   }
   // A second device can finish the other goal while a rating is being

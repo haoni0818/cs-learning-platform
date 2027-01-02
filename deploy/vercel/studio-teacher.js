@@ -8,17 +8,25 @@ window.StudioTeacher=(()=>{
   const panel=el('question-review'),badge=el('review-total'),status=el('review-status');
   const host=el('review-items'),reload=el('review-refresh');
   const labels={pending:'Pending',approved:'Approved',declined:'Declined',withdrawn:'Withdrawn'};
-  let topics,epoch=0,busy=false,groups=new Map(),cards=new Map();
+  const reasonLabels={clarity:'Unclear wording',conditions:'Missing information',unit:'Unit or answer format',
+    answer:'Answer mismatch',privacy:'Personal details'};
+  let topics,epoch=0,busy=false,course='g11',groups=new Map(),cards=new Map();
   function init(bank){
     topics=bank;
     codes.useBank(topics);
     reload.onclick=()=>refresh();
   }
   function reset(){
-    epoch++;busy=false;reload.disabled=false;
+    epoch++;busy=false;course='g11';reload.disabled=false;
     groups.clear();cards.clear();
     host.replaceChildren();panel.open=false;
     badge.textContent=status.textContent='';
+  }
+  function setCourse(grade){
+    if(course===grade)return;
+    reset();
+    course=grade;
+    if(course==='g11')return refresh();
   }
   function add(parent,tag,cls,text){
     const node=document.createElement(tag);
@@ -29,6 +37,7 @@ window.StudioTeacher=(()=>{
   // A vote replaces that student's previous vote for the same question.
   // Show individual values for one or two votes instead of implying a trend.
   function ratings(values){
+    if(values===null)return {count:null,low:null,text:'Ratings unavailable'};
     const valid=Array.isArray(values)?values.filter(n=>Number.isInteger(n)&&n>=1&&n<=5).sort((a,b)=>a-b):[];
     const count=valid.length;
     const low=valid.filter(n=>n<=2).length;
@@ -88,11 +97,15 @@ window.StudioTeacher=(()=>{
       bucket.push({row,score:ratings(row.ratings),time:Date.parse(row.received)||0});
     }
     queue.sort((a,b)=>a.time-b.time);
-    published.sort((a,b)=>b.score.low-a.score.low||
-      Number(!a.score.count)-Number(!b.score.count)||b.time-a.time);
+    published.sort((a,b)=>Number(a.score.count===null)-Number(b.score.count===null)||
+      b.score.low-a.score.low||Number(!a.score.count)-Number(!b.score.count)||b.time-a.time);
     past.sort((a,b)=>b.time-a.time);
     const flagged=published.filter(x=>x.score.low).length;
-    const unrated=published.filter(x=>!x.score.count).length;
+    const unrated=published.filter(x=>x.score.count===0).length;
+    const available=published.filter(x=>x.score.count!==null).length;
+    const ratingSummary=available?flagged+' with 1–2 star ratings · '+unrated+' unrated'+
+      (available<published.length?' · Some ratings unavailable':''):'Ratings unavailable';
+    const reasons=cloud.studioReasons??{};
     const list=document.createDocumentFragment();
     const nextGroups=new Map(),nextCards=new Map();
     let target=status;
@@ -117,7 +130,8 @@ window.StudioTeacher=(()=>{
       // group never exposes a new set of controls on the same open card.
       const old=cards.get(row.id);
       card.open=old?.state===row.state&&old.card.open;
-      nextCards.set(row.id,{card,state:row.state});
+      const current={card,state:row.state,stamp:row.stamp};
+      nextCards.set(row.id,current);
       if(row===next&&section.open){
         card.open=true;
         target=heading;
@@ -131,6 +145,8 @@ window.StudioTeacher=(()=>{
       const date=Number.isFinite(Date.parse(row.received))?Reader.time(row.received).slice(0,16)+' Shanghai':'Time unavailable';
       add(info,'small','',date);
       if(!waiting||score.count)add(info,'small',row.state==='approved'&&score.low?'qr-low':'',score.text);
+      if(row.state==='declined'&&typeof row.reason==='string'&&Object.hasOwn(reasons,row.reason))
+        add(info,'small','qr-feedback',reasons[row.reason]);
       add(heading,'span','qr-state '+row.state,labels[row.state]);
       const body=add(card,'div','qr-body');
       if(entry)preview(body,entry);
@@ -142,19 +158,34 @@ window.StudioTeacher=(()=>{
         const b=add(controls,'button','qr-'+state,text);
         b.type='button';
         b.onclick=()=>{
-          if(!b.isConnected||b.disabled||busy)return;
+          if(!b.isConnected||b.disabled||busy||cards.get(row.id)!==current)return;
           if(state==='withdrawn'&&!window.confirm('Withdraw this question from the class? Students will no longer be offered it. This cannot be undone.'))return;
-          refresh({row,state,message});
+          const reason=state==='declined'?current.reason?.value:undefined;
+          if(reason&&!Object.hasOwn(reasons,reason))return;
+          refresh({row,state,message,reason});
         };
       };
       if(waiting){
         if(entry?.valid)action('Approve for class','approved');
+        if(Object.keys(reasons).length){
+          const picker=add(controls,'div','qr-picker');
+          const select=current.reason=add(picker,'select','qr-reason');
+          select.setAttribute('aria-label','Optional feedback if declined');
+          add(select,'option','','Decline reason (optional)').value='';
+          for(const [code,line] of Object.entries(reasons))add(select,'option','',reasonLabels[code]??line).value=code;
+          if(old?.reason&&old.stamp===row.stamp&&Object.hasOwn(reasons,old.reason.value))
+            select.value=old.reason.value;
+          const note=add(picker,'small','qr-preview');
+          note.setAttribute('aria-live','polite');
+          select.onchange=()=>{note.textContent=Object.hasOwn(reasons,select.value)?reasons[select.value]:'';};
+          select.onchange();
+        }
         action('Decline','declined');
       }else action('Withdraw from class','withdrawn');
     }
     if(!queue.length)add(list,'p','qr-empty','No questions waiting for review.');
     group('queue','Pending',queue,queue.length>1?'Oldest first':'');
-    group('published','Published',published,flagged+' with 1–2 star ratings · '+unrated+' unrated');
+    group('published','Published',published,ratingSummary);
     group('history','Past decisions',past);
     groups=nextGroups;cards=nextCards;
     host.replaceChildren(list);
@@ -163,24 +194,26 @@ window.StudioTeacher=(()=>{
   }
   function lock(value){
     busy=reload.disabled=value;
-    for(const b of host.querySelectorAll('button'))b.disabled=value;
+    for(const tag of ['button','select'])for(const control of host.querySelectorAll(tag))control.disabled=value;
   }
   async function refresh(decision){
-    if(busy||el('dashboard').hidden)return;
+    if(course!=='g11'||busy||el('dashboard').hidden)return;
     const ticket=epoch,before=document.activeElement;
     lock(true);
     status.className='';
     status.textContent=decision?'Saving decision…':'Checking questions…';
     try{
       if(decision){
-        const result=await cloud.decide(decision.row,decision.state);
+        const result=decision.reason?await cloud.decide(decision.row,decision.state,decision.reason):
+          await cloud.decide(decision.row,decision.state);
         if(ticket!==epoch)return;
         if(result===false)throw Error();
       }
       const rows=await cloud.reviewQueue();
       if(ticket!==epoch)return;
       if(!Array.isArray(rows))throw Error();
-      if(decision&&!rows.some(r=>r.id===decision.row.id&&r.state===decision.state))throw Error();
+      if(decision&&!rows.some(r=>r.id===decision.row.id&&r.state===decision.state&&
+        (!decision.reason||r.reason===decision.reason)))throw Error();
       // Disabling a clicked button may leave focus on the document body.
       // Never take it back if the teacher has moved to a different control.
       const focus=decision&&panel.open&&(document.activeElement===before||document.activeElement===document.body);
@@ -205,5 +238,5 @@ window.StudioTeacher=(()=>{
     }
     if(ticket===epoch)lock(false);
   }
-  return Object.freeze({init,reset,refresh});
+  return Object.freeze({init,reset,refresh,setCourse});
 })();

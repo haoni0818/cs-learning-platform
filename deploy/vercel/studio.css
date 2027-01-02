@@ -74,6 +74,7 @@
 .studio-submission .small-btn{flex:none}
 .studio-submission strong{display:block;font-size:15px;font-weight:550;line-height:1.5;margin-block:5px}
 .studio-submission small{font-size:13px}
+.studio-panel .studio-revision-note{margin:8px 0 12px;padding:10px 14px;border-inline-start:4px solid #c5741d;border-radius:4px 12px 12px 4px;background:#fff3dc;color:#653609;font-size:15px;line-height:1.5;font-weight:650;text-align:left}
 .studio-earlier{border-top:1px solid var(--line)}
 .studio-earlier summary{cursor:pointer;font-weight:650}
 @media(max-width:420px){

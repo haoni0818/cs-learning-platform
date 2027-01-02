@@ -7,7 +7,7 @@ const source=['studio-remix','studio-remix-view'].map(name=>
 const prompt='How many more bytes are in 4 KiB than in 4 kB?';
 const revised='How many extra bytes does 4 KiB have compared with 4 kB?';
 
-function fixture({skill=0,style=0,initialWording,guest=false,previewStudent=false}={}){
+function fixture({skill=0,style=0,initialWording,guest=false,previewStudent=false,drafts,revisionId}={}){
   const element=(tag,cls='',text='')=>({
     tag,className:cls,textContent:text,isConnected:true,children:[],classList:{add(){}},
     append(child){child.parent=this;this.children.push(child);},
@@ -21,7 +21,7 @@ function fixture({skill=0,style=0,initialWording,guest=false,previewStudent=fals
   const get=cls=>all(panel).find(n=>n.className===cls);
   const action=text=>all(panel).find(n=>n.tag==='button'&&n.textContent===text);
   const calls=[],shared=[],views=[];
-  const window={ClassCloud:{validProposal:(recipe,text)=>!text.includes('@')}};
+  const window={ClassCloud:{validProposal:(recipe,text)=>!text.includes('@')},confirm:()=>true};
   vm.runInNewContext(source,{window});
   const item={prompt,answer:'96',format:'denary',unit:'bytes',explanation:'4 × 24 = 96',hint:'Compare one unit first.'};
   if(skill===18)Object.assign(item,{
@@ -31,7 +31,7 @@ function fixture({skill=0,style=0,initialWording,guest=false,previewStudent=fals
   const topics=[];
   topics[Math.floor(skill/4)]={skills:[]};
   topics[Math.floor(skill/4)].skills[skill%4]={name:'Size',items:[item]};
-  const api={skill,index:0,topics,initialWording,style,add,button,cloud:{previewStudent},terms:(n,v)=>{n.textContent=v;},
+  const api={skill,index:0,topics,initialWording,style,drafts,revisionId,add,button,cloud:{previewStudent},terms:(n,v)=>{n.textContent=v;},
     share:s=>shared.push(s),viewSubmissions:()=>views.push(true),
     suggest:guest?undefined:async(text,choice)=>{calls.push([text,choice]);return api.result;},result:true};
   window.StudioRemixView.edit(panel,api);
@@ -50,6 +50,84 @@ function fixture({skill=0,style=0,initialWording,guest=false,previewStudent=fals
   const submit=()=>form.onsubmit({preventDefault(){}});
   return {api,item,section,form,input,get,action,preview,confirm,submit,shared,calls,views};
 }
+
+function tab(store=new Map(),crypto=require('node:crypto').webcrypto){
+  const window={StudioCodes:{}};
+  const sessionStorage={getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../deploy/vercel/studio-drafts.js'),'utf8'),
+    {window,sessionStorage,crypto,TextEncoder});
+  const editor=async({profile='first-profile',...props}={})=>{
+    const drafts=window.StudioDrafts.drafts(profile);
+    const f=fixture({...props,drafts});
+    const context={skill:0,index:0,original:prompt,prior:props.initialWording,revisionId:props.revisionId};
+    await drafts.wording(context)?.ready;
+    return f;
+  };
+  return {...window.StudioDrafts,editor};
+}
+
+test('failed delivery survives a reload as editable wording with the chosen style but no consent',async()=>{
+  const store=new Map(),a=await tab(store).editor({style:1});
+  a.preview(revised);a.confirm();a.api.result=false;await a.submit();
+  assert.equal(a.calls.length,1);
+  assert.doesNotMatch([...store.keys()].join(),/first-profile|KiB/);
+  assert.doesNotMatch([...store.values()].join(),/first-profile|How many more bytes/);
+  const next=tab(store);
+  assert.equal((await next.editor({profile:'second-profile'})).input.value,prompt);
+  const b=await next.editor();
+  assert.equal(b.input.value,revised);assert.equal(b.section.open,true);
+  assert.equal(b.get('remix-proof').hidden,true);
+  assert.equal(b.action('Step by step')['aria-pressed'],true);
+  assert.equal(b.action('Send for teacher review'),undefined);
+  b.preview();await b.submit();assert.deepEqual(b.calls,[]);
+  assert.equal(b.action('Send for teacher review').disabled,true);
+  b.confirm();await b.submit();
+  assert.deepEqual(b.calls,[[revised,1]]);
+  assert.equal((await tab(store).editor()).input.value,prompt);
+});
+
+test('a revision belongs to the original receipt and only the sent edit may be removed',async()=>{
+  const store=new Map(),client=tab(store),id='a'.repeat(32);
+  const revision={initialWording:revised,revisionId:id};
+  const a=await client.editor(revision),text=revised.replace('extra','additional');
+  a.preview(text);a.confirm();
+  let deliver;
+  a.api.result=new Promise(resolve=>{deliver=resolve;});
+  const sending=a.submit();a.form.isConnected=false;
+  assert.equal((await client.editor({...revision,revisionId:'b'.repeat(32)})).input.value,revised);
+  assert.equal((await client.editor()).input.value,prompt);
+  const b=await client.editor(revision);
+  assert.equal(b.input.value,text);
+  b.input.value=revised.replace('extra','further');b.input.oninput();
+  deliver(true);await sending;
+  const c=await tab(store).editor(revision);
+  assert.equal(c.input.value,b.input.value);
+  c.action('Discard draft').onclick();
+  assert.equal(c.input.value,revised);
+  assert.equal((await tab(store).editor(revision)).input.value,revised);
+});
+
+test('late reads, missing storage and sign-out preserve privacy and do not undo typing',async()=>{
+  const store=new Map(),client=tab(store),ref={skill:0,index:0,original:prompt};
+  const first=await client.editor();first.preview(revised);
+  for(const other of [{skill:1},{index:1},{original:'Another question'}]){
+    const entry=client.drafts('first-profile').wording({...ref,...other});
+    await entry.ready;assert.equal(entry.value,null);
+  }
+  const next=tab(store),drafts=next.drafts('first-profile'),page=fixture({drafts});
+  page.input.value='unfinished';page.input.oninput();
+  await drafts.wording(ref).ready;
+  assert.equal(page.input.value,'unfinished');
+  assert.equal((await tab(store).editor()).input.value,'unfinished');
+  next.clearWording();
+  page.input.value=revised;page.input.oninput();
+  assert.equal(store.size,0);
+  assert.equal((await next.editor()).input.value,prompt);
+  const memory=tab(store,null),a=await memory.editor();a.preview(revised);
+  assert.match(a.get('remix-range').textContent,/Memory only/);
+  assert.equal((await memory.editor()).input.value,revised);
+  assert.equal((await tab(store).editor()).input.value,prompt);
+});
 
 test('custom preview checks the original answer and selected hint without sharing or saving',async()=>{
   const {get,preview,action,input,confirm,submit,shared,calls,views}=fixture({style:1});
