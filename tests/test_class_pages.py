@@ -1,15 +1,40 @@
 """Exercise the exact deployment boundary with a dummy web configuration."""
 from pathlib import Path
+from base64 import b64encode
 from hashlib import sha256
 import json
 from tempfile import TemporaryDirectory
 import re
 import unittest
+from unittest.mock import patch
 
-from scripts import build_class_pages as release, build_pages
+from scripts import build_class_pages as release, build_pages, verify_class_pages
 
 
 class ClassPages(unittest.TestCase):
+    def test_release_verifies_final_bytes_and_rejects_a_stale_review_pin(self):
+        with TemporaryDirectory() as root:
+            site = Path(root) / 'site'
+            config = dict(project=release.PROJECT, key='AIza' + 'x' * 35)
+            names = set()
+
+            def transform(name, data):
+                names.add(name)
+                return data + b'\n/* release transform */\n'
+
+            def local(folder, name, query='', *, hosting=False):
+                return (folder / name).read_bytes()
+
+            with patch.object(release, 'compact_asset', transform):
+                index = release.build(site, config, compact=True)
+            self.assertEqual(names, {'recall.js', 'study.js', 'study.css'})
+            with patch.object(verify_class_pages, 'compare', local):
+                verify_class_pages.verify(site)
+                pin = release.integrity((site / 'recall.js').read_bytes())
+                index.write_text(index.read_text('utf8').replace(pin, 'sha256-stale'), encoding='utf8')
+                with self.assertRaisesRegex(ValueError, 'recall.js'):
+                    verify_class_pages.verify(site)
+
     def test_class_files_are_opt_in_and_scoped(self):
         with TemporaryDirectory() as root:
             target = Path(root) / 'class'
@@ -20,7 +45,7 @@ class ClassPages(unittest.TestCase):
                 self.assertFalse(target.exists())
             html = release.build(target, config).read_text('utf8')
             self.assertEqual(set(p.name for p in target.iterdir()),
-                             build_pages.PUBLISHED | {'teacher.html','cloud.js','board.html'})
+                             build_pages.PUBLISHED | {'teacher.html','cloud.js','board.html','course.js'})
             board = (target / 'board.html').read_text('utf8')
             self.assertIn("connect-src 'none'", board)
             self.assertNotRegex(board, r'cloud\.js|classCloud|ClassCloud|sessionStorage|localStorage|fetch\(|WeekOne\.items|unsafe-inline')
@@ -32,12 +57,32 @@ class ClassPages(unittest.TestCase):
             teacher = (target / 'teacher.html').read_text('utf8')
             version, = re.findall(r'src="\./cloud.js\?v=([a-f0-9]{12})"',html)
             self.assertIn(f'src="./cloud.js?v={version}"', teacher)
-            for name in ('bank.json','recall.js','study.css','study.js','cloud.js'):
+            for name in ('bank.json','course.js','recall.js','study.css','study.js','cloud.js'):
                 digest=sha256((target/name).read_bytes()).hexdigest()[:12]
                 self.assertIn(f'"./{name}?v={digest}"',html)
+            course=(target/'course.js').read_bytes()
+            app=(target/'recall.js').read_bytes()
+            pin=b64encode(sha256(course).digest()).decode('ascii')
+            self.assertIn(f'id="lesson-bank" integrity="sha256-{pin}" defer',html)
+            app_pin=b64encode(sha256(app).digest()).decode('ascii')
+            self.assertIn(f'id="review-app" integrity="sha256-{app_pin}" defer',html)
+            self.assertLess(html.index('./course.js?'),html.index('./recall.js?'))
+            self.assertLess(html.index('./recall.js?'),html.index('./study.js?'))
+            self.assertIn('id="profile" hidden disabled', html)
+            self.assertIn('id="storage" hidden', html)
+            script=(target/'study.js').read_text('utf8')
+            self.assertLess(script.index("await loadClassBank("), script.index("profileButton.disabled=storage.hidden=false"))
+            self.assertIn(b'window.GuestNetworks=',course)
+            self.assertNotIn(b'window.GuestNetworks=',app)
+            self.assertNotIn(config['key'].encode(),course)
+            self.assertNotIn(b'window.CloudProgress=',course)
+            self.assertIn(b'if(window.GuestNetworks)',app)
+            self.assertIn('if(!window.GuestNetworks||!window.GuestRecall)',(target/'study.js').read_text('utf8'))
+            self.assertNotIn('./course.js?',teacher)
             bank=release.asset_url(target,'bank.json')
-            self.assertIn(f"fetch('{bank}')",(target/'study.js').read_text('utf8'))
-            self.assertIn(f'href="{bank}" as="fetch" crossorigin="anonymous"',html)
+            bank_pin=b64encode(sha256((target/'bank.json').read_bytes()).digest()).decode('ascii')
+            self.assertIn(f"loadClassBank('{bank}','sha256-{bank_pin}')",(target/'study.js').read_text('utf8'))
+            self.assertIn(f'href="{bank}" as="fetch" crossorigin="anonymous" integrity="sha256-{bank_pin}"',html)
             self.assertIn('href="./meadow.svg" as="image"', html)
             self.assertLess(html.index('rel="preload"'), html.index('<script'))
             runner = sha256((target/'python-runner.html').read_bytes()).hexdigest()[:12]

@@ -32,7 +32,7 @@ class Pages(unittest.TestCase):
             files = {p.name for p in out.iterdir()}
             self.assertEqual(files, {
                 ".nojekyll", "index.html", "notes.html", "park-sample.html", "study.css", "study.js",
-                "recall.js", "bank.json", "meadow.svg", "cards.svg", "sprout.svg", "bit-stack.svg",
+                "recall.js", "bank.json", "choice-checks.json", "meadow.svg", "cards.svg", "sprout.svg", "bit-stack.svg",
                 "chapter-flag.svg", "summit.svg", "coast.svg", "grove.svg", "starlight.svg",
                 "python-editor.js", "pyright-1403.js", "python-runner.html", "python-0295.bin", "python-notices.txt", "jenny-jia.webp",
             })
@@ -85,6 +85,31 @@ class Pages(unittest.TestCase):
             self.assertIn("'./'+file+'.svg'", script)
             self.assertIn("new URL('./',location.href).pathname", script)
             self.assertNotIn("/v1/", script)
+
+    def test_optional_checks_keep_their_original_answers_and_static_cache_identity(self):
+        with TemporaryDirectory() as tmp:
+            out = Path(tmp) / "site"
+            build_pages.build(out)
+            script = (out / "recall.js").read_text("utf-8")
+            raw = (out / "choice-checks.json").read_bytes()
+            rows = json.loads(raw)
+            self.assertIn("sha256-" + b64encode(sha256(raw).digest()).decode(), script)
+            self.assertIn("./choice-checks.json?v=" + sha256(raw).hexdigest()[:12], script)
+            self.assertNotIn("choice-checks.json", (out / "index.html").read_text("utf-8"))
+            original = build_pages.build_vercel.public_topics()
+            refs = build_pages.build_vercel.public_topics()
+            self.assertEqual(build_pages.build_vercel.split_checks(refs), raw)
+            self.assertIn(json.dumps(refs, ensure_ascii=False, separators=(",", ":")), script)
+            for topic in refs:
+                for skill in topic["skills"]:
+                    for item in skill["items"]:
+                        check = rows[item["check"]["ref"]].copy()
+                        if check.pop("listing", False):
+                            self.assertIn("\n", check["prompt"])
+                        item["check"] = check
+            self.assertEqual(refs, original)
+            with self.assertRaises(ValueError):
+                build_pages.build_vercel.inline_checks(script, b"[]")
 
     def test_output_cannot_overwrite_files_or_publish_the_checkout(self):
         with TemporaryDirectory() as tmp:

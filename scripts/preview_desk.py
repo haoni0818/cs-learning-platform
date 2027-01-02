@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 here=Path(__file__).resolve().parent
 sys.path.insert(0,str(here.parent))
 from scripts.build_class_pages import PROJECT,build
-from scripts.build_vercel import inline_avatar
+from scripts.build_vercel import inline_avatar, inline_checks
 
 assets=here.parent/'deploy'/'vercel'
 mock=(here/'desk-preview.js').read_text('utf8')
@@ -48,6 +48,7 @@ def student(site):
     js=js[:start]+js[js.index("    button(body, 'student-signout'",start):]
     js=js.replace(' to your teacher?', ' in this browser only?').replace('Submitted to your teacher','Saved in the local preview').replace('Saved to your account','Saved in this browser')
     recall=(site/'recall.js').read_text(encoding='utf-8').replace('Your teacher can now see','In this local preview you can see').replace('Submit your answers to your teacher','Save your submission in this browser')
+    recall=inline_checks(recall,(site/'choice-checks.json').read_bytes())
     recall=recall.replace("if(!book.editing)return receipt();","if(!book.editing&&!initialQuestion)return receipt();")
     # Use the original sandboxed runner, worker and licence notices without network access.
     runtime=encode((site/'python-0295.bin').read_bytes())
@@ -58,7 +59,8 @@ def student(site):
     recall=recall[:start]+"      const bundle=Uint8Array.from(atob('"+runtime+"'),c=>c.charCodeAt(0)).buffer;\n"+recall[end:]
     recall=re.sub(r"host\.src='\./python-runner\.html[^']+';","host.srcdoc=new TextDecoder().decode(Uint8Array.from(atob('"+runner+"'),c=>c.charCodeAt(0)));",recall)
     html=html.replace('</footer>', '<a download="python-notices.txt" href="data:text/plain;base64,'+notices+'">Python notices</a></footer>')
-    content=bank+script('window.GuestArt='+json.dumps(art)+';')+script(inline_avatar(recall))+script(mock)+script(js)
+    lessons=script((site/'course.js').read_text(encoding='utf-8'))
+    content=bank+script('window.GuestArt='+json.dumps(art)+';')+lessons+script(inline_avatar(recall))+script(mock)+script(js)
     return html.replace('</body>',content+'</body>')
 def teacher(site):
     base=(site/'teacher.html').read_text(encoding='utf-8')

@@ -29,8 +29,12 @@ AVATAR = "jenny-jia.webp"
 SITE = ("index.html", "study.css", "recall.js", "study.js", "python-editor.js", "vercel.json", AVATAR)
 ART = ("meadow.svg", "cards.svg", "sprout.svg", "bit-stack.svg", "chapter-flag.svg", "summit.svg")
 SCENES = ("coast.svg", "grove.svg", "starlight.svg")
-PUBLISHED = frozenset((*SITE, *ART, *SCENES, *guest_python.ASSETS, "notes.html", "park-sample.html", "bank.json", "pyright-1403.js"))
+PUBLISHED = frozenset((*SITE, *ART, *SCENES, *guest_python.ASSETS, "notes.html", "park-sample.html", "bank.json",
+                       "choice-checks.json", "pyright-1403.js"))
 LOGIN = "<!--STUDENT_LOGIN-->"
+# Class releases can cache the synchronous public lessons independently of
+# changes to the app. Guest and single-file builds keep their original order.
+COURSE_END = b"/*END_PUBLIC_LESSONS*/"
 # Keep public copy independent of the private FastAPI routes. The keys identify
 # original templates, never records, and are not included in the exported JSON.
 TOPICS = (
@@ -123,6 +127,42 @@ def pin_python_editor(script, bundle):
     return script.replace(editor, editor + b"?v=" + revision)
 
 
+def split_checks(topics):
+    """Replace only the optional second question. All first-attempt feedback stays local."""
+    checks = []
+    for topic in topics:
+        for skill in topic["skills"]:
+            for item in skill["items"]:
+                check = item["check"]
+                item["check"] = {"ref": len(checks)}
+                if "\n" in check["prompt"] and topic["name"] in (
+                        "Python OOP", "Declarative programming", "Assembly language"):
+                    check = dict(check, listing=True)
+                checks.append(check)
+    return json.dumps(checks, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+
+
+def check_loader(data):
+    digest = sha256(data)
+    config = {"url": "./choice-checks.json?v=" + digest.hexdigest()[:12],
+              "integrity": "sha256-" + b64encode(digest.digest()).decode("ascii"),
+              "count": len(json.loads(data))}
+    script = _file("deploy/vercel/choice-checks.js")
+    marker = b"/*CHECKS_FILE*/null"
+    if script.count(marker) != 1:
+        raise ValueError("Expected one quick check URL slot")
+    return script.replace(marker, json.dumps(config).encode())
+
+
+def inline_checks(script, data):
+    """The one-file exports have no network access."""
+    loader = check_loader(data).decode("utf-8").replace("\r\n", "\n")
+    if script.count(loader) != 1:
+        raise ValueError("Quick check data does not match the application")
+    literal = data.decode("utf-8").replace("<", r"\u003c")
+    return script.replace(loader, "window.ChoiceChecks=(rows=>({load:async()=>rows}))(" + literal + ");")
+
+
 def build(out, student_origin=None):
     link = _login(student_origin)
     files = {name: _file(f"deploy/vercel/{name}") for name in SITE}
@@ -176,7 +216,9 @@ def build(out, student_origin=None):
     slot = b"/*NETWORK_TOPICS*/[]"
     if network.count(slot) != 1:
         raise ValueError("Expected one network topic slot")
-    content = json.dumps(public_topics(), ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    topics = public_topics()
+    files["choice-checks.json"] = split_checks(topics)
+    content = json.dumps(topics, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     points = _file("deploy/vercel/exam-points.js")
     point_slot = b"/*EXAM_BANK*/null"
     if points.count(point_slot) != 1:
@@ -190,7 +232,8 @@ def build(out, student_origin=None):
                                         _file("deploy/vercel/g11-algorithms.js"),
                                         _file("deploy/vercel/g11-extension.js"),
                                         points.replace(point_slot, payload_points),
-                                        network.replace(slot, content), files["recall.js"], *map(_file, modules),
+                                        network.replace(slot, content), COURSE_END, files["recall.js"], *map(_file, modules),
+                                        check_loader(files["choice-checks.json"]),
                                         _file("deploy/vercel/repair-bits.js"),
                                         _file("deploy/vercel/repair-media.js"),
                                         coach.replace(marker, payload)])
