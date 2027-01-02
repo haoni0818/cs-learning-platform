@@ -211,12 +211,13 @@
     const entries=Number.isInteger(id)?state.skillMisses?.[id]:reviewFor(id)?.misses;
     return !!entries?.find(m=>m.index===index)?.corrected;
   }
-  function openDay(d,focus='week',{fromResults=false,onReturn}={}){
-    const date=d===day()?'Today':new Date(d*86400000).toLocaleDateString('en-GB',{
+  function openDay(d,focus='week',{fromResults=false,onReturn,round}={}){
+    const owner=state;
+    const date=round?'Missed questions':d===day()?'Today':new Date(d*86400000).toLocaleDateString('en-GB',{
       weekday:'short',day:'numeric',month:'short',timeZone:'UTC'});
     const id=state.goalCards?.[d];
     const card=concept(id)?{...concept(id),topic:cardTopic(id).name,id}:null;
-    const rows=recapRows(d),daily=state.days.includes(d);
+    const rows=round||recapRows(d),daily=!!round||state.days.includes(d);
     let retried=false;
     // P0-9 metrics funnel (off by default): opening the Daily recap is
     // feedback_open; the first retry submit is correction_start and the
@@ -225,6 +226,7 @@
     let correctionStarted=false,correctionCompleted=false;
     const origin=[...app.querySelectorAll('.goal-day')].indexOf(document.activeElement);
     function record({id,index},correct,code){
+      if(owner!==state||round&&(day()!==d||!pendingCorrection(id,index)))return false;
       // Retry the exact question, leaving the original score, scheduled
       // review, and homework versions alone. Never persist the typed answer.
       const field=Number.isInteger(id)?'skillMisses':'followUps';
@@ -246,17 +248,33 @@
     }
     const before=state.marks;
     window.GoalRecap.open({date,rows,card,daily,focus,terms,check,corrected,record,offer:offerChallenge,
-      backLabel:fromResults?'Back to results':undefined,
+      fromWeek:!!round,backLabel:round?'Back to History':fromResults?'Back to results':undefined,
       quickCheck:(host,row)=>quickCheck(host,row.id,row.index),
       marks:marks(),closed:()=>{
         if(fromResults)return onReturn?.();
         if((!retried&&before===state.marks)||!app.querySelector('.tabs'))return;
         const y=window.scrollY;
         home();window.scrollTo(0,y);
+        if(onReturn)return onReturn();
         const opener=focus==='week'?app.querySelectorAll('.goal-day')[origin]:
           app.querySelector('.goal-link[data-goal='+(focus==='card'?'card':'daily')+']')||app.querySelector('.tt-cta');
         opener?.focus({preventScroll:true});
       }});
+  }
+  function pendingCorrection(id,index){
+    const entries=Number.isInteger(id)?state.skillMisses?.[id]:reviewFor(id)?.misses;
+    const miss=Array.isArray(entries)&&entries.find(m=>m?.index===index);
+    if(!miss||miss.corrected!==false||Number.isInteger(id)&&!(miss.via&1))return false;
+    // Do not reveal a prompt currently being attempted in another lesson.
+    const pin=state.reviews?.[id]?.paused;
+    if(pin?.index===index&&pin.day===day())return false;
+    return !Object.values(state.sessions).some(run=>{
+      if(!run||run.cards||!Array.isArray(run.ids))return false;
+      const pos=run.ids.indexOf(id);
+      if(pos<0||pos<(run.results?.length??0))return false;
+      return pos===run.pos&&run.item===index||run.variants?.[id]===index||
+        run.quick?.id===id&&run.quick.index===index;
+    });
   }
   function openWeek(){
     const today=day();
@@ -265,13 +283,45 @@
       .filter(row=>currentSkill(row.id)&&row.status!=='kept'&&!mastered(row.id))
       .map(row=>({name:skillFor(row.id).name,due:row.due}))
       .sort((a,b)=>a.due-b.due);
-    return window.WeekInsight.open({state,today,topics,upcoming,review:backToMistakes,suggestion:dailyReview?.(),
+    const owner=state;
+    // The signed-in calendar starts on Monday, but History retains seven
+    // dates. Keep it underneath the recap so Escape returns to the same day.
+    const inspect=(d,round)=>{
+      if(!week.open||state!==owner)return;
+      if(day()!==today){week.close();return home();}
+      openDay(d,round?'fix':'week',{round,onReturn(){
+        // Only a saved correction or bookmark rebuilds Today. Refresh its
+        // suggestions and return focus to this date in the new dialog.
+        if(!week.open||state!==owner)return;
+        week.close();
+        app.querySelector('.open-week')?.focus({preventScroll:true});
+        const updated=openWeek();
+        const target=round?updated.querySelector('.insight-retry')||updated.querySelector('.insight-head button'):
+          updated.querySelector('[data-day="'+d+'"]');
+        target?.focus({preventScroll:true});
+      }});
+    };
+    const week=window.WeekInsight.open({state,today,topics,upcoming,review:backToMistakes,suggestion:dailyReview?.(),
+      inspect,corrected,pending:pendingCorrection,retry:batch=>{
+        if(!week.open||state!==owner)return;
+        if(day()!==today){week.close();return home();}
+        const round=[];
+        for(const {day:d,id,index} of batch){
+          const row=recapRows(d)?.find(r=>r.id===id&&r.index===index);
+          if(!row||row.correct||!pendingCorrection(id,index))continue;
+          const sourceDate=new Date(d*86400000).toLocaleDateString('en-GB',{
+            weekday:'short',day:'numeric',month:'short',timeZone:'UTC'});
+          round.push({...row,sourceDate,sourceDay:d});
+        }
+        if(round.length)inspect(today,round);
+      },
       daily:state.sessions.daily||skillPlan(today,false).ids.length?
         ()=>today===day()&&!state.days.includes(today)?start('daily'):home():null,
       change:choosePractice,
       card:todayCard(today).done?null:()=>today===day()&&!todayCard(today).done?startGoalCard():home(),
       practice:i=>{if(Number.isInteger(i)&&topics[i])start('skills-'+i,i);},
     });
+    return week;
   }
   function offerChallenge(host,id,index,label){
     // Homework follow-up keys are deliberately never converted to practice
@@ -1582,7 +1632,7 @@
     }
     if(count===2){
       const dailyText=left?'Retry '+left+' missed questions':'Complete';
-      dailyReview=left||paused?()=>({label:paused?'See results':'Retry today’s mistakes',
+      dailyReview=left||paused?()=>({retryToday:!paused,label:paused?'See results':'Retry today’s mistakes',
         note:(size<3?'Daily practice':'Daily three')+' · '+dailyText,
         go:()=>today===day()?dailyGo():home()})
         :optionalReview(box,today,box.querySelector('.goal-link'));

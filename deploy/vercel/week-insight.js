@@ -25,20 +25,28 @@ window.WeekInsight = (() => {
       const daily = state.days.includes(day);
       const id = state.goalCards?.[day];
       const card = Number.isInteger(id) && id>=0 && !!topics[Math.floor(id/10)]?.cards[id%10];
-      days.push({day,daily,card});
+      const entry={day,daily,card};
+      days.push(entry);
       const log = state.logs?.[day];
       if (!daily || !Array.isArray(log) || !log.length || log.length>3 ||
           (log.length<3 && log[0]?.total!==log.length) || new Set(log.map(r=>r?.id)).size!==log.length ||
           !log.every(r=>skillName(r,topics))) continue;
       rounds++;
+      entry.score=log.filter(r=>r.correct).length;
+      entry.total=log.length;
       for (const row of log) {
-        const prior = latest.get(row.id);
+        // A single skill can contain different operations. A later win in
+        // one operation says nothing about a miss in another.
+        const history=latest.get(row.id)||[];
+        const prior=history.find(r=>typeof row.id==='string'||
+          window.GuestRecall?.sameOperation?.(row.id,r.index,row.index)!==false);
         // Do not infer independent recall from a missing flag on legacy records.
         if (prior && prior.index!==row.index && row.correct && row.hintUsed===false &&
             (!prior.correct || prior.hintUsed===true)) {
           gain={skill:skillName(row,topics),from:prior.day,to:day,helped:prior.correct};
         }
-        latest.set(row.id,{...row,day});
+        history.unshift({...row,day});
+        latest.set(row.id,history);
         attempts.push(row);
       }
     }
@@ -48,6 +56,29 @@ window.WeekInsight = (() => {
     return {days,active:days.filter(d=>d.daily||d.card).length,rounds,attempts:attempts.length,
       missing:days.filter(d=>d.daily).length-rounds,correct:right.length,solo,helped,
       unknown:right.length-solo-helped,gain};
+  }
+
+  // Only complete, validated Daily logs can supply questions. Take the
+  // latest attempt at each exact prompt, then spread up to three retries
+  // across skills before repeating one. No scores or answers are copied.
+  function corrections(options,days=summary(options).days) {
+    const {state,pending,corrected}=options;
+    const seen=new Map(),skills=new Set(),first=[],rest=[];
+    let fixed=0;
+    for (const {day,total} of days.slice().reverse()) {
+      if (!total) continue;
+      for (const {id,index,correct} of state.logs[day]) {
+        if (!seen.has(id)) seen.set(id,new Set());
+        if (seen.get(id).has(index)) continue;
+        seen.get(id).add(index);
+        if (correct) continue;
+        if (corrected?.({id,index})) { fixed++; continue; }
+        if (!pending(id,index)) continue;
+        (skills.has(id)?rest:first).push({day,id,index});
+        skills.add(id);
+      }
+    }
+    return {batch:first.concat(rest).slice(0,3),fixed};
   }
 
   function next({state,today,topics,upcoming,daily,card,review,practice,suggestion,change}) {
@@ -81,11 +112,20 @@ window.WeekInsight = (() => {
     return node;
   }
 
-  function plant(host,{day,daily,card},today) {
-    const slot=add(host,'div','insight-plant');
-    const status=daily&&card?'Both goals':daily?'Daily three':card?'Flashcard':'No goals';
-    slot.setAttribute('role','img');
-    slot.setAttribute('aria-label',stamp(day)+', '+status);
+  function plant(host,{day,daily,card,score,total},today,inspect) {
+    const ready=!!(inspect&&(total||card));
+    const slot=add(host,ready?'button':'div','insight-plant');
+    const status=daily&&card?'Both goals':daily?'Daily practice':card?'Flashcard':'No goals';
+    const label=weekday(day)+' '+stamp(day)+', '+status+
+      (total?', first try '+score+' of '+total:daily?', questions unavailable':'');
+    if(ready){
+      slot.type='button';
+      slot.dataset.day=day;
+      slot.setAttribute('aria-haspopup','dialog');
+      slot.onclick=()=>inspect(day);
+    }else slot.setAttribute('role','img');
+    if(day===today)slot.setAttribute('aria-current','date');
+    slot.setAttribute('aria-label',(ready?'Review ':'')+label);
     const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
     svg.setAttribute('viewBox','0 0 48 60');
     svg.setAttribute('aria-hidden','true');
@@ -109,14 +149,22 @@ window.WeekInsight = (() => {
     path('M5 54Q8 44 18 46Q31 37 43 54Z',daily||card?'#9b6944':'#c2d9c7');
     path('M5 54Q8 44 18 46Q24 46 28 54Z',daily||card?'#c99160':'#d2e3d3');
     add(slot,'span','',day===today?'Today':weekday(day));
+    if(total)add(slot,'span','insight-result',score+'/'+total);
   }
 
   function open(options) {
     const info=summary(options), {today}=options;
+    const {batch,fixed}=options.retry?corrections(options,info.days):{batch:[],fixed:0};
+    const fix=batch.length?{
+      label:'Retry '+batch.length+' missed question'+(batch.length===1?'':'s'),
+      go:()=>options.retry(batch)
+    }:null;
+    const action=next(options);
+    const retryFirst=fix&&action===options.suggestion&&action.retryToday;
     const dialog=add(document.body,'dialog','week-insight');
     const head=add(dialog,'div','insight-head');
     const title=add(head,'div');
-    add(title,'h2','','Your week').id='insight-title';
+    add(title,'h2','','Last 7 days').id='insight-title';
     dialog.setAttribute('aria-labelledby','insight-title');
     add(title,'span','',stamp(today-6)+' – '+stamp(today));
     const done=add(head,'button','small-btn','Done');
@@ -127,8 +175,9 @@ window.WeekInsight = (() => {
     const garden=add(body,'div','insight-garden');
     add(garden,'strong','',info.active?'Active on '+info.active+' of 7 days':'Grow a new sprout');
     const strip=add(garden,'div','insight-strip');
-    info.days.forEach(d=>plant(strip,d,today));
-    add(garden,'p','','One goal to sprout. Two to bloom.');
+    info.days.forEach(d=>plant(strip,d,today,options.inspect));
+    add(garden,'p','',options.inspect&&info.days.some(d=>d.total||d.card)?
+      'Choose a plant to review that day.':'One goal to sprout. Two to bloom.');
     if (info.rounds) {
       const score=add(body,'div','insight-score');
       add(score,'strong','',info.attempts===info.rounds*3?'Daily three':'Daily practice');
@@ -137,6 +186,13 @@ window.WeekInsight = (() => {
       if (info.solo) detail.push(info.solo+(info.solo===1?' without a hint':' without hints'));
       if (info.helped) detail.push(info.helped+(info.helped===1?' with a hint':' with hints'));
       add(body,'p','',['First tries',...detail].join(' · '));
+      if (fixed) add(body,'p','insight-fixed',fixed+' missed question'+(fixed===1?'':'s')+' corrected');
+      if (fix&&!retryFirst) {
+        const retry=add(body,'button','insight-retry',fix.label);
+        retry.type='button';
+        retry.setAttribute('aria-haspopup','dialog');
+        retry.onclick=fix.go;
+      }
       if (info.unknown) add(body,'p','','Hint use unknown for '+info.unknown+' correct '+(info.unknown===1?'answer.':'answers.'));
     }
     if (info.missing) {
@@ -151,13 +207,17 @@ window.WeekInsight = (() => {
       add(gain,'p','','You '+(helped?'used a hint':'missed one')+' on '+weekday(from)+'. '+
         (to===today?'Today':'On '+weekday(to))+' you solved a new question without '+(helped?'one.':'a hint.'));
     }
-    const action=next(options);
     const cta=add(body,'div','insight-next');
-    if (action.note) add(cta,'strong','',action.note);
-    const go=add(cta,'button','primary',action.label);
+    if (action.note&&!retryFirst) add(cta,'strong','',action.note);
+    const go=add(cta,'button','primary',retryFirst?fix.label:action.label);
     go.type='button';
+    if(retryFirst){
+      go.classList.add('insight-retry');
+      go.setAttribute('aria-haspopup','dialog');
+    }
     go.onclick=()=>{
       if (!dialog.open) return;
+      if (retryFirst) return fix.go();
       dialog.close();
       action.go();
     };
@@ -165,5 +225,5 @@ window.WeekInsight = (() => {
     dialog.showModal();
     return dialog;
   }
-  return Object.freeze({open,summary,next});
+  return Object.freeze({open,summary,next,corrections});
 })();
