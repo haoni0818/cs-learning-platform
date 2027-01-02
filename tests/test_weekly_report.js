@@ -117,8 +117,56 @@ test('review actions prioritise explicit help and only eligible unassessed quest
   assert.equal(R.followUps(list,['x',''])[0].q,0);
 });
 
+function rendered(reports){
+  const lines=[];
+  const node=()=>({append(){},setAttribute(){},replaceChildren(){},set textContent(value){lines.push(value);}});
+  ctx.document={createElement:node};
+  ctx.window.ClassCloud={demo:true};
+  try{R.render(node(),reports);return lines.join('\n');}
+  finally{delete ctx.document;delete ctx.window.ClassCloud;}
+}
+test('lesson planning uses submitted misses, including regressions after a clean run',()=>{
+  const regression={...passed,first:P.full,last:'11101'};
+  const a=R.summarise(s,[row(version(regression))]);
+  assert.equal(a.out.firstPass,1);assert.equal(a.out.pass,0);
+  assert.equal(a.out.failed,0);assert.equal(a.out.retry,0);
+  assert.deepEqual(clone(R.hotspots(a.out)),[]);
+  assert.deepEqual(clone(R.hotspots(a.out,true)),[{name:'Circular queue · Reuse the first slot',current:1}]);
+  const b=R.summarise({...s,week:3},[row(version(passed)),row(version(passed))]);
+  assert.match(rendered([a,b]),/Demonstrate next lesson · Circular queue · Reuse the first slot/);
+  assert.match(R.csv([a,b],true),/All selected weeks","Missed on submitted code · Circular queue · Reuse the first slot","1"/);
+  assert.doesNotMatch(rendered([b]),/Demonstrate next lesson/);
+  assert.doesNotMatch(ctx.window.WeeklyBrief.pdf([b],false),/Draw a full queue/);
+  assert.match(R.csv([b],true),/Failed first check · Circular queue · Reuse the first slot","2"/);
+  assert.deepEqual(clone(R.hotspots(R.combine([a,b]),true)),clone(R.hotspots(a.out,true)));
+  const moved=R.summarise({...s,week:4},[row(version({...passed,first:'11011',last:'11101'}))]);
+  assert.equal(R.hotspots(R.combine([a,b,moved]),true)[0].current,2);
+  assert.equal(R.hotspots(moved.out)[0].fixed,1);
+});
+test('unchecked answers, stale edits and superseded versions never contribute a current outcome',()=>{
+  const failed={runs:1,checks:1,first:'11101',last:'11101'};
+  const rows=[row(version(failed),version(null,{},{version:2})),row(version({...failed,last:'-'})),
+    row(version({time:1})),row()];
+  const a=R.summarise(s,rows);
+  assert.equal(a.out.checked,1);assert.equal(a.out.stale,1);assert.equal(a.out.pass,0);
+  assert.equal(R.hotspots(a.out,true).length,0);
+  assert.doesNotMatch(rendered([a]),/Demonstrate next lesson/);
+  assert.match(R.csv([a],true),/Passed all checks on submitted code","0","0",""/);
+  assert.match(ctx.window.WeeklyBrief.pdf([a],true),/no confirmed result/);
+  assert.equal(R.followUps([row(version(failed))],['x',''])[0].q,0);
+});
+test('two checked answers in the same submission stay two answers on the report',()=>{
+  const sheet={...s,questions:[queue.prompt,queue.prompt]};
+  const v=version(passed,{},{process:[signal(passed),signal(passed)]});
+  assert.ok(P.valid(sheet,v.process));
+  const report=R.summarise(sheet,[row(v)]);
+  assert.equal(report.out.submitted,1);assert.equal(report.out.pass,2);
+  const text=rendered([report]);
+  assert.match(text,/Passing answers · 2/);
+  assert.doesNotMatch(text,/appeared in 2 submissions/);
+});
 test('one-page English PDF has valid byte offsets, labels simulated data and excludes private or active content',()=>{
-  const a=R.summarise(s,[row(version(passed,{now:c('support')},{feedback:grade(5,2)}))]);
+  const a=R.summarise(s,[row(version({...passed,last:'11101'},{now:c('support')},{feedback:grade(5,2)}))]);
   const b=R.summarise({...s,course:'g11'},[]);
   for(const [r,demo] of [[a,true],[a,false],[b,false]]){
     const pdf=ctx.window.WeeklyBrief.pdf([r],demo);

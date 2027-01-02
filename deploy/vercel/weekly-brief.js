@@ -10,7 +10,7 @@ window.WeeklyBrief=(()=>{
   const count=(n,d)=>d?n+' / '+d:'--';
   function pdf(reports,demo){
     const o=R.combine(reports),course=reports[0].course.toUpperCase();
-    const code=o.checked>0,peak=R.hotspots(o)[0];
+    const code=o.checked>0,peak=R.hotspots(o,true)[0];
     const page=[];
     function text(x,y,str,size=11,bold=false,color=ink){
       const t=String(str).replace(/[^ -~]/g,' ').replace(/[\\()]/g,'\\$&');
@@ -50,10 +50,10 @@ window.WeeklyBrief=(()=>{
       metric(247,'Missed at least one initial test',o.failed,o.checked);
       metric(270,'Of these, edited and rechecked',o.retry,o.failed);
       metric(293,'Of these, passed all five tests',o.fixed,o.retry);
-      if(peak){
-        text(70,316,'Most frequent first miss ('+peak.miss+')',10,true,leaf);
-        text(70,331,peak.name.replace(' · ',' / '),10.5,false,grey);
-      }else text(70,316,'All recorded first checks passed. Try a different input before drawing conclusions.',10,false,grey);
+      text(70,316,'Submitted answers passing all five tests    '+count(o.pass,o.checked-o.stale)+
+        '     Edited since checking    '+o.stale,10,true,leaf);
+      if(peak)text(70,331,'Most frequent failed test ('+peak.current+')    '+peak.name.replace(' · ',' / '),10.5,false,grey);
+      else if(o.stale)text(70,331,'Edited answers without a new check have no confirmed result.',10,false,grey);
     }else{
       section(220,'01','Revision and feedback');
       metric(247,'Submitted a revised version',o.revised,o.submitted);
