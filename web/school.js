@@ -784,6 +784,9 @@ async function enterWorkspace(who) {
       if(location.hash==='#timed'&&!leaving)window.TimedPaper.open();
       if(location.hash==='#daily'&&!leaving)window.Daily?.open();
       if(location.hash==='#daily-history'&&!leaving)window.DailyHistory?.open();
+      if(location.hash==='#confusable'&&!leaving)window.Confusable?.open({
+        onClose:()=>{if(location.hash==='#confusable')
+          history.replaceState(history.state,'','#flashcards');}});
       if(location.hash==='#parts'&&!leaving)window.StudyMap.parts();
       if(location.hash==='#achievements'&&!leaving)window.Community?.achievements();
       if(!leaving&&['#today','#tasks','#map','#progress','#chapter1','#chapter2','#recall','#quick-review','#records','#library'].includes(location.hash)){
@@ -806,6 +809,9 @@ async function enterWorkspace(who) {
     if(location.hash==='#timed')window.TimedPaper.open();
     if(location.hash==='#daily')window.Daily?.open();
     if(location.hash==='#daily-history'&&!leaving)window.DailyHistory?.open();
+    if(location.hash==='#confusable'&&!leaving)window.Confusable?.open({
+      onClose:()=>{if(location.hash==='#confusable')
+        history.replaceState(history.state,'','#flashcards');}});
     return;
   }
   watchAttempts();
