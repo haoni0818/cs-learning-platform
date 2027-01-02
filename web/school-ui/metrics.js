@@ -145,6 +145,33 @@
       if (sent && queue.length) flush();
       return sent;
     },
+    /* Teacher marking time (docs/METRICS.md "Teacher time"). Separate
+       from track(): teacher events must never go to the student ingest
+       endpoint. Same default-off switch; no call site yet -- the
+       start/stop definition in review.js awaits Aaron's confirmation,
+       so nothing measures or sends today. Only mode + duration leave
+       the browser: no teacher/student/question identifier, ever. */
+    teacherReviewTime: function (mode, seconds) {
+      if (!enabled()) return false;
+      if (mode !== 'ai_assisted' && mode !== 'teacher_only') return false;
+      if (!Number.isInteger(seconds) || seconds < 0 || seconds > 1800) return false;
+      try {
+        var headers = { 'Content-Type': 'application/json' };
+        var session = window.SchoolSession;
+        if (session && session.headers) {
+          var auth = session.headers();
+          Object.keys(auth).forEach(function (k) { headers[k] = auth[k]; });
+        }
+        fetch('/v1/teacher/metrics/teacher-time', {
+          method: 'POST', credentials: 'same-origin', keepalive: true,
+          headers: headers,
+          body: JSON.stringify({ events: [{
+            type: 'teacher_review_time', mode: mode, seconds: seconds
+          }] })
+        }).catch(function () { /* metrics must never break marking */ });
+      } catch (e) { return false; }
+      return true;
+    },
     feedbackOpen: function () { return track('feedback_open'); },
     correctionStart: function () { return track('correction_start'); },
     correctionComplete: function () {

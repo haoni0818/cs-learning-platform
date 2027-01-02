@@ -34,19 +34,22 @@ def main(argv=None):
     if args.json:
         print(json.dumps(report, indent=2))
         return
-    print("week      period         north-star  ttfa-med  daily%  fb->corr%  nextwk%  delayed%  return%  backlog")
+    print("week      period         north-star  ttfa-med  daily%  fb->corr%  nextwk%  delayed%  return%  backlog  tch-min/sub")
     for row in report["weeks"]:
         ttfa = row["time_to_first_action_median"]
         def pct(value):
             return "  n/a " if value is None else f"{value * 100:5.1f}%"
         north = row["north_star_delayed_wins_per_active_student"]
+        teacher_time = (row.get("teacher_time") or {}).get("overall") or {}
+        tch = teacher_time.get("approx_minutes_per_submission")
         print(f"{row['week']}  {row['period']:<14} "
               f"{'n/a' if north is None else format(north, '.2f'):>8}    "
               f"{(ttfa['bucket'] if ttfa else 'n/a'):>7}  "
               f"{pct(row['daily_completion_rate'])}  {pct(row['feedback_to_correction_rate'])}    "
               f"{pct(row['next_week_success_rate'])}  {pct(row['delayed_success_rate'])}  "
               f"{pct(row['return_after_gap_rate'])}  "
-              f"{row['backlog_median'] if row['backlog_median'] is not None else 'n/a'}")
+              f"{row['backlog_median'] if row['backlog_median'] is not None else 'n/a':>7}  "
+              f"{'n/a' if tch is None else format(tch, '.2f'):>11}")
     print(report["note"])
 
 
