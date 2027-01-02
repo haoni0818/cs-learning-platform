@@ -246,6 +246,7 @@
     }
     const before=state.marks;
     window.GoalRecap.open({date,rows,card,daily,focus,terms,check,corrected,record,offer:offerChallenge,
+      pending:row=>pendingPrompt(row),
       backLabel:fromResults?'Back to results':undefined,
       quickCheck:(host,row)=>quickCheck(host,row.id,row.index),
       marks:marks(),closed:()=>{
@@ -367,6 +368,16 @@
       add(notice,'h2','','This challenge is unavailable');
       add(notice,'p','','Check that you have the full link or ask for another question.');
       button(notice,'primary','Go to Today',leaveChallenge);
+      return;
+    }
+    const pending=pendingPrompt({id:row.skill,index:row.index});
+    if(pending){
+      clear();session=null;reset.hidden=true;
+      const notice=add(app,'section','lesson challenge-unavailable');
+      add(notice,'h2','','You already have this question');
+      add(notice,'p','',pending.note+' You can open the challenge after checking your answer.');
+      button(notice,'primary',pending.label,pending.go);
+      button(notice,'exit','Back to Today',leaveChallenge);
       return;
     }
     // This view is disposable. Opening a link cannot replace a paused
@@ -1974,18 +1985,60 @@
         action:readOnly?'View feedback':'Open in homework'};
     }
     if(kind==='card')return {ref,kind,type:'Flashcard',topic:cardTopic(id).name,prompt:concept(id).front,action:'Recall'};
-    const skill=skillFor(id);
+    const skill=skillFor(id),pending=pendingPrompt(ref,true);
     return {ref,kind,type:kind==='follow'?'Follow-up':'Practice',topic:skill.name,
-      prompt:skill.items[index].prompt,action:pendingSaved(ref)?'Continue question':'Try again'};
+      prompt:skill.items[index].prompt,action:pending?.label||'Try again'};
   }
-  // Resume a live question instead of revealing its answer in a side round.
-  function pendingSaved(ref){
-    return Object.keys(state.sessions).find(key=>{
-      const round=state.sessions[key];
-      if(!round||round.cards||round.results?.length!==round.pos||round.ids?.[round.pos]!==ref.id)return false;
-      if(key==='daily'&&round.day!==day())return false;
-      return (round.item??round.variants?.[ref.id])===ref.index;
-    });
+  // Match only a concrete question. A skill can have many unrelated examples.
+  // A later pinned item is protected even while the preceding feedback is open.
+  function heldPrompt(sessions,ref,today,lookup,includeOptional=false){
+    const item=lookup(ref.id)?.items[ref.index];
+    if(!item||!Number.isInteger(ref.index))return;
+    const normal=text=>typeof text!=='string'?'':/[\r\n]/.test(text)?
+      text.normalize('NFC').replace(/\r\n?/g,'\n'):text.normalize('NFC').trim().replace(/\s+/gu,' ');
+    const prompt=normal(item.prompt);
+    const matches=(id,index)=>{
+      if(!Number.isInteger(index))return false;
+      if(id===ref.id&&index===ref.index)return true;
+      const other=lookup(id)?.items[index];
+      return !!prompt&&other&&prompt===normal(other.prompt)&&item.format===other.format&&
+        item.unit===other.unit&&JSON.stringify(item.options)===JSON.stringify(other.options);
+    };
+    let best;
+    for(const [key,run] of Object.entries(sessions)){
+      if(!run||run.cards||!Array.isArray(run.ids)||!Array.isArray(run.results)||
+          !Number.isInteger(run.pos)||run.pos<0||run.results.length<run.pos)continue;
+      if(['daily','single','scheduled'].includes(key)&&run.day!==today)continue;
+      const optional=key==='apply'||run.title==='Retry'||run.title==='Review';
+      if(optional&&!includeOptional)continue;
+      for(let pos=run.results.length;pos<run.ids.length;pos++){
+        const id=run.ids[pos],current=pos===run.pos;
+        const index=(current?run.item:undefined)??run.variants?.[id]??(run.quick?.id===id?run.quick.index:undefined);
+        if(!matches(id,index))continue;
+        const rank=Number(optional)*4+Number(!current)*2+Number(key!=='daily');
+        if(!best||rank<best.rank)best={key,pos,rank,run};
+      }
+    }
+    return best;
+  }
+  function pendingPrompt(ref,includeOptional=false){
+    const owner=state,today=day();
+    const match=heldPrompt(state.sessions,ref,today,skillFor,includeOptional);
+    if(!match)return;
+    const {key,pos,run}=match;
+    const name=key==='daily'?(run.ids.length===3?'Daily three':'Daily practice'):
+      key==='scheduled'||key==='single'?'review':'practice';
+    return {label:'Continue '+name,note:'Question '+(pos+1)+' of '+run.ids.length+' in your '+name+'.',
+      go:()=>{
+        document.querySelector('dialog.week-insight[open]')?.close();
+        if(location.hash.startsWith('#challenge')){
+          try{history.replaceState(history.state,'','#today');}catch{}
+          mode='skills';
+        }
+        if(state!==owner||today!==day()||state.sessions[key]!==run||
+            heldPrompt(state.sessions,ref,today,skillFor,includeOptional)?.key!==key)return home();
+        return start(key);
+      }};
   }
   function openSaved(ref){
     if(ref.kind==='studio')return openStudio('#studio/try/'+ref.id,'saved');
@@ -1994,8 +2047,8 @@
     if(ref.kind==='warmup')return warmup(ref.id,ref.index,'saved');
     if(ref.kind==='homework')return openHomework(ref.id);
     const cards=ref.kind==='card';
-    const key=!cards&&pendingSaved(ref);
-    if(key)return start(key);
+    const pending=!cards&&pendingPrompt(ref,true);
+    if(pending)return pending.go();
     // This one-item practice is disposable. It cannot replace a paused lesson,
     // alter a submitted answer or advance a scheduled question.
     slot='saved';
@@ -2242,7 +2295,9 @@
         if(labels.length)add(copy,'span','book-origin',labels.join(' · '));
         if(status==='extra'&&r.stage!==3)add(copy,'span','book-date',r.corrected?'Corrected':r.retry!==undefined?'Try this one again':'Not scheduled');
         else window.ReviewProgress.steps(copy,r,when);
-        const b=button(line,'small-btn',status==='due'?'Review':r.retry!==undefined?'Retry':'Practise',()=>{
+        const link=r.retry!==undefined&&pendingPrompt({id:r.id,index:r.retry});
+        const b=button(line,'small-btn',link?link.label:status==='due'?'Review':r.retry!==undefined?'Retry':'Practise',()=>{
+          if(link)return link.go();
           if(r.retry!==undefined)return rebuildSession('single',[r.id],'Retry',[],false,true,{[r.id]:r.retry});
           const scheduled=status==='due';
           if(scheduled&&!dueNow().some(x=>x.id===r.id)){home();return;}
@@ -2261,6 +2316,12 @@
       const old=skillFor(id).items[m.index],example=add(reveal,'section','original-miss');
       terms(add(example,'p'),old.prompt);
       const actions=add(example,'div','book-line');
+      const pending=pendingPrompt({id,index:m.index});
+      if(pending){
+        add(actions,'span','book-date',pending.note);
+        button(actions,'small-btn',pending.label,pending.go);
+        continue;
+      }
       button(actions,'small-btn',m.corrected?'Retry · Corrected':'Retry this question',()=>{
         rebuildSession('single',[id],'Retry',[],false,true,{[id]:m.index});
       });
