@@ -75,6 +75,7 @@ test('the student filter never tries to attribute anonymous outcomes to a code',
 
 test('optional report dates use only the existing masked requests and keep test accounts out',async()=>{
   const target={},calls=[];
+  let stepsAvailable=false;
   const str=stringValue=>({stringValue}),num=n=>({integerValue:String(n)});
   const member=(name,code,preview=false)=>({name:'members/'+name,fields:{
     code:str(code),role:str('student'),preview:{booleanValue:preview}}});
@@ -90,6 +91,12 @@ test('optional report dates use only the existing masked requests and keep test 
       assert.deepEqual(fields,['role','course','code','preview']);
       return response({documents:[member('one',goals[2].code),member('two',goals[1].code),
         member('demo',goals[3].code,true)]});
+    }
+    if(calls.at(-1)==='dailySteps'){
+      assert.deepEqual(fields,['day','answered','total']);
+      if(!stepsAvailable)throw Error('Step feed unavailable');
+      return response({documents:['one','two','demo'].map(id=>({name:'dailySteps/'+id,
+        fields:{day:num(today),answered:num(2),total:num(3)}}))});
     }
     assert.equal(calls.at(-1),'dailyStatus');
     assert.deepEqual(fields,['daily','card']);
@@ -109,6 +116,19 @@ test('optional report dates use only the existing masked requests and keep test 
   assert.deepEqual(plain(await api.readGoals({dates:true})),[
     {...old[0],dailyDay:today,cardDay:today-8},{...old[1],dailyDay:null,cardDay:null}]);
   assert.deepEqual(calls,['members','dailyStatus','members','dailyStatus']);
+  const current=async()=>summary({goals:await api.readGoals({classOnly:true,dates:true,steps:true})});
+  const outage=await current();
+  assert.equal(outage.size,2);
+  assert.equal(outage.daily,1);
+  assert.equal(outage.rows[0].daily,true);
+  assert.equal(outage.rows[0].progressUnavailable,undefined);
+  assert.equal(outage.rows[1].progressUnavailable,true);
+  stepsAvailable=true;
+  const recovered=await current();
+  assert.equal(recovered.rows[0].progress,undefined);
+  assert.equal(recovered.rows[1].progress,'2 / 3');
+  assert.equal(recovered.rows[1].progressUnavailable,undefined);
+  assert.equal(recovered.daily,1);
 });
 
 test('class charts exclude test accounts even when the teacher has enabled test submissions',async()=>{

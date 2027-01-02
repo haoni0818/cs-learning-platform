@@ -62,7 +62,8 @@ window.TeacherMetrics=(()=>{
       if(code&&code!==r.code)continue;
       const dailyDay=checkIn(r,'daily',end),cardDay=checkIn(r,'card',end);
       const s=r.steps;
-      const partial=dailyDay!==end&&s?.day===end&&[2,3].includes(s.total)&&Number.isInteger(s.answered)&&
+      const partial=dailyDay!==end&&r.progressUnavailable===true?{progressUnavailable:true}:
+        dailyDay!==end&&s?.day===end&&[2,3].includes(s.total)&&Number.isInteger(s.answered)&&
         s.answered>0&&s.answered<s.total?{progress:s.answered+' / '+s.total}:{};
       rows.push({...member,...partial,daily:dailyDay===end,card:cardDay===end,dailyDay,cardDay,
         lastDay:Math.max(dailyDay??0,cardDay??0)||null});
@@ -75,5 +76,10 @@ window.TeacherMetrics=(()=>{
     return {today:end,roster:roster.sort(byCode),rows:rows.sort(byCode),size:rows.length,
       daily,card,both,any:daily+card-both,...topics};
   }
-  return Object.freeze({summary,today});
+  function progressText(row){
+    if(!row||row.daily)return '';
+    if(row.progressUnavailable)return 'Progress unavailable';
+    return row.progress?row.progress+' · In progress':'';
+  }
+  return Object.freeze({summary,today,progressText});
 })();

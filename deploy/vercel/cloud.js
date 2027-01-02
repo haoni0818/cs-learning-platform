@@ -625,8 +625,8 @@ window.ClassCloud=(()=>{
   async function readGoals({dates=false,classOnly=false,steps=false}={}){
     const a=classMember('teacher');
     const [[members,reports],partials]=await Promise.all([goalDocs(a,classOnly===true),
-      steps?list(a,'dailySteps',['day','answered','total']).catch(()=>[]):[]]);
-    const counts=new Map(partials.map(doc=>[id(doc),doc.fields]));
+      steps?list(a,'dailySteps',['day','answered','total']).catch(()=>null):[]]);
+    const counts=new Map((partials??[]).map(doc=>[id(doc),doc.fields]));
     if(a!==account)throw Error('Signed out');
     const day=shanghaiDay();
     // Each field stores a single latest check-in. Keep older dates only
@@ -645,6 +645,9 @@ window.ClassCloud=(()=>{
       const current=byUser.get(id(member));
       const dailyDay=latest(current?.daily?.integerValue),cardDay=latest(current?.card?.integerValue);
       const row={code,course,daily:dailyDay===day,card:cardDay===day};
+      // A failed optional feed says nothing about the learner's activity.
+      // The separately confirmed completion and flashcard reports still stand.
+      if(!row.daily&&partials===null)row.progressUnavailable=true;
       const partial=counts.get(id(member));
       if(!row.daily&&Number(partial?.day?.integerValue)===day){
         const answered=Number(partial.answered?.integerValue),total=Number(partial.total?.integerValue);

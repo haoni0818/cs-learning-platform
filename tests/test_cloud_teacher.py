@@ -136,7 +136,8 @@ const el = name => fields[name] ??= {
   value:'', textContent:'', replaceChildren(){}, focus(){}, reset(){}
 };
 const document = { getElementById:el, addEventListener(name, fn){events[name]=fn;} };
-const window = {addEventListener(){},getSelection(){return {isCollapsed:!selecting};}};
+const windowEvents = {};
+const window = {addEventListener(name,fn){windowEvents[name]=fn;},getSelection(){return {isCollapsed:!selecting};}};
 window.self=window.top=window;
 el('dashboard').hidden=true;
 el('dashboard').querySelectorAll=()=>[{parentElement:el('g12-teacher'),getClientRects:()=>[{}]}];
@@ -160,6 +161,10 @@ window.G12Teacher={reset(){},editing:()=>edits,reviewing:()=>review,
   await el('signin-form').onsubmit({preventDefault(){}});
   assert.deepEqual([reads,papers,roster],[1,1,1]);
   assert.ok(timer.ms>89000 && timer.ms<=90000);
+  // Focus can stay on the grade selector after a keyboard class change.
+  const picker=el('class-course');
+  picker.matches=selector=>selector.includes('select');
+  document.activeElement=picker;
   timer.fn();
   await new Promise(resolve=>setImmediate(resolve));
   assert.deepEqual([reads,papers,roster],[2,2,2]);
@@ -172,10 +177,25 @@ window.G12Teacher={reset(){},editing:()=>edits,reviewing:()=>review,
     assert.deepEqual([reads,papers,roster],[2,2,2]);
   }
   selecting=false;
+  document.activeElement={matches:picker.matches};
+  events.focusin();
+  assert.match(el('class-status').textContent,/paused · control in use/);
+  timer.fn();
+  assert.deepEqual([reads,papers,roster],[2,2,2]);
+  document.activeElement=picker;
   timer.fn();
   await new Promise(resolve=>setImmediate(resolve));
   assert.deepEqual([reads,papers,roster],[3,3,3]);
   assert.match(el('class-status').textContent,/90 seconds/);
+  // Ignore the previous automatic response even if the user changes
+  // grade via a native picker with no key or pointer event.
+  let finish;
+  window.ClassCloud.readClass=()=>new Promise(resolve=>{reads++;finish=resolve;});
+  timer.fn();
+  windowEvents.change({target:picker});
+  finish({roster:[],homework:[],feedback:[],received:{}});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual([reads,papers,roster],[4,3,3]);
   el('sign-out').onclick();
   assert.equal(timer,null);
 })().catch(e=>{console.error(e);process.exitCode=1;});
