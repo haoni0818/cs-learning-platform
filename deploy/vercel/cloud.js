@@ -189,7 +189,10 @@ window.ClassCloud=(()=>{
     if(!['teacher','student'].includes(role))return;
     try{
       sessionStorage.removeItem(tabKey(role));
-      if(role==='student')sessionStorage.removeItem(tab+':review');
+      if(role==='student'){
+        sessionStorage.removeItem(tab+':review');
+        sessionStorage.removeItem(tab+':check-drafts');
+      }
     }catch{}
     if(sid&&selected(role)===sid)try{localStorage.removeItem(marker(role));}catch{}
     return removeVault(sid);
@@ -231,6 +234,7 @@ window.ClassCloud=(()=>{
       sessionStorage.removeItem(key);
       if(role==='student'){
         sessionStorage.removeItem(tab+':review');
+        sessionStorage.removeItem(tab+':check-drafts');
         if(a.uid)sessionStorage.removeItem(tab+':p3:'+a.uid);
       }
     }catch{}
@@ -2357,6 +2361,64 @@ window.ClassCloud=(()=>{
     };
   }
   const weeklyHeads=new WeakMap();
+  // Tab memory for an unfinished independent check. The random session
+  // selector changes at each login. Never persist a UID, prompt or disclosure.
+  function checkDrafts(){
+    const a=account,W=window.Weekly;
+    if(!onClassSite||a?.role!=='student'||!a.sid||!W)return null;
+    const course=a.course||'g11';
+    const need=ok=>{if(!ok)throw Error('Invalid check draft');};
+    const key=tab+':check-drafts',session=a.sid;
+    const slot=t=>JSON.stringify([course,t.sheet,t.version,t.stage,t.question]);
+    const valid=r=>typeof r?.answer==='string'&&r.answer.length<=600&&
+      typeof r.working==='string'&&r.working.length<=1200&&typeof r.stuck==='boolean';
+    function read(){
+      if(account!==a||!matches(a)||a.sid!==session||Date.now()>=a.until)throw ended();
+      const record=JSON.parse(sessionStorage.getItem(key)||'null');
+      if(!record)return [];
+      if(record.session!==session){sessionStorage.removeItem(key);return [];}
+      need(Array.isArray(record.rows)&&record.rows.every(r=>valid(r)&&
+        typeof r.slot==='string'&&typeof r.stamp==='string'&&typeof r.id==='string'&&r.id));
+      return record.rows;
+    }
+    function write(rows){
+      if(rows.length)sessionStorage.setItem(key,JSON.stringify({session,rows}));
+      else sessionStorage.removeItem(key);
+    }
+    function get(t){
+      if(t.state!=='sent'||!t.stamp||!W.validTask(t))return;
+      return read().find(r=>r.slot===slot(t)&&r.stamp===t.stamp);
+    }
+    function save(t,value){
+      need(t.state==='sent'&&t.stamp&&W.validTask(t)&&valid(value));
+      const rows=read(),name=slot(t),current=rows.find(r=>r.slot===name);
+      const rest=rows.filter(r=>r.slot!==name);
+      if(!value.answer&&!value.working&&!value.stuck){write(rest);return null;}
+      const {answer,working,stuck}=value,id=current?.id||crypto.randomUUID();
+      try{write([...rest,{slot:name,stamp:t.stamp,id,answer,working,stuck}]);}
+      catch(error){
+        // Never present a previous edit as the latest one after a quota error.
+        if(current)write(rest);
+        throw error;
+      }
+      return id;
+    }
+    // A receipt can arrive while the tab is offline. The server changes the
+    // stamp on submission. Only unchanged pending prompts may reopen for input.
+    function reconcile(tasks){
+      const live=new Map(tasks.map(t=>[slot(t),t])),rows=read(),result=new Map();
+      const kept=rows.filter(r=>{
+        const t=live.get(r.slot);
+        if(t?.state==='answered'&&t.reply)result.set(t,r);
+        if(t?.state!=='sent'||r.stamp!==t.stamp)return false;
+        result.set(t,r);
+        return true;
+      });
+      if(kept.length!==rows.length)write(kept);
+      return result;
+    }
+    return {get,save,reconcile};
+  }
   const weekly=/*CLASS_WEEKS*/null;
   return Object.freeze({weekly,teacherLogin:(c,p)=>login(c,p,'teacher'),studentLogin:(c,p)=>login(c,p,'student'),
     get includesTest(){return account?.role==='teacher'&&includeTest;},
@@ -2371,6 +2433,6 @@ window.ClassCloud=(()=>{
     passwordPromptNeeded,dismissPasswordPrompt,changePassword,
     canRemember,get remembered(){return !!account?.device;},
     resume,restore,persist,suspend,logout,reviewCode,snapshot,commit,readClass,readGoals,writeGoals,shareTopics,readTopicShares,
-    attendance,checkIn,readAttendance,garden,writeSteps,
+    attendance,checkIn,readAttendance,garden,writeSteps,checkDrafts,
     rate,get code(){return account?.code;}});
 })();
