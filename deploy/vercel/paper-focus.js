@@ -88,7 +88,7 @@ window.PaperFocus=(()=>{
         (row.scheduled!==undefined&&typeof row.scheduled!=='boolean'))return false;
     const id=row.id;
     if(skill(id))return row.index<(id===0||id===16?9:16);
-    if(window.GuestRecall?.networks?.skills.includes(id))return row.index<4;
+    if(window.GuestRecall?.networks?.skills.includes(id))return row.index<(window.GuestNetworks?.variantCount?.(id)??4);
     const extra=window.GuestTransfer?.items;
     return typeof id==='string'&&extra&&Object.hasOwn(extra,id)&&row.index<extra[id].length;
   }
@@ -100,7 +100,7 @@ window.PaperFocus=(()=>{
 
   // A check-in has a Shanghai date, not a time. A round on the day marks
   // were returned might precede the feedback. Only later dates qualify.
-  function recall(state,id,returnedDay,today){
+  function recall(state,id,returnedDay,today,paper,accept){
     if(!reviewable(id)||!validDay(returnedDay)||!validDay(today)||today<returnedDay||
         !Array.isArray(state?.days)||!state.logs||typeof state.logs!=='object'||Array.isArray(state.logs))return null;
     const seen=new Set(),independent=new Set();
@@ -114,7 +114,7 @@ window.PaperFocus=(()=>{
         result=null;count=0;independent.clear();seen.clear();
         continue;
       }
-      const row=rows.find(r=>r.id===id);
+      const row=rows.find(r=>r.id===id&&(!accept||accept(r.index)));
       if(!row)continue;
       const fresh=seen.size>0&&!seen.has(row.index);
       seen.add(row.index);
@@ -180,19 +180,23 @@ window.PaperFocus=(()=>{
     }
     return next;
   }
-  function example(state,id,today,count){
+  function example(state,id,today,count,paper,accept){
     const first=window.GuestRecall.pick(state,id,today,count);
     if(!reviewable(id)||!Number.isInteger(first))return first;
-    const seen=new Set([state.recent?.[id]]);
+    const seen=new Set([state.recent?.[id],...(accept?window.GuestRecall.wins(state,id):[])]);
     for(let d=today-6;d<today;d++){
       const rows=state.logs?.[d];
       if(complete(rows))seen.add(rows.find(r=>r.id===id)?.index);
     }
+    const held=window.GuestRecall.chapterHolds?.(state,id,today);
+    let fallback;
     for(let step=0;step<count;step++){
       const index=(first+step)%count;
+      if(held?.has(index)||accept&&!accept(index))continue;
+      if(index!==state.recent?.[id])fallback??=index;
       if(!seen.has(index))return index;
     }
-    return first;
+    return accept?fallback??null:first;
   }
   return Object.freeze({groups,name,recommend,choose,slot,recall,example,complete});
 })();

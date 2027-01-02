@@ -102,6 +102,20 @@ test('only a matching unlocked paper can personalise a future round, with no ans
   assert.equal(s.pastFocus,undefined);
 });
 
+test('personalised G12 practice keeps the last exam point when the same strand has a spare slot',()=>{
+  function replace(ids,id,{pick,due=[]}={}){
+    const state={...fresh(),chapter:3,skillMisses:{[id]:[{index:0,corrected:false,via:4}]}};
+    window.PersonalReview.personalise({state,today:20812,ids,due,pool:[id],pick});
+    return ids;
+  }
+  assert.deepEqual(replace([68,84,332],60,{pick:84}),[60,84,332]);
+  assert.deepEqual(replace([68,84,348],92,{due:[68]}),[68,92,348]);
+  // No spare in this strand, or a new exam point takes the old one's place.
+  assert.deepEqual(replace([68,84,332],60,{due:[68]}),[68,84,60]);
+  assert.deepEqual(replace([68,84,332],316,{pick:84}),[68,84,316]);
+  assert.deepEqual(replace([68,316,332],60),[68,316,60]);
+});
+
 test('the 63 exam cards transfer to distinct skills with 189 complete choice items',()=>{
   assert.equal(topics.length,88);
   assert.equal(examSkills.length,63);
